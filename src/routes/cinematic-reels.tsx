@@ -21,7 +21,7 @@ import { absUrl, breadcrumbJsonLd, serviceJsonLd } from "@/lib/seo";
 
 const TITLE = "Cinematic Reels & Video Shoots in Jetpur | Rajmoti Studio";
 const DESC =
-  "Cinematic reels by Rajmoti Studio, Jetpur — directed, filmed and edited to music. Studio cinematic reel from ₹3,500, outdoor cinematic reel ₹6,500. Book on WhatsApp.";
+  "Cinematic reels by Rajmoti Studio, Jetpur — directed, filmed and edited to music. Explore real films and enquire about current studio and outdoor packages.";
 
 export const Route = createFileRoute("/cinematic-reels")({
   head: () => ({
@@ -107,7 +107,8 @@ function CinematicReelsPage() {
 
   const studio = packages.find((p) => isStudioPackage(p.slug));
   const outdoor = packages.find((p) => !isStudioPackage(p.slug));
-  const fromPrice = packages.length ? formatPrice(Math.min(...packages.map((p) => p.price ?? 0)), "INR") : null;
+  const currentPrices = packages.map((p) => p.price).filter((p): p is number => typeof p === "number" && p > 0);
+  const fromPrice = currentPrices.length ? formatPrice(Math.min(...currentPrices), "INR") : null;
 
   const storyTypes = useMemo(() => {
     const seen = new Map<string, { name: string; slug: string; reel: Reel }>();
