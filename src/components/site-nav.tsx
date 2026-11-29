@@ -1,14 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { Menu, X, Heart, ArrowUpRight, MessageCircle } from "lucide-react";
+import { Menu, X, Heart, ArrowUpRight } from "lucide-react";
 import { useStyles } from "@/features/catalogue/store";
-import { SITE, telLink, waMessage, whatsappLink } from "@/lib/site";
+import { SITE, telLink } from "@/lib/site";
 import "./site-nav.css";
 const links = [
   { to: "/", label: "Home" },
   { to: "/portfolios", label: "Photography" },
+  { to: "/packages", label: "Packages" },
+  { to: "/cinematic-reels", label: "Reels" },
   { to: "/gifts", label: "Products" },
-  { to: "/packages", label: "Session packages" },
   { to: "/about", label: "Our Studio" },
   { to: "/contact", label: "Contact" },
 ] as const;
@@ -16,7 +17,6 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [styles] = useStyles();
-  const enquiryUrl = whatsappLink(waMessage.booking());
   return (
     <header
       className="studio-nav"
@@ -65,17 +65,10 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
             <Heart size={22} strokeWidth={1.7} />
             {styles.length > 0 && <span>{styles.length}</span>}
           </Link>
-          <a
-            href={enquiryUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-studio-contact="enquiry"
-            className="ed-button nav-enquire"
-          >
-            <MessageCircle size={19} strokeWidth={1.7} />
-            <span>Enquire</span>
-            <ArrowUpRight size={15} />
-          </a>
+          <Link to="/book" data-studio-contact="enquiry" className="ed-button nav-enquire">
+            <span>Book a session</span>
+            <ArrowUpRight size={15} aria-hidden />
+          </Link>
           <button
             ref={menuButton}
             type="button"
@@ -104,18 +97,10 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
             </Link>
           ))}
           <div className="studio-mobile-contact">
-            <a
-              className="ed-button nav-enquire"
-              href={enquiryUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-studio-contact="enquiry"
-              onClick={() => setOpen(false)}
-            >
-              <MessageCircle size={18} />
-              Enquire
-              <ArrowUpRight size={15} />
-            </a>
+            <Link to="/book" className="ed-button nav-enquire"
+              data-studio-contact="enquiry" onClick={() => setOpen(false)}>
+              Book a session <ArrowUpRight size={15} aria-hidden />
+            </Link>
             <a href={telLink()} data-studio-contact="phone">
               Call us · {SITE.whatsapp}
             </a>

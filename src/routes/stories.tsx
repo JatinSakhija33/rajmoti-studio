@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { categoriesQuery } from "@/lib/queries";
+import { categoriesQuery, siteContentQuery } from "@/lib/queries";
+import { readSessionStories, storyServices } from "@/lib/session-stories";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
@@ -14,6 +15,8 @@ export const Route = createFileRoute("/stories")({
 function Stories() {
   const [lightbox, setLightbox] = useState<number | null>(null);
   const { data: galleries = [] } = useQuery(categoriesQuery);
+  const { data: content } = useQuery(siteContentQuery);
+  const stories = readSessionStories(content?.session_stories);
   const images = galleries.flatMap((gallery) =>
     gallery.cover_image_url
       ? [
@@ -47,7 +50,24 @@ function Stories() {
             </Link>
           )}
         </section>
-        <section className="ed-wrap story-sequence">
+        {stories.map((story) => {
+          const service = storyServices.find(({ id }) => id === story.service)!;
+          return <article key={story.id} className="ed-wrap ed-section">
+            <p className="ed-kicker">{service.label}</p>
+            <h2>{story.title}</h2>
+            <p className="ed-copy">{story.description}</p>
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {story.photos.map((photo) => <img key={photo.url} src={photo.url} alt={photo.alt}
+                className="aspect-[4/3] w-full bg-cream object-contain" loading="lazy" decoding="async" />)}
+            </div>
+            <div className="ed-actions mt-5">
+              <Link className="ed-button" to="/book" search={{ service: story.service }}>Enquire about a similar session <ArrowRight size={16} aria-hidden /></Link>
+              {story.reel && <Link className="ed-text-button" to="/reel/$shortId" params={{ shortId: story.reel }}>Watch the session reel</Link>}
+            </div>
+            <div className="mt-3"><SaveStyle style={{ id: story.id, title: story.title, image: story.photos[0].url }} /></div>
+          </article>;
+        })}
+        {!stories.length && <section className="ed-wrap story-sequence">
           {images.map((im, i) => (
             <article key={im.title}>
               <button aria-label={`Open story photograph ${i + 1}`} onClick={() => setLightbox(i)}>
@@ -69,7 +89,7 @@ function Stories() {
               </div>
             </article>
           ))}
-        </section>
+        </section>}
         <section className="ed-wrap care-section">
           <div>
             <p className="ed-kicker">The care behind the image</p>

@@ -2048,3 +2048,14 @@
 .admin-price-editor { padding: 20px; border: 1px solid var(--ed-line); margin: 18px 0 32px; }
 .admin-price-editor > p { margin: 8px 0 12px; }
 .admin-price-editor input { min-width: 105px; }
+
+.chapter-image-enquiry {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #352a24;
+  color: #fbf1e3;
+}
+.chapter-enquiry-copy { max-width: 17ch; text-align: center; }
+.chapter-enquiry-copy p { font: 400 clamp(21px, 3vw, 42px)/1.13 "Playfair Display", Georgia, serif; }
+.chapter-enquiry-copy small { display: block; margin-top: 15px; color: #e5ccb3; }

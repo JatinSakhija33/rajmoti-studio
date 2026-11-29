@@ -1,4 +1,4 @@
-import { catalogueStore, readCataloguePrices, validatePriceChanges, writeCataloguePrices } from "../_lib/catalogue-prices.js";
+import { catalogueStore, readCataloguePrices, writeCataloguePrices } from "../_lib/catalogue-prices.js";
 import { assertOrigin, failure, json, requireOwner } from "../_lib/security.js";
 
 export async function onRequestGet({ env }) {
@@ -40,10 +40,9 @@ export async function onRequestPost({ env, request }) {
       body += decoder.decode(value, { stream: true });
     }
     const input = JSON.parse(body + decoder.decode());
-    if (!validatePriceChanges(input?.productId, input?.prices)) {
-      return failure("Use a valid rupee amount or leave the price on request for each variant", 400);
-    }
-    const saved = await writeCataloguePrices(store, input.revision, input.prices);
+    if (!input || !Object.hasOwn(input, "revision")) return failure("A catalogue revision is required", 400);
+    const saved = await writeCataloguePrices(store, input.revision, input.prices, input.productId);
+    if (saved === false) return failure("Use a valid rupee amount or leave the price on request for each variant", 400);
     if (!saved) return failure("Prices changed in another session. Reload prices before publishing.", 409);
     return json({ configured: true, ...saved });
   } catch (error) {

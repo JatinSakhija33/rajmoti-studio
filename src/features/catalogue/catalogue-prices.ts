@@ -1,10 +1,13 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import type { Product } from "./store";
 import { supabase } from "@/integrations/supabase/client";
 
 export type CataloguePrices = {
   configured: boolean;
   revision: string | null;
   prices: Record<string, number | null>;
+  products?: Product[];
+  archived?: string[];
 };
 
 const endpoint = "/api/catalogue-prices";

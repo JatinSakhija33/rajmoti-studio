@@ -20,7 +20,7 @@ export function ReelCard({
   const hovering = useRef(false);
   const [playing, setPlaying] = useState(false);
   const preview = reel.preview_url !== reel.video_url ? reel.preview_url : null;
-  const source = preview || reel.video_url;
+  const source = preview;
 
   function stop() {
     hovering.current = false;

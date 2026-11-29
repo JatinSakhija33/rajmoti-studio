@@ -3,14 +3,14 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: clamp(580px, 83svh, 850px);
+  min-height: clamp(530px, 74svh, 770px);
   background: #191510;
   color: #fff9ef;
   display: grid;
 }
 .home-carousel-slide {
   position: absolute;
-  inset: 0 0 72px 43%;
+  inset: 0 0 0 39%;
   background: #211a16;
   opacity: 0;
   z-index: 0;
@@ -35,9 +35,10 @@
 .home-carousel-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #1b1614, #28201b 43%, #28201b00 43%);
+  background: linear-gradient(90deg, #1b1614 4%, #211a16 32%, #211a1630 50%, #211a1600 78%),
+    linear-gradient(0deg, #1b1614bd, #1b161400 24%);
   pointer-events: none;
-  z-index: 0;
+  z-index: 3;
 }
 .home-carousel-layout {
   width: 100%;
@@ -128,11 +129,17 @@
 @media (max-width: 860px) {
   .home-gifts-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
+.home-session-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: -24px;
+}
 @media (max-width: 700px) {
-  .home-carousel-stage { --photo-height: clamp(235px, 72vw, 390px); min-height: 0; }
+  .home-carousel-stage { --photo-height: clamp(178px, 54vw, 300px); min-height: 0; }
   .home-carousel-slide { inset: 0 0 auto; height: var(--photo-height); }
-  .home-carousel-shade { background: #1b1614; }
-  .home-carousel-copy { max-width: 100%; align-self: end; padding: calc(var(--photo-height) + 22px) 0 16px; }
+  .home-carousel-shade { background: linear-gradient(180deg, transparent 60%, #1b1614 100%) 0 0 / 100% var(--photo-height) no-repeat; }
+  .home-carousel-copy { max-width: 100%; align-self: end; padding: calc(var(--photo-height) + 12px) 0 10px; }
   .home-carousel .home-carousel-copy h1 { font-size: clamp(39px, 9.6vw, 58px); }
   .home-carousel-bar { flex-wrap: wrap; padding-bottom: 16px; }
   .home-gifts { padding-block-start: 30px; }

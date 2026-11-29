@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { variantSrcSet, variantUrl } from "@/lib/images";
 import { photographySessions } from "@/lib/photography-sessions";
-import { studioConnected } from "@/lib/backend-mode";
 import { publishedCategories } from "@/lib/published-portfolio";
 import { categoriesQuery, photographyCoverQuery, siteContentQuery } from "@/lib/queries";
 
@@ -36,7 +35,7 @@ export function PhotographyChapters({ showCollectionsLink = false }: { showColle
               session={session}
               index={index}
               categoryId={category?.id}
-              selectedCover={category?.cover_image_url || (category ? defaults[session.slug] : undefined)}
+              selectedCover={category?.cover_image_url || defaults[session.slug]}
             />
           );
         })}
@@ -60,11 +59,7 @@ function ChapterCard({
     ...photographyCoverQuery(categoryId ?? ""),
     enabled: Boolean(categoryId && !selectedCover),
   });
-  const familyConcept = session.slug === "family";
-  const bundledCover = !studioConnected
-    ? publishedCategories.find((category) => category.slug === session.slug)?.cover_image_url
-    : undefined;
-  const fallback = familyConcept ? "/editorial/family-hero.webp" : `/demo/${session.slug}-1.svg`;
+  const bundledCover = publishedCategories.find((category) => category.slug === session.slug)?.cover_image_url;
   const galleryCover = photograph ? variantUrl({
     ...photograph,
     image_url: photograph.thumbnail_url || photograph.image_url,
@@ -72,12 +67,12 @@ function ChapterCard({
   const srcSet = !selectedCover && photograph
     ? variantSrcSet(photograph, ["thumbnail", "medium"])
     : undefined;
-  const coverSrc = selectedCover || galleryCover || bundledCover || fallback;
+  const coverSrc = selectedCover || galleryCover || bundledCover;
 
   return (
     <Link to="/portfolios/$category" params={{ category: session.slug }} className="chapter-card">
-      <div className="chapter-image">
-        <img
+      <div className={coverSrc ? "chapter-image" : "chapter-image chapter-image-enquiry"}>
+        {coverSrc ? <img
           src={coverSrc}
           srcSet={srcSet}
           sizes={srcSet ? "(max-width: 850px) 50vw, 25vw" : undefined}
@@ -86,10 +81,10 @@ function ChapterCard({
           height="1500"
           loading="lazy"
           decoding="async"
-        />
-        {!selectedCover && !galleryCover && !bundledCover && (
-          <span>{familyConcept ? "Concept image" : "Photography pending"}</span>
-        )}
+        /> : <div className="chapter-enquiry-copy">
+          <p>{session.name}</p>
+          <small>Ask the studio to see recent work.</small>
+        </div>}
       </div>
       <div className="chapter-label">
         <span>{String(index + 1).padStart(2, "0")} / {session.name}</span>

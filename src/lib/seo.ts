@@ -39,7 +39,7 @@ export function searchPageHead(page: { path: string; title: string; description:
       { property: "og:title", content: page.title },
       { property: "og:description", content: page.description },
       canonical.ogUrl,
-      { property: "og:image", content: absUrl(page.image || searchPages.home.image) },
+      { property: "og:image", content: new URL(page.image || searchPages.home.image, SITE_URL).href },
     ],
   };
 }

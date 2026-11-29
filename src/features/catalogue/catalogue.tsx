@@ -191,6 +191,8 @@ export function Catalogue({ productId, preferredVariantId }: { productId?: strin
           <figure className="gift-intro-image">
             <img
               src="/editorial/gift-still-life.webp"
+              fetchPriority="high"
+              decoding="async"
               width="1536"
               height="1024"
               alt="Illustrative photo frame, acrylic block, album and gift packaging"
@@ -213,7 +215,7 @@ export function Catalogue({ productId, preferredVariantId }: { productId?: strin
         <section className="ed-wrap ed-section">
           <h2>Explore popular personalised gifts</h2>
           <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
-            {searchPages.products.map((item) => <li key={item.slug}>
+            {searchPages.products.filter((item) => products.some((product) => product.id === item.sku)).map((item) => <li key={item.slug}>
               <Link to="/gifts/$productSlug" params={{ productSlug: item.slug }} className="ed-text-button">{item.heading} <ArrowRight size={15} /></Link>
             </li>)}
           </ul>
@@ -375,7 +377,8 @@ export function Catalogue({ productId, preferredVariantId }: { productId?: strin
               ) : (
                 <div className="product-grid">
                   {matching.slice(0, shown).map((p) => {
-                    const illustratedProduct = p.imageKind === "Illustrative product image" ? p.image : undefined;
+                    const illustratedProduct = ["Studio product photograph", "Illustrative product image"].includes(p.imageKind)
+                      ? p.image : undefined;
                     const image = illustratedProduct || (!p.id.startsWith("SHP-") ? giftSample(p.category, p.id) : "");
                     return <article className="product-card" key={p.id}>
                       <button
@@ -547,9 +550,13 @@ function ProductDetail({
             {p.id} · {categories.find((c) => c.id === p.category)?.name}
           </p>
           <p>{p.description}</p>
-          <label>
-            Proposed size / variant
-            <select aria-label="Proposed size / variant" value={variantId} onChange={(e) => setVariant(e.target.value)}>
+          <div className="detail-price">
+            <strong>{giftPrice(p,v) == null ? "Price on request" : `₹${giftPrice(p,v)}`}</strong>
+            <span>{giftPrice(p, v) == null ? "We’ll confirm the total and timing with your quotation." : "Per item. The studio confirms fulfilment when you enquire."}</span>
+          </div>
+          <label className="variant-selector">
+            Size and finish
+            <select aria-label="Size and finish" value={variantId} onChange={(e) => setVariant(e.target.value)}>
               {p.variants.map((v) => (
                 <option value={v.id} key={v.id}>
                   {v.size}
@@ -596,13 +603,11 @@ function ProductDetail({
               ))}
             </select>
           </label>
-          <div className="detail-price">
-            <strong>{giftPrice(p,v) == null ? "Price on request" : `₹${giftPrice(p,v)}`}</strong>
-            <span>Existing variant pricing is confirmed again by the order server.</span>
-          </div>
-          <button className="ed-button" disabled={unavailable}
+          {!unavailable && <Link to="/contact" search={{ session: "Photo gifting", product: p.id, variant: v.id }}
+            className="ed-button">Ask the studio about this product <ArrowRight size={16} aria-hidden /></Link>}
+          <button className="ed-text-button" disabled={unavailable}
             onClick={() => onAdd({ ...selection, quoteOnly: true })}>
-            Add to quote shortlist <Plus size={16} />
+            Add to quote shortlist <Plus size={16} aria-hidden />
           </button>
           <button className="ed-text-button" disabled={unavailable}
             onClick={() => {
@@ -616,7 +621,7 @@ function ProductDetail({
             }}>
             Save design & add to cart
           </button>
-          <small>You can request a quote without a photo. Uploaded previews remain on this device until you submit an order.</small>
+          <small>Preview photos stay on this device. To send the studio an original for editing, ask for a private upload link.</small>
         </div>
       </div>
       <h3 className="spec-heading">The specification directory</h3>

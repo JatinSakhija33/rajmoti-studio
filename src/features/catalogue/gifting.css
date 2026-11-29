@@ -11,3 +11,20 @@
 .gift-mug-crop{display:flex;flex-wrap:wrap;gap:16px;padding:12px;border:1px solid #ded7cb;border-radius:8px}.gift-mug-crop label{display:grid;gap:6px;flex:1;min-width:140px;font-size:11px}.gift-mug-crop input{padding:0!important;min-height:24px!important;accent-color:#846b40}
 
 .gift-product-modal>*{min-width:0}.gift-product-modal .product-detail-grid>*{min-width:0}.gift-customizer .grid>*{min-width:0}.gift-customizer input:not([type=checkbox]):not([type=range]),.gift-customizer textarea,.gift-customizer select{max-width:100%}
+
+.gift-product-modal .product-config .variant-selector {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 980px) {
+  .gift-product-modal .product-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 30px;
+    align-items: start;
+  }
+
+  .gift-product-modal .product-config {
+    margin-top: 0;
+  }
+}

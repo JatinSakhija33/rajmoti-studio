@@ -5,6 +5,7 @@ import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { canonicalFor } from "@/lib/seo";
 import { packagesQuery } from "@/lib/queries";
+import { studioConnected } from "@/lib/backend-mode";
 import { formatPrice, waMessage, whatsappLink } from "@/lib/site";
 import { publishedPackages, type PublicPackage } from "@/lib/published-packages";
 
@@ -26,8 +27,10 @@ const primary = [
 ];
 
 function Packages() {
-  const { data } = useQuery(packagesQuery);
-  const catalogue: PublicPackage[] = data?.length ? data : publishedPackages;
+  const packages = useQuery({ ...packagesQuery, enabled: studioConnected, staleTime: 60_000 });
+  const catalogue: PublicPackage[] = studioConnected ? packages.data ?? [] : publishedPackages;
+  const waiting = studioConnected && packages.isPending;
+  const unavailable = studioConnected && packages.isError && !packages.data;
   const sections = new Map(primary.map((entry) => [entry.slug, { ...entry, items: [] as PublicPackage[] }]));
   for (const item of catalogue) {
     const category = item.categories ?? (item.slug.endsWith("-cinematic-reel")
@@ -51,9 +54,22 @@ function Packages() {
           Compare what’s included, then share your dates with the studio. We’ll confirm availability and
           any details that depend on your session.
         </p>
-        <nav aria-label="Jump to a package category" className="session-tabs package-category-nav">
+        <div className="ed-actions mt-6">
+          <Link className="ed-button" to="/book">Check availability <ArrowRight size={16} aria-hidden /></Link>
+          <a className="ed-text-button" href={whatsappLink(waMessage.booking())} target="_blank" rel="noreferrer">
+            <MessageCircle size={16} aria-hidden /> Help me choose
+          </a>
+        </div>
+        {waiting && <p className="ed-notice" role="status">Loading the studio’s current packages…</p>}
+        {unavailable && <div className="ed-notice" role="alert">
+          <p>The current packages couldn’t load. Ask the studio for pricing or try again.</p>
+          <button type="button" className="ed-text-button" onClick={() => void packages.refetch()}>Try again</button>
+        </div>}
+        {!waiting && !unavailable && collections.length === 0 &&
+          <p className="ed-notice">Ask the studio for current session options and pricing.</p>}
+        {collections.length > 0 && <nav aria-label="Jump to a package category" className="session-tabs package-category-nav">
           {collections.map(({ slug, title }) => <a key={slug} href={"#" + slug}>{title}</a>)}
-        </nav>
+        </nav>}
         {collections.map(({ slug, title, session, items }) => (
           <section id={slug} key={slug} className="package-section" aria-labelledby={slug + "-title"}>
             <div className="package-section-heading">
@@ -96,7 +112,7 @@ function PackageCard({ item, session }: { item: PublicPackage; session: string }
         </ul>
       )}
       <div className="package-card-actions">
-        <Link className="ed-button outline" to="/contact" search={{ session, package: item.name.trim() }}>
+        <Link className="ed-button outline" to="/book" search={{ service: session, package: item.name.trim() }}>
           Check availability <ArrowRight size={16} aria-hidden />
         </Link>
         <a className="ed-text-button" href={whatsappLink(waMessage.package(item.name.trim()))}

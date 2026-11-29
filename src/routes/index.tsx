@@ -47,19 +47,19 @@ function Home() {
         <HomePhotoCarousel content={content.hero}>
           <p className="ed-kicker">{heroText("eyebrow") || "Jetpur, Gujarat · Since 1982"}</p>
           <h1>
-            {heroText("heading") || "Photo studio"}
+            {heroText("heading") || "Little moments."}{" "}
             <br />
-            <em>{heroText("heading_italic") || "in Jetpur."}</em>
+            <em>{heroText("heading_italic") || "Lasting stories."}</em>
           </h1>
           <p className="ed-copy">
-            {heroText("description") || "Baby, maternity, family and wedding photography in Jetpur, plus passport photos, old photo restoration and personalised gifts."}
+            {heroText("description") || "Baby, maternity, family and wedding photography in Jetpur."}
           </p>
           <div className="ed-actions">
-            <a href={heroLink("cta_primary_href", "/portfolios")} className="ed-button">
-              {heroText("cta_primary_label") || "View photography"} <ArrowRight size={17} />
+            <a href={heroLink("cta_primary_href", "/book")} className="ed-button">
+              {heroText("cta_primary_label") || "Book a session"} <ArrowRight size={17} />
             </a>
-            <a href={heroLink("cta_secondary_href", "/gifts")} className="ed-text-button">
-              {heroText("cta_secondary_label") || "Shop photo gifts"} <ArrowUpRight size={16} />
+            <a href={heroLink("cta_secondary_href", "/portfolios")} className="ed-text-button">
+              {heroText("cta_secondary_label") || "View our work"} <ArrowUpRight size={16} />
             </a>
           </div>
         </HomePhotoCarousel>
@@ -68,8 +68,12 @@ function Home() {
           <span>Personal guidance, from session to print</span>
           <span>A studio in the heart of Jetpur</span>
         </div>
-        <HomeGiftCollections />
         <PhotographyChapters showCollectionsLink />
+        <section className="ed-wrap home-session-links" aria-label="Plan a photography session">
+          <Link to="/packages" className="ed-text-button">Compare session packages <ArrowRight size={16} aria-hidden /></Link>
+          <Link to="/cinematic-reels" className="ed-text-button">Watch studio reels <ArrowRight size={16} aria-hidden /></Link>
+        </section>
+        <HomeGiftCollections />
         <section className="ed-wrap ed-section">
           <h2>Photo services at our Jetpur studio</h2>
           <p className="ed-copy">Visit Rajmoti Studio for passport photos, restoration of old photographs or a Gujarati memorial portrait.</p>

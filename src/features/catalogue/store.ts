@@ -2,7 +2,7 @@ import seed from "./seed.json";
 import extras from "./gift-extras.json";
 import { useCataloguePrices } from "./catalogue-prices";
 import type { GiftDesign } from "./gift-design";
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 type SeedProduct = (typeof seed.products)[number];
 export type Product = Omit<SeedProduct, "variants"> & { variants: (Omit<SeedProduct["variants"][number], "price"> & { price: number | null })[] };
 export type Variant = Product["variants"][number];
@@ -56,21 +56,25 @@ export function useLocal<T>(key: string, fallback: T): [T, (data: T) => void] {
 }
 export const seedProducts: Product[] = [...seed.products, ...extras.products];
 
-export function useProducts(): [Product[], (products: Product[]) => void] {
-  const [local, setLocal] = useLocal<Product[]>(keys.catalogue, seedProducts);
+export function useProducts(): [Product[]] {
   const { data } = useCataloguePrices();
-  const products = new Map(seedProducts.map((product) => [product.id, product]));
-  local.forEach((product) => products.set(product.id, product));
-  const prices = data?.prices;
-  return [[...products.values()].map((product) => prices ? {
-    ...product,
-    variants: product.variants.map((variant) => {
-      if (!Object.hasOwn(prices, variant.id)) return variant;
-      const paise = prices[variant.id];
-      return { ...variant, price: paise === null ? null : paise / 100 };
-    }),
-  } : product), setLocal];
+  const products = useMemo(() => {
+    const published = new Map(seedProducts.map((product) => [product.id, product]));
+    for (const product of data?.products ?? []) published.set(product.id, product);
+    for (const id of data?.archived ?? []) published.delete(id);
+    const prices = data?.prices;
+    return [...published.values()].map((product) => prices ? {
+      ...product,
+      variants: product.variants.map((variant) => {
+        if (!Object.hasOwn(prices, variant.id)) return variant;
+        const paise = prices[variant.id];
+        return { ...variant, price: paise === null ? null : paise / 100 };
+      }),
+    } : product);
+  }, [data]);
+  return [products];
 }
+
 export function useQuote() {
   return useLocal<QuoteLine[]>(keys.quote, []);
 }

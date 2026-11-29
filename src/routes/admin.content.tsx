@@ -5,9 +5,10 @@ import { toast } from "sonner";
 import { Plus, Trash2, Loader2, ArrowUpRight, Images } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { GalleryPhotoPicker } from "@/components/admin/gallery-photo-picker";
+import { SessionStoriesEditor } from "@/components/admin/session-stories-editor";
 import { adminCategoriesQuery, siteContentQuery } from "@/lib/queries";
 import { InstagramFeed, lightwidgetUrl, type InstagramCms } from "@/components/instagram-feed";
-import { homeHeroSlides } from "@/lib/homepage-gallery";
+import { homeHeroSlides, signatureSlide } from "@/lib/homepage-gallery";
 import { instagramHandle } from "@/lib/site";
 
 export const Route = createFileRoute("/admin/content")({
@@ -28,6 +29,7 @@ type Hero = {
   slideshow?: boolean;
   slideshow_seconds?: number;
   images?: string[];
+  lead_image?: string;
   fallback_image?: string;
   badges?: { text: string }[];
   stats?: { value: string; label: string }[];
@@ -62,7 +64,7 @@ function AdminContent() {
           <Link to="/admin/images" hash="photo-upload" className="studio-secondary"><Images className="size-4" /> Add photos</Link>
         </div>
         <nav aria-label="Content sections" className="mt-5 flex flex-wrap gap-2">
-          {[["homepage-hero", "Homepage hero"], ["portfolio-covers", "Portfolio covers"], ["about-content", "About"], ["contact-content", "Contact"], ["instagram-content", "Instagram"], ["seo-content", "SEO"], ["footer-content", "Footer"]].map(([id, text]) => (
+          {[["homepage-hero", "Homepage hero"], ["portfolio-covers", "Portfolio covers"], ["session-stories", "Session stories"], ["about-content", "About"], ["contact-content", "Contact"], ["instagram-content", "Instagram"], ["seo-content", "SEO"], ["footer-content", "Footer"]].map(([id, text]) => (
             <a key={id} href={`#${id}`} className="studio-secondary">{text}</a>
           ))}
         </nav>
@@ -70,6 +72,7 @@ function AdminContent() {
 
       <HeroEditor initial={content.hero ?? {}} onSave={(v) => save("hero", v)} />
       <CategoryDefaultsEditor initial={(content.category_defaults ?? {}) as Record<string, string>} onSave={(v) => save("category_defaults", v)} />
+      <SessionStoriesEditor initial={content.session_stories} onSave={(stories) => save("session_stories", stories)} />
       <AboutEditor initial={content.about ?? {}} onSave={(v) => save("about", v)} />
       <ContactEditor initial={content.contact ?? {}} onSave={(v) => save("contact", v)} />
       <InstagramEditor initial={(content.instagram ?? {}) as InstagramCms} onSave={(v) => save("instagram", v)} />
@@ -87,11 +90,15 @@ function HeroEditor({ initial, onSave }: { initial: Hero; onSave: (v: Hero) => P
 
   return (
     <Section title="Homepage hero" id="homepage-hero">
-      <HeroImageManager images={v.images ?? []} onChange={(images) => update({ images })} />
+      <SingleImage label="Opening photograph" url={v.lead_image ?? ""} onChange={(url) => update({ lead_image: url })} size="large" />
+      <p className="mt-2 text-sm text-muted-foreground">Leave this empty to use the studio’s signature family portrait. The photographs below can still be browsed with the arrows.</p>
+      <div className="mt-5">
+        <HeroImageManager images={v.images ?? []} onChange={(images) => update({ images })} />
+      </div>
       <details className="mt-5 rounded-xl border border-onyx/10 p-3">
         <summary className="cursor-pointer text-sm font-semibold">Check desktop and phone framing</summary>
         <div className="mt-3">
-          <HeroCropPreview url={v.images?.[0] || v.fallback_image || homeHeroSlides[0].src} />
+          <HeroCropPreview url={v.lead_image || signatureSlide.src} />
         </div>
       </details>
 
@@ -107,10 +114,10 @@ function HeroEditor({ initial, onSave }: { initial: Hero; onSave: (v: Hero) => P
       </div>
 
       <div className="grid sm:grid-cols-2 gap-4 mt-4">
-        <F label="Primary CTA label" value={v.cta_primary_label ?? ""} onChange={(x) => update({ cta_primary_label: x })} placeholder="View portfolios" />
-        <F label="Primary CTA link" value={v.cta_primary_href ?? ""} onChange={(x) => update({ cta_primary_href: x })} placeholder="/portfolios" />
-        <F label="Secondary CTA label" value={v.cta_secondary_label ?? ""} onChange={(x) => update({ cta_secondary_label: x })} placeholder="Begin your story" />
-        <F label="Secondary CTA link" value={v.cta_secondary_href ?? ""} onChange={(x) => update({ cta_secondary_href: x })} placeholder="/contact" />
+        <F label="Primary CTA label" value={v.cta_primary_label ?? ""} onChange={(x) => update({ cta_primary_label: x })} placeholder="Book a session" />
+        <F label="Primary CTA link" value={v.cta_primary_href ?? ""} onChange={(x) => update({ cta_primary_href: x })} placeholder="/book" />
+        <F label="Secondary CTA label" value={v.cta_secondary_label ?? ""} onChange={(x) => update({ cta_secondary_label: x })} placeholder="View our work" />
+        <F label="Secondary CTA link" value={v.cta_secondary_href ?? ""} onChange={(x) => update({ cta_secondary_href: x })} placeholder="/portfolios" />
       </div>
 
       <div className="grid sm:grid-cols-3 gap-4 mt-4 items-end">
@@ -120,7 +127,7 @@ function HeroEditor({ initial, onSave }: { initial: Hero; onSave: (v: Hero) => P
           <span className="text-xs text-muted-foreground">{v.overlay_opacity ?? 30}%</span>
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={v.slideshow !== false} onChange={(e) => update({ slideshow: e.target.checked })} />
+          <input type="checkbox" checked={v.slideshow === true} onChange={(e) => update({ slideshow: e.target.checked })} />
           <span>Enable slideshow (cycles hero images)</span>
         </label>
         <label className="block text-sm">

@@ -2,6 +2,7 @@ import { liveBackend } from "@/lib/backend-mode";
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, CheckCircle2, FileImage, ShieldCheck, UploadCloud, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { StudioPhotoIntake } from "@/components/admin/studio-photo-intake";
 import {
   duplicateJobs,
   getJobPhotoUrl,
@@ -541,6 +542,8 @@ export function StudioJobEditor({
                     : "Photos stay in this browser · originals are never overwritten"}
                 </p>
               </div>
+              {online && !isNew && <StudioPhotoIntake key={job.id} jobId={job.id} currentOriginal={draft.original_path}
+                onAttach={(path) => change("original_path", path)} />}
               <div className="grid md:grid-cols-2 gap-5">
                 {(["original", "edited"] as const).map((stage) => (
                   <div key={stage} className="border border-onyx/10 bg-white">

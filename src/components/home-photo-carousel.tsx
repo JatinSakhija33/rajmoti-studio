@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
-import { homeHeroSlides } from "@/lib/homepage-gallery";
+import { homeHeroSlides, signatureSlide } from "@/lib/homepage-gallery";
 import { publishedPhotoLibraryQuery } from "@/lib/published-portfolio";
 import { usePrefersReducedMotion } from "@/lib/motion";
 
 type HeroContent = {
   images?: unknown;
+  lead_image?: unknown;
   fallback_image?: unknown;
   slideshow?: boolean;
   slideshow_seconds?: number;
@@ -24,14 +25,17 @@ export function HomePhotoCarousel({
   children: ReactNode;
   content?: HeroContent;
 }) {
-  const photos = Array.isArray(content?.images) ? [...new Set(content.images.filter(isPhotoUrl))] : [];
-  if (!photos.length && isPhotoUrl(content?.fallback_image)) photos.push(content.fallback_image);
-
+  const saved = Array.isArray(content?.images) ? content.images.filter(isPhotoUrl) : [];
+  const lead = isPhotoUrl(content?.lead_image) ? content.lead_image : signatureSlide.src;
+  const remaining = saved.length ? saved : isPhotoUrl(content?.fallback_image)
+    ? [content.fallback_image] : homeHeroSlides.map((photo) => photo.src);
+  const photos = [...new Set([lead, ...remaining])];
   const library = useQuery({
     ...publishedPhotoLibraryQuery,
-    enabled: photos.some((url) => url.startsWith("/portfolio/")),
+    enabled: photos.some((url) => url.startsWith("/portfolio/") &&
+      !homeHeroSlides.some((photo) => photo.src === url || photo.medium === url)),
   });
-  const slides = photos.length ? photos.map((url) => {
+  const slides = photos.map((url) => {
     const curated = homeHeroSlides.find((photo) => photo.src === url || photo.medium === url);
     if (curated) return curated;
     const published = library.data?.find((photo) =>
@@ -44,12 +48,12 @@ export function HomePhotoCarousel({
       alt: published?.alt_text || published?.title || "Rajmoti Studio photograph",
       portrait: !!published && published.height > published.width,
     };
-  }) : homeHeroSlides;
+  }).filter((photo, index, items) => items.findIndex((item) => item.id === photo.id) === index);
   const seconds = content?.slideshow_seconds ?? 10;
   const interval = Number.isFinite(seconds) && seconds >= 2 && seconds <= 30 ? seconds * 1_000 : 10_000;
   return (
     <PhotoCarousel key={JSON.stringify(photos)} slides={slides} interval={interval}
-      autoplay={content?.slideshow !== false}>
+      autoplay={content?.slideshow === true}>
       {children}
     </PhotoCarousel>
   );

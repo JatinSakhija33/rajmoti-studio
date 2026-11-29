@@ -15,6 +15,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as CinematicReelsRouteImport } from './routes/cinematic-reels'
+import { Route as ClientPhotoRouteImport } from './routes/client-photo'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as GiftsRouteImport } from './routes/gifts'
 import { Route as PackagesRouteImport } from './routes/packages'
@@ -77,6 +78,11 @@ const BookRoute = BookRouteImport.update({
 const CinematicReelsRoute = CinematicReelsRouteImport.update({
   id: '/cinematic-reels',
   path: '/cinematic-reels',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientPhotoRoute = ClientPhotoRouteImport.update({
+  id: '/client-photo',
+  path: '/client-photo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -253,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/book': typeof BookRoute
   '/cinematic-reels': typeof CinematicReelsRoute
+  '/client-photo': typeof ClientPhotoRoute
   '/contact': typeof ContactRoute
   '/gifts': typeof GiftsRoute
   '/packages': typeof PackagesRoute
@@ -293,6 +300,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/book': typeof BookRoute
   '/cinematic-reels': typeof CinematicReelsRoute
+  '/client-photo': typeof ClientPhotoRoute
   '/contact': typeof ContactRoute
   '/gifts': typeof GiftsRoute
   '/packages': typeof PackagesRoute
@@ -334,6 +342,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/book': typeof BookRoute
   '/cinematic-reels': typeof CinematicReelsRoute
+  '/client-photo': typeof ClientPhotoRoute
   '/contact': typeof ContactRoute
   '/gifts': typeof GiftsRoute
   '/packages': typeof PackagesRoute
@@ -377,6 +386,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/book'
     | '/cinematic-reels'
+    | '/client-photo'
     | '/contact'
     | '/gifts'
     | '/packages'
@@ -417,6 +427,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/book'
     | '/cinematic-reels'
+    | '/client-photo'
     | '/contact'
     | '/gifts'
     | '/packages'
@@ -457,6 +468,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/book'
     | '/cinematic-reels'
+    | '/client-photo'
     | '/contact'
     | '/gifts'
     | '/packages'
@@ -499,6 +511,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   BookRoute: typeof BookRoute
   CinematicReelsRoute: typeof CinematicReelsRoute
+  ClientPhotoRoute: typeof ClientPhotoRoute
   ContactRoute: typeof ContactRoute
   GiftsRoute: typeof GiftsRoute
   PackagesRoute: typeof PackagesRoute
@@ -555,6 +568,13 @@ declare module '@tanstack/react-router' {
       path: '/cinematic-reels'
       fullPath: '/cinematic-reels'
       preLoaderRoute: typeof CinematicReelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/client-photo': {
+      id: '/client-photo'
+      path: '/client-photo'
+      fullPath: '/client-photo'
+      preLoaderRoute: typeof ClientPhotoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -858,6 +878,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   BookRoute: BookRoute,
   CinematicReelsRoute: CinematicReelsRoute,
+  ClientPhotoRoute: ClientPhotoRoute,
   ContactRoute: ContactRoute,
   GiftsRoute: GiftsRoute,
   PackagesRoute: PackagesRoute,

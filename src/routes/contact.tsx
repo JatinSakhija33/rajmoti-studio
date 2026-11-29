@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, X, Heart, Package, ArrowLeft } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { StudioMap } from "@/components/studio-map";
+import { studioConnected } from "@/lib/backend-mode";
+import { supabase } from "@/integrations/supabase/client";
 import { directionsLink, SITE, whatsappLink } from "@/lib/site";
 import searchPages from "@/lib/search-pages.json";
 import { localBusinessJsonLd, searchPageHead } from "@/lib/seo";
@@ -11,15 +13,24 @@ import { useStyles, useQuote, useProducts } from "@/features/catalogue/store";
 import { giftPrice } from "@/features/catalogue/gift-pricing";
 export const Route = createFileRoute("/contact")({
   validateSearch: (s: Record<string, unknown>) => ({
-    package: typeof s.package === "string" ? s.package : undefined,
-    session: typeof s.session === "string" ? s.session : undefined,
+    package: typeof s.package === "string" ? s.package.slice(0, 160) : undefined,
+    session: typeof s.session === "string" ? s.session.slice(0, 120) : undefined,
+    booking: s.booking === true || undefined,
+    product: typeof s.product === "string" ? s.product.slice(0, 64) : undefined,
+    variant: typeof s.variant === "string" ? s.variant.slice(0, 64) : undefined,
   }),
   head: () => ({
     ...searchPageHead(searchPages.pages.find((page) => page.path === "/contact")!),
     scripts: [{ type: "application/ld+json", children: JSON.stringify(localBusinessJsonLd()) }],
   }),
-  component: Contact,
+  component: ContactRoute,
 });
+
+function ContactRoute() {
+  const { session, package: selectedPackage, product, variant, booking } = Route.useSearch();
+  return <Contact key={JSON.stringify([session, selectedPackage, product, variant, booking])} />;
+}
+
 const services = [
   ["Baby", "બાળકની ફોટોગ્રાફી"],
   ["Maternity", "મેટરનિટી ફોટોગ્રાફી"],
@@ -51,7 +62,7 @@ const texts = {
     date: "Preferred date (optional)",
     name: "Your name",
     phone: "WhatsApp number",
-    age: "Baby’s age",
+    age: "Baby’s age (optional)",
     submit: "Prepare WhatsApp enquiry",
     notice: "Review your details here, then send your enquiry in WhatsApp.",
     language: "ગુજરાતીમાં મદદ",
@@ -65,7 +76,7 @@ const texts = {
     date: "પસંદગીની તારીખ (વૈકલ્પિક)",
     name: "તમારું નામ",
     phone: "વોટ્સએપ નંબર",
-    age: "બાળકની ઉંમર",
+    age: "બાળકની ઉંમર (વૈકલ્પિક)",
     submit: "WhatsApp પૂછપરછ તૈયાર કરો",
     notice: "તમારી વિગતો ચકાસીને WhatsApp પર પૂછપરછ મોકલો.",
     language: "English form",
@@ -79,24 +90,32 @@ function Contact() {
   const [styles, setStyles] = useStyles();
   const [quote, setQuote] = useQuote();
   const [products] = useProducts();
-  const [type, setType] = useState<string>(serviceFor(search.session, quote.length > 0));
+  const defaultService = serviceFor(search.session, !search.booking && (Boolean(search.product) || quote.length > 0));
+  const [type, setType] = useState<string>(defaultService);
   const [venue, setVenue] = useState("");
   const [coverage, setCoverage] = useState("");
   const [fulfilment, setFulfilment] = useState("");
   const [notes, setNotes] = useState("");
   const [maternityWeeks, setMaternityWeeks] = useState("");
   const isGift = type === "Photo gifting" || type === "Corporate / bulk gifts";
-  const selectedPackage = type === serviceFor(search.session, quote.length > 0) ? search.package : undefined;
+  const selectedPackage = type === defaultService ? search.package : undefined;
+  const requestedProduct = isGift && search.product ? products.find((product) => product.id === search.product) : undefined;
+  const requestedVariant = requestedProduct?.variants.find((variant) => variant.id === search.variant);
   const [date, setDate] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [age, setAge] = useState("");
   const [sent, setSent] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const pending = useRef(false);
+  const attempt = useRef<{ message: string; id: string } | null>(null);
   const [error, setError] = useState("");
   const day = new Date();
   const today = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (pending.current) return;
     setError("");
     if (name.trim().length < 2) {
       setError(gu ? "કૃપા કરીને નામ લખો." : "Please enter a name of at least two characters.");
@@ -110,7 +129,7 @@ function Contact() {
       );
       return;
     }
-    const items = isGift ? quote.map((line) => {
+    const items = isGift ? quote.slice(0, 12).map((line) => {
       const product = products.find((item) => item.id === line.productId);
       const variant = product?.variants.find((item) => item.id === line.variantId);
       return [
@@ -139,16 +158,53 @@ function Contact() {
       type === "Wedding" && coverage.trim() && "Coverage: " + coverage.trim(),
       isGift && fulfilment && "Preferred fulfilment: " + fulfilment,
       !isGift && styles.length > 0 && "Saved styles: " + styles.slice(0, 8).map((style) => style.title).join(", "),
+      requestedProduct && ["Requested product: " + requestedProduct.name, requestedVariant?.size, requestedVariant?.finish].filter(Boolean).join(" · "),
       ...items.map((item) => "• " + item),
       notes.trim() && "Notes: " + notes.trim(),
     ].filter(Boolean).join("\n");
-    setSent(message);
+    const button = (e.nativeEvent as SubmitEvent).submitter;
+    if (!studioConnected || button?.getAttribute("value") === "whatsapp") {
+      setSent(message);
+      return;
+    }
+
+    if (attempt.current?.message !== message) attempt.current = { message, id: crypto.randomUUID() };
+    pending.current = true;
+    setSending(true);
+    try {
+      const normalized = phone.replace(/\D/g, "").slice(-10);
+      const result = await supabase.from("inquiries").insert({
+        id: attempt.current.id,
+        name: name.trim(),
+        phone: normalized,
+        whatsapp: normalized,
+        category_label: type,
+        event_date: date || null,
+        message: message.slice(0, 5000),
+      });
+      if (result.error && result.error.code !== "23505") throw result.error;
+      setSubmitted(true);
+    } catch {
+      setError(gu ? "પૂછપરછ મોકલી શકાઈ નથી. ફરી પ્રયાસ કરો અથવા WhatsApp વાપરો."
+        : "We couldn’t confirm your enquiry was received. Try again or continue on WhatsApp.");
+    } finally {
+      pending.current = false;
+      setSending(false);
+    }
   }
   return (
     <div className="editorial">
       <SiteNav />
       <main className="ed-wrap enquiry-page">
-        {sent ? (
+        {submitted ? (
+          <section className="enquiry-success" role="status">
+            <CheckCircle2 size={42} aria-hidden />
+            <h1>{gu ? "તમારી પૂછપરછ મળી ગઈ છે." : "Your enquiry reached the studio."}</h1>
+            <p>{gu ? "સ્ટુડિયો તમારી સાથે વિગતો અને ઉપલબ્ધતાની પુષ્ટિ કરશે."
+              : "We’ll review the details and contact you to confirm availability and pricing."}</p>
+            <Link to="/portfolios" className="ed-text-button">Explore our work <ArrowRight size={16} aria-hidden /></Link>
+          </section>
+        ) : sent ? (
           <section className="enquiry-success">
             <CheckCircle2 size={42} />
             <h1>Your enquiry is ready.</h1>
@@ -170,7 +226,7 @@ function Contact() {
           <>
             <div className="enquiry-heading">
               <p className="ed-kicker">{t.kicker}</p>
-              <h1>{t.title}</h1>
+              <h1>{search.booking && !gu ? "Book a photography session" : t.title}</h1>
               <p className="ed-copy">{t.intro}</p>
               <button type="button" lang={gu ? "en" : "gu"} onClick={() => setGu(!gu)} className="ed-text-button">
                 {t.language}
@@ -178,7 +234,9 @@ function Contact() {
             </div>
             <div className="enquiry-layout">
               <form lang={gu ? "gu" : "en"} className="enquiry-form" onSubmit={submit}>
-                <p className="ed-notice">{t.notice}</p>
+                <p className="ed-notice">{studioConnected && !gu
+                  ? "Share your details and preferred date. The studio will confirm what’s available." : t.notice}</p>
+                {requestedProduct && <p className="status-pill">{[requestedProduct.name, requestedVariant?.size, requestedVariant?.finish].filter(Boolean).join(" · ")}</p>}
                 {selectedPackage && <p className="status-pill">{gu ? "પેકેજ" : "Session package"} · {selectedPackage}</p>}
                 <label>
                   {t.type}
@@ -191,7 +249,7 @@ function Contact() {
                 {type === "Baby" && (
                   <label>
                     {t.age}
-                    <select required value={age} onChange={(e) => setAge(e.target.value)}>
+                    <select value={age} onChange={(e) => setAge(e.target.value)}>
                       <option value="">{gu ? "પસંદ કરો" : "Please select"}</option>
                       {[
                         "Newborn (0–2 months)",
@@ -277,14 +335,25 @@ function Contact() {
                     {error}
                   </p>
                 )}
-                <button className="ed-button" type="submit">
-                  {t.submit}
-                  <ArrowRight size={16} />
-                </button>
+                <div className="ed-actions">
+                  {studioConnected && <button className="ed-button" type="submit" disabled={sending}>
+                    {sending ? (gu ? "મોકલી રહ્યું છે…" : "Sending…") : gu ? "સ્ટુડિયોને મોકલો" : "Send enquiry to studio"}
+                    <ArrowRight size={16} aria-hidden />
+                  </button>}
+                  <button className={studioConnected ? "ed-text-button" : "ed-button"} type="submit" value="whatsapp" disabled={sending}>
+                    {t.submit}
+                    <ArrowRight size={16} aria-hidden />
+                  </button>
+                </div>
                 <p className="ed-footnote">{t.help}</p>
               </form>
               <aside className="enquiry-summary">
-                <h2>Your inspiration, together.</h2>
+                <h2>What happens next</h2>
+                <ol className="mb-5 mt-2 list-decimal space-y-2 pl-4 text-sm">
+                  <li>We review what you’d like to make or photograph.</li>
+                  <li>We confirm your options, pricing and availability.</li>
+                  <li>You can decide whether to go ahead.</li>
+                </ol>
                 <div className="summary-section">
                   <h3>
                     <Heart size={17} /> Saved styles <span>{styles.length}</span>

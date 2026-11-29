@@ -66,6 +66,8 @@ export const homeHeroSlides = [
   },
 ] as const;
 
+export const signatureSlide = homeHeroSlides[2];
+
 /** Interleave categories so the scrolling gallery begins with all three disciplines. */
 export function interleaveGalleryPhotos<T extends { category_id: string }>(photos: readonly T[]): T[] {
   const baby = photos.filter((photo) => photo.category_id === "published:baby");

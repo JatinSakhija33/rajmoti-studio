@@ -1,14 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
-import { seedProducts } from "@/features/catalogue/store";
+import { useProducts } from "@/features/catalogue/store";
 
 const featuredProductIds = ["PRT-004", "SHP-012", "MUG-001", "SHP-006", "SHP-002", "SHP-001", "TEC-001", "MAG-001"];
-const featuredProducts = featuredProductIds.flatMap((id) => {
-  const product = seedProducts.find((item) => item.id === id);
-  return product?.image ? [product] : [];
-});
-
 export function HomeGiftCollections() {
+  const [products] = useProducts();
+  const featuredProducts = featuredProductIds.flatMap((id) => {
+    const product = products.find((item) => item.id === id);
+    return product?.image ? [product] : [];
+  });
+  if (featuredProducts.length === 0) return null;
   return (
     <section className="ed-wrap home-gifts" aria-labelledby="home-gifts-title">
       <div className="home-gifts-heading">
@@ -28,7 +29,7 @@ export function HomeGiftCollections() {
           </li>
         ))}
       </ul>
-      <p className="home-gifts-caption">Illustrative product images</p>
+      <p className="home-gifts-caption">Product photography and personalisation examples</p>
     </section>
   );
 }
