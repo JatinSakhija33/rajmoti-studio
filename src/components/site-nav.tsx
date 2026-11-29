@@ -7,8 +7,8 @@ import "./site-nav.css";
 const links = [
   { to: "/", label: "Home" },
   { to: "/portfolios", label: "Photography" },
-  { to: "/gifts", label: "Products" },
-  { to: "/packages", label: "Session packages" },
+  { to: "/packages", label: "Packages" },
+  { to: "/gifts", label: "Photo gifts" },
   { to: "/about", label: "Our Studio" },
   { to: "/contact", label: "Contact" },
 ] as const;
@@ -73,7 +73,7 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
             className="ed-button nav-enquire"
           >
             <MessageCircle size={19} strokeWidth={1.7} />
-            <span>Enquire</span>
+            <span>Book a Session</span>
             <ArrowUpRight size={15} />
           </a>
           <button
@@ -113,7 +113,7 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
               onClick={() => setOpen(false)}
             >
               <MessageCircle size={18} />
-              Enquire
+              Book a Session
               <ArrowUpRight size={15} />
             </a>
             <a href={telLink()} data-studio-contact="phone">
