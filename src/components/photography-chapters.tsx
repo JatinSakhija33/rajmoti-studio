@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { variantSrcSet, variantUrl } from "@/lib/images";
 import { photographySessions } from "@/lib/photography-sessions";
-import { studioConnected } from "@/lib/backend-mode";
 import { publishedCategories } from "@/lib/published-portfolio";
 import { categoriesQuery, photographyCoverQuery, siteContentQuery } from "@/lib/queries";
 
@@ -60,11 +59,9 @@ function ChapterCard({
     ...photographyCoverQuery(categoryId ?? ""),
     enabled: Boolean(categoryId && !selectedCover),
   });
-  const familyConcept = session.slug === "family";
-  const bundledCover = !studioConnected
-    ? publishedCategories.find((category) => category.slug === session.slug)?.cover_image_url
-    : undefined;
-  const fallback = familyConcept ? "/editorial/family-hero.webp" : `/demo/${session.slug}-1.svg`;
+  // Studio-approved archive imagery remains valid even when live CMS is enabled.
+  // Never substitute AI concepts or demo illustrations for a real portfolio image.
+  const bundledCover = publishedCategories.find((category) => category.slug === session.slug)?.cover_image_url;
   const galleryCover = photograph ? variantUrl({
     ...photograph,
     image_url: photograph.thumbnail_url || photograph.image_url,
@@ -72,23 +69,26 @@ function ChapterCard({
   const srcSet = !selectedCover && photograph
     ? variantSrcSet(photograph, ["thumbnail", "medium"])
     : undefined;
-  const coverSrc = selectedCover || galleryCover || bundledCover || fallback;
+  const coverSrc = selectedCover || galleryCover || bundledCover;
 
   return (
     <Link to="/portfolios/$category" params={{ category: session.slug }} className="chapter-card">
       <div className="chapter-image">
-        <img
-          src={coverSrc}
-          srcSet={srcSet}
-          sizes={srcSet ? "(max-width: 850px) 50vw, 25vw" : undefined}
-          alt=""
-          width="1200"
-          height="1500"
-          loading="lazy"
-          decoding="async"
-        />
-        {!selectedCover && !galleryCover && !bundledCover && (
-          <span>{familyConcept ? "Concept image" : "Photography pending"}</span>
+        {coverSrc ? (
+          <img
+            src={coverSrc}
+            srcSet={srcSet}
+            sizes={srcSet ? "(max-width: 850px) 50vw, 25vw" : undefined}
+            alt=""
+            width="1200"
+            height="1500"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <div className="grid place-items-center size-full min-h-52 bg-stone-200 p-6 text-center">
+            <span className="text-xs text-stone-700">Studio photographs coming soon</span>
+          </div>
         )}
       </div>
       <div className="chapter-label">
