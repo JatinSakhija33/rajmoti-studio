@@ -9,6 +9,7 @@ import { StudioMap } from "@/components/studio-map";
 import { HomePhotoCarousel } from "@/components/home-photo-carousel";
 import { HomeGiftCollections } from "@/components/home-gift-collections";
 import { HomeGalleryMarquee } from "@/components/home-gallery-marquee";
+import { HomeReels } from "@/components/home-reels";
 import "@/features/editorial/home-gallery.css";
 import { useStyles } from "@/features/catalogue/store";
 import { directionsLink, SITE, whatsappLink } from "@/lib/site";
@@ -70,6 +71,7 @@ function Home() {
         </div>
         <PhotographyChapters showCollectionsLink />
         <HomeGalleryMarquee />
+        <HomeReels />
         <section className="ed-wrap ed-section">
           <h2>Photo services at our Jetpur studio</h2>
           <p className="ed-copy">Visit Rajmoti Studio for passport photos, restoration of old photographs or a Gujarati memorial portrait.</p>
