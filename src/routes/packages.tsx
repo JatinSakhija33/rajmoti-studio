@@ -7,6 +7,7 @@ import { canonicalFor } from "@/lib/seo";
 import { packagesQuery } from "@/lib/queries";
 import { formatPrice, waMessage, whatsappLink } from "@/lib/site";
 import { publishedPackages, type PublicPackage } from "@/lib/published-packages";
+import { studioConnected } from "@/lib/backend-mode";
 
 export const Route = createFileRoute("/packages")({
   head: () => ({
@@ -26,8 +27,15 @@ const primary = [
 ];
 
 function Packages() {
-  const { data } = useQuery(packagesQuery);
-  const catalogue: PublicPackage[] = data?.length ? data : publishedPackages;
+  // Never flash bundled fallback prices before a live response; use exactly
+  // one pricing source for the entire visit.
+  const { data, isPending, isError } = useQuery({ ...packagesQuery, enabled: studioConnected });
+  const offline = !studioConnected;
+  const catalogue: PublicPackage[] = offline
+    ? publishedPackages.map((item) => ({ ...item, price: null }))
+    : (data ?? []);
+  const loadingPrices = studioConnected && isPending;
+  const unavailable = studioConnected && (isError || (!isPending && catalogue.length === 0));
   const sections = new Map(primary.map((entry) => [entry.slug, { ...entry, items: [] as PublicPackage[] }]));
   for (const item of catalogue) {
     const category = item.categories ?? (item.slug.endsWith("-cinematic-reel")
@@ -51,10 +59,29 @@ function Packages() {
           Compare what’s included, then share your dates with the studio. We’ll confirm availability and
           any details that depend on your session.
         </p>
-        <nav aria-label="Jump to a package category" className="session-tabs package-category-nav">
+        {offline && (
+          <p role="status" className="ed-notice">
+            Package descriptions are from our reference catalogue. Ask the studio for
+            current prices; we do not publish unverified fallback prices.
+          </p>
+        )}
+        {loadingPrices && (
+          <p role="status" aria-live="polite" className="ed-notice">
+            Loading current photography packages and prices…
+          </p>
+        )}
+        {unavailable && (
+          <div role="alert" className="ed-notice">
+            Our current package catalogue is temporarily unavailable. We will not show
+            potentially outdated prices. <Link to="/contact" className="ed-text-button">
+              Ask for current packages <ArrowRight size={16} />
+            </Link>
+          </div>
+        )}
+        {!loadingPrices && !unavailable && <nav aria-label="Jump to a package category" className="session-tabs package-category-nav">
           {collections.map(({ slug, title }) => <a key={slug} href={"#" + slug}>{title}</a>)}
-        </nav>
-        {collections.map(({ slug, title, session, items }) => (
+        </nav>}
+        {!loadingPrices && !unavailable && collections.map(({ slug, title, session, items }) => (
           <section id={slug} key={slug} className="package-section" aria-labelledby={slug + "-title"}>
             <div className="package-section-heading">
               <h2 id={slug + "-title"}>{title}</h2>
