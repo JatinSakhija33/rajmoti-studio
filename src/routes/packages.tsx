@@ -8,6 +8,7 @@ import { packagesQuery } from "@/lib/queries";
 import { formatPrice, waMessage, whatsappLink } from "@/lib/site";
 import { publishedPackages, type PublicPackage } from "@/lib/published-packages";
 import { studioConnected } from "@/lib/backend-mode";
+import { resolvePackageCatalogue } from "@/lib/package-source.mjs";
 
 export const Route = createFileRoute("/packages")({
   head: () => ({
@@ -30,12 +31,17 @@ function Packages() {
   // Never flash bundled fallback prices before a live response; use exactly
   // one pricing source for the entire visit.
   const { data, isPending, isError } = useQuery({ ...packagesQuery, enabled: studioConnected });
-  const offline = !studioConnected;
-  const catalogue: PublicPackage[] = offline
-    ? publishedPackages.map((item) => ({ ...item, price: null }))
-    : (data ?? []);
-  const loadingPrices = studioConnected && isPending;
-  const unavailable = studioConnected && (isError || (!isPending && catalogue.length === 0));
+  const source = resolvePackageCatalogue<PublicPackage>({
+    connected: studioConnected,
+    pending: isPending,
+    error: isError,
+    live: data as PublicPackage[] | undefined,
+    reference: publishedPackages,
+  });
+  const offline = source.status === "reference";
+  const catalogue = source.packages;
+  const loadingPrices = source.status === "loading";
+  const unavailable = source.status === "unavailable";
   const sections = new Map(primary.map((entry) => [entry.slug, { ...entry, items: [] as PublicPackage[] }]));
   for (const item of catalogue) {
     const category = item.categories ?? (item.slug.endsWith("-cinematic-reel")
