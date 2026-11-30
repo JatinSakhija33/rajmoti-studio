@@ -134,19 +134,19 @@
   {
     "slug": "wedding",
     "name": "Wedding & Ceremonies",
-    "count": 4,
+    "count": 6,
     "cover": "/portfolio/wedding-mandap.jpg",
     "subcategories": [
       {
         "slug": "traditional-mandap",
         "name": "Traditional Mandap & Rituals",
-        "count": 2,
+        "count": 3,
         "cover": "/portfolio/wedding-mandap.jpg"
       },
       {
         "slug": "pre-wedding",
         "name": "Pre-Wedding & Couple Stories",
-        "count": 2,
+        "count": 3,
         "cover": "/portfolio/couple-prewedding.jpg"
       }
     ]

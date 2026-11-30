@@ -36,16 +36,35 @@ import {
   Users,
 } from "lucide-react";
 
+import { absUrl, localBusinessJsonLd } from "@/lib/seo";
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       {
-        title: "Rajmoti Studio — Premium Photography & Framing Since 1982 | Jetpur",
+        title: "Rajmoti Studio — Photography, Framing & Personalised Photo Gifts in Jetpur",
       },
       {
         name: "description",
         content:
-          "Rajmoti Studio, Jetpur (Est. 1982). Fine-art baby, maternity, family and wedding photography. Archival silver-halide framing, cinematic reels, and personalized gifts.",
+          "Rajmoti Studio in Jetpur, Gujarat (Est. 1982). Baby photoshoots, maternity, family, wedding photography, personalized photo framing, and thoughtful photo gifts.",
+      },
+      { property: "og:title", content: "Rajmoti Studio — Photography, Framing & Personalised Photo Gifts in Jetpur" },
+      {
+        property: "og:description",
+        content:
+          "Baby photoshoots, maternity, family, wedding photography, personalized photo framing, and thoughtful photo gifts in Jetpur, Gujarat.",
+      },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: absUrl("/") },
+      { property: "og:image", content: absUrl("/editorial/family-hero.png") },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "canonical", href: absUrl("/") }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(localBusinessJsonLd()),
       },
     ],
   }),

@@ -12149,5 +12149,79 @@
         "bytes": 862912
       }
     }
+  },
+  {
+    "id": "pub-wedding-engagement-05",
+    "category": "wedding",
+    "subcategory": "pre-wedding",
+    "title": "Candid Engagement Promises & Joy",
+    "alt": "Candid Gujarati engagement ceremony couple laughing together during ring exchange in Jetpur",
+    "tags": [
+      "engagement",
+      "couple",
+      "candid",
+      "wedding",
+      "saurashtra"
+    ],
+    "variants": {
+      "thumbnail": {
+        "path": "products/visuals/couple-engagement-candid.jpg",
+        "url": "/products/visuals/couple-engagement-candid.jpg",
+        "width": 480,
+        "height": 600,
+        "bytes": 125000
+      },
+      "medium": {
+        "path": "products/visuals/couple-engagement-candid.jpg",
+        "url": "/products/visuals/couple-engagement-candid.jpg",
+        "width": 1080,
+        "height": 1350,
+        "bytes": 460000
+      },
+      "large": {
+        "path": "products/visuals/couple-engagement-candid.jpg",
+        "url": "/products/visuals/couple-engagement-candid.jpg",
+        "width": 1200,
+        "height": 1500,
+        "bytes": 891935
+      }
+    }
+  },
+  {
+    "id": "pub-wedding-reception-06",
+    "category": "wedding",
+    "subcategory": "traditional-mandap",
+    "title": "Twilight Wedding Reception & Varmala Elegance",
+    "alt": "Traditional Gujarati evening wedding reception illumination and couple stage portraits in Saurashtra",
+    "tags": [
+      "reception",
+      "varmala",
+      "illumination",
+      "mandap",
+      "wedding"
+    ],
+    "variants": {
+      "thumbnail": {
+        "path": "products/visuals/translight-couple-night.jpg",
+        "url": "/products/visuals/translight-couple-night.jpg",
+        "width": 480,
+        "height": 600,
+        "bytes": 130000
+      },
+      "medium": {
+        "path": "products/visuals/translight-couple-night.jpg",
+        "url": "/products/visuals/translight-couple-night.jpg",
+        "width": 1080,
+        "height": 1350,
+        "bytes": 510000
+      },
+      "large": {
+        "path": "products/visuals/translight-couple-night.jpg",
+        "url": "/products/visuals/translight-couple-night.jpg",
+        "width": 1200,
+        "height": 1500,
+        "bytes": 1005302
+      }
+    }
   }
 ]

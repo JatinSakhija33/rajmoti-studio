@@ -3,8 +3,38 @@ import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
+import { absUrl, breadcrumbJsonLd } from "@/lib/seo";
+
 export const Route = createFileRoute("/packages")({
-  head: () => ({ meta: [{ title: "Session collections — Rajmoti Studio" }] }),
+  head: () => {
+    const title = "Photography Packages & Collections in Jetpur | Rajmoti Studio";
+    const description =
+      "Explore session collections and authoritative pricing for baby milestones, maternity, family heirlooms, and royal wedding photography in Jetpur, Gujarat.";
+    const path = "/packages";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: absUrl(path) },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+      links: [{ rel: "canonical", href: absUrl(path) }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(
+            breadcrumbJsonLd([
+              { name: "Home", path: "/" },
+              { name: "Photography Packages", path },
+            ]),
+          ),
+        },
+      ],
+    };
+  },
   component: Packages,
 });
 const collections = [

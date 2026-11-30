@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Catalogue } from "@/features/catalogue/catalogue";
+import { absUrl, breadcrumbJsonLd } from "@/lib/seo";
 
 export const Route = createFileRoute("/products/")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -21,7 +22,22 @@ export const Route = createFileRoute("/products/")({
         content:
           "Explore handcrafted frames, 3D mugs, devotional sanctums, and editorial magazines crafted at Rajmoti Studio Jetpur.",
       },
+      { property: "og:url", content: absUrl("/products") },
+      { property: "og:type", content: "website" },
       { property: "og:image", content: "https://rajmotistudio.in/products/frame-sample-wedding.jpg" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "canonical", href: absUrl("/products") }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(
+          breadcrumbJsonLd([
+            { name: "Home", path: "/" },
+            { name: "Products & Keepsakes", path: "/products" },
+          ]),
+        ),
+      },
     ],
   }),
   component: Page,

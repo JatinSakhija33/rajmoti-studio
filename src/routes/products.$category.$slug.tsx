@@ -10,19 +10,54 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 
+import { absUrl, breadcrumbJsonLd, productJsonLd } from "@/lib/seo";
+
 export const Route = createFileRoute("/products/$category/$slug")({
   head: ({ params }) => {
     const slugPretty = params.slug.replace(/-/g, " ");
     const catPretty = params.category.replace(/-/g, " ");
-    const title = `${slugPretty.charAt(0).toUpperCase() + slugPretty.slice(1)} — Rajmoti Studio Jetpur`;
+    const name = slugPretty.charAt(0).toUpperCase() + slugPretty.slice(1);
+    const title = `${name} — Rajmoti Studio Jetpur`;
+    const description = `Handcrafted ${slugPretty} (${catPretty}) made with authentic materials at Rajmoti Studio in Jetpur, Gujarat.`;
+    const path = `/products/${params.category}/${params.slug}`;
+
     return {
       meta: [
         { title },
-        {
-          name: "description",
-          content: `Handcrafted ${slugPretty} (${catPretty}) made with authentic materials at Rajmoti Studio in Jetpur, Gujarat.`,
-        },
+        { name: "description", content: description },
         { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: absUrl(path) },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+      links: [{ rel: "canonical", href: absUrl(path) }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(
+            breadcrumbJsonLd([
+              { name: "Home", path: "/" },
+              { name: "Products", path: "/products" },
+              { name: catPretty.charAt(0).toUpperCase() + catPretty.slice(1), path: `/products/${params.category}` },
+              { name, path },
+            ]),
+          ),
+        },
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(
+            productJsonLd({
+              name,
+              description,
+              image: "/products/frame-sample-wedding.jpg",
+              path,
+              price: 499,
+              category: params.category,
+              sku: params.slug,
+            }),
+          ),
+        },
       ],
     };
   },

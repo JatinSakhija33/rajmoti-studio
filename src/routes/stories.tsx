@@ -29,6 +29,8 @@ import {
 import { formatPrice, waMessage, whatsappLink, SITE } from "@/lib/site";
 import { toast } from "sonner";
 
+import { absUrl, breadcrumbJsonLd } from "@/lib/seo";
+
 interface StoriesSearchParams {
   category?: string;
   story?: string;
@@ -41,16 +43,35 @@ export const Route = createFileRoute("/stories")({
     story: typeof search.story === "string" ? search.story : undefined,
     theme: typeof search.theme === "string" ? search.theme : undefined,
   }),
-  head: () => ({
-    meta: [
-      { title: "Editorial Shoot Stories & Real Sessions | Rajmoti Studio Jetpur" },
-      {
-        name: "description",
-        content:
-          "Explore genuine editorial photoshoot stories from Rajmoti Studio in Jetpur — Gujarati weddings, baby milestones, maternity elegance, and multi-generational family heirlooms.",
-      },
-    ],
-  }),
+  head: () => {
+    const title = "Editorial Shoot Stories & Real Sessions | Rajmoti Studio Jetpur";
+    const description =
+      "Explore genuine editorial photoshoot stories from Rajmoti Studio in Jetpur — Gujarati weddings, baby milestones, maternity elegance, and multi-generational family heirlooms.";
+    const path = "/stories";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: absUrl(path) },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+      links: [{ rel: "canonical", href: absUrl(path) }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(
+            breadcrumbJsonLd([
+              { name: "Home", path: "/" },
+              { name: "Photoshoot Stories", path },
+            ]),
+          ),
+        },
+      ],
+    };
+  },
   component: StoriesPage,
 });
 

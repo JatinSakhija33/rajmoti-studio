@@ -22,8 +22,12 @@ export const Route = createFileRoute("/locations/$city/")({
         { title },
         { name: "description", content: description },
         { property: "og:title", content: title },
+        { property: "og:description", content: description },
         { property: "og:url", content: absUrl(`/locations/${city.slug}`) },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
       ],
+      links: [{ rel: "canonical", href: absUrl(`/locations/${city.slug}`) }],
     };
   },
   component: CityHubPage,

@@ -17,19 +17,45 @@ import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { SITE, whatsappLink } from "@/lib/site";
 
+import { absUrl, breadcrumbJsonLd, localBusinessJsonLd } from "@/lib/seo";
+
 export const Route = createFileRoute("/same-day")({
-  head: () => ({
-    meta: [
-      {
-        title: "Same-Day Personalised Photo Gifts in Jetpur — Handcrafted Today | Rajmoti Studio",
-      },
-      {
-        name: "description",
-        content:
-          "Need a thoughtful anniversary or birthday gift today in Jetpur? Ceramic mugs, 8×12 teak frames, acrylic blocks and keychains handcrafted in 2–4 hours. Counter pickup or Jetpur local delivery.",
-      },
-    ],
-  }),
+  head: () => {
+    const title = "Same-Day Personalised Photo Gifts in Jetpur — Handcrafted Today | Rajmoti Studio";
+    const description =
+      "Need a thoughtful anniversary or birthday gift today in Jetpur? Ceramic mugs, 8×12 teak frames, acrylic blocks and keychains handcrafted in 2–4 hours. Counter pickup or Jetpur local delivery.";
+    const path = "/same-day";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: absUrl(path) },
+        { property: "og:image", content: "https://rajmotistudio.in/products/frame-sample-wedding.jpg" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+      ],
+      links: [{ rel: "canonical", href: absUrl(path) }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(
+            breadcrumbJsonLd([
+              { name: "Home", path: "/" },
+              { name: "Same-Day Gifts Jetpur", path },
+            ]),
+          ),
+        },
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(localBusinessJsonLd()),
+        },
+      ],
+    };
+  },
   component: SameDayGiftsPage,
 });
 

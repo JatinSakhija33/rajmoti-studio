@@ -37,7 +37,7 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "PhotographyBusiness",
+        "@type": ["PhotographyBusiness", "LocalBusiness"],
         "name": "Rajmoti Studio",
         "image": "https://rajmotistudio.in/editorial/family-hero.png",
         "@id": "https://rajmotistudio.in/#business",
@@ -45,18 +45,40 @@
         "telephone": "+919429070317",
         "email": "rajmotistudio@gmail.com",
         "priceRange": "₹₹",
+        "foundingDate": "1982",
+        "knowsLanguage": ["gu", "hi", "en"],
         "hasMap": "https://maps.app.goo.gl/nYgKFSidpihg1Nft6",
         "address": {
           "@type": "PostalAddress",
+          "streetAddress": "Kanakia Plot, near Kamlesh Farsan",
           "addressLocality": "Jetpur",
           "addressRegion": "Gujarat",
           "postalCode": "360370",
           "addressCountry": "IN"
         },
+        "geo": {
+          "@type": "GeoCoordinates",
+          "latitude": 21.7555545,
+          "longitude": 70.6214903
+        },
+        "openingHoursSpecification": [
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+            "opens": "09:00",
+            "closes": "20:30"
+          },
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": ["Sunday"],
+            "opens": "09:30",
+            "closes": "13:30"
+          }
+        ],
         "areaServed": [
           { "@type": "AdministrativeArea", "name": "Jetpur" }
         ],
-        "paymentAccepted": "Cash, UPI",
+        "paymentAccepted": "Cash, UPI, Credit Card",
         "currenciesAccepted": "INR",
         "sameAs": [
           "https://maps.app.goo.gl/nYgKFSidpihg1Nft6",

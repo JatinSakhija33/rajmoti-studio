@@ -67,8 +67,35 @@ export const Route = createFileRoute("/portfolios/$category/$subcategory")({
       });
     }
     const visible = (cat.subcategories ?? []).filter((s: any) => !s.hidden && !s.archived_at);
-    const sub = visible.find((s: any) => s.slug === params.subcategory);
+    let sub = visible.find((s: any) => s.slug === params.subcategory);
     if (!sub) {
+      const aliases: Record<string, string> = {
+        mandap: "traditional-mandap",
+        rituals: "traditional-mandap",
+        ceremonies: "traditional-mandap",
+        reception: "traditional-mandap",
+        varmala: "traditional-mandap",
+        prewedding: "pre-wedding",
+        couple: "pre-wedding",
+        "couple-stories": "pre-wedding",
+        newborn: "newborn-portraits",
+        birthday: "birthday-portraits",
+        cake: "birthday-portraits",
+        "cake-smash": "birthday-portraits",
+        studio: "indoor-maternity",
+        indoor: "indoor-maternity",
+        outdoor: "outdoor-maternity",
+      };
+      const aliased = aliases[params.subcategory.toLowerCase()];
+      if (aliased) {
+        const found = visible.find((s: any) => s.slug === aliased);
+        if (found) {
+          throw redirect({
+            to: "/portfolios/$category/$subcategory",
+            params: { category: categorySlug, subcategory: aliased },
+          });
+        }
+      }
       const next = await lookupSlugRedirect("subcategory", params.subcategory, categorySlug);
       if (next) {
         throw redirect({

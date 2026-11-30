@@ -3,19 +3,52 @@ import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { Sparkles, MessageCircle, ArrowRight, ShieldCheck, Clock, Image as ImageIcon } from "lucide-react";
 import { SITE, whatsappLink } from "@/lib/site";
+import { absUrl, breadcrumbJsonLd, serviceJsonLd } from "@/lib/seo";
 
 export const Route = createFileRoute("/services/photo-restoration")({
-  head: () => ({
-    meta: [
-      { title: "Archival Photo Restoration & Heritage Digitization — Rajmoti Studio Jetpur" },
-      {
-        name: "description",
-        content:
-          "Restore old, torn, faded, and black-and-white family photographs in Jetpur, Gujarat. Archival retouching, damage repair and museum print enlargement.",
-      },
-      { property: "og:title", content: "Archival Photo Restoration — Rajmoti Studio Jetpur" },
-    ],
-  }),
+  head: () => {
+    const title = "Archival Photo Restoration & Heritage Digitization — Rajmoti Studio Jetpur";
+    const description =
+      "Restore old, torn, faded, and black-and-white family photographs in Jetpur, Gujarat. Archival retouching, damage repair and museum print enlargement.";
+    const path = "/services/photo-restoration";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: absUrl(path) },
+        { property: "og:image", content: "https://rajmotistudio.in/products/restoration-sample.jpg" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+      ],
+      links: [{ rel: "canonical", href: absUrl(path) }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(
+            breadcrumbJsonLd([
+              { name: "Home", path: "/" },
+              { name: "Services", path: "/services/photo-restoration" },
+              { name: "Archival Photo Restoration", path },
+            ]),
+          ),
+        },
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(
+            serviceJsonLd({
+              name: "Archival Photo Restoration & Heritage Digitization",
+              description,
+              path,
+            }),
+          ),
+        },
+      ],
+    };
+  },
   component: RestorationPage,
 });
 

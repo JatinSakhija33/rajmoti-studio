@@ -81,6 +81,16 @@ export const Route = createFileRoute("/portfolios/$category/")({
   loader: async ({ context, params }) => {
     const cat = await context.queryClient.ensureQueryData(categoryBySlugQuery(params.category));
     if (!cat) {
+      const aliases: Record<string, string> = {
+        weddings: "wedding",
+        babies: "baby",
+        families: "family",
+        maternities: "maternity",
+      };
+      const aliased = aliases[params.category.toLowerCase()];
+      if (aliased) {
+        throw redirect({ to: "/portfolios/$category", params: { category: aliased } });
+      }
       // The slug may have been renamed in the CMS — follow the recorded redirect.
       const next = await lookupSlugRedirect("category", params.category);
       if (next) throw redirect({ to: "/portfolios/$category", params: { category: next } });

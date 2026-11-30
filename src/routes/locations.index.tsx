@@ -18,6 +18,7 @@ export const Route = createFileRoute("/locations/")({
       { property: "og:title", content: "Local Studio & Delivery Coverage — Rajmoti Studio Jetpur" },
       { property: "og:url", content: absUrl("/locations") },
     ],
+    links: [{ rel: "canonical", href: absUrl("/locations") }],
   }),
   component: LocationsIndexPage,
 });

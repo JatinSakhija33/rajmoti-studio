@@ -6,12 +6,42 @@ import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { useStyles, useQuote, useProducts } from "@/features/catalogue/store";
 
+import { absUrl, breadcrumbJsonLd } from "@/lib/seo";
+
 export const Route = createFileRoute("/contact")({
   validateSearch: (s: Record<string, unknown>) => ({
     package: typeof s.package === "string" ? s.package : undefined,
     session: typeof s.session === "string" ? s.session : undefined,
   }),
-  head: () => ({ meta: [{ title: "Plan your session or photo gift — Rajmoti Studio" }] }),
+  head: () => {
+    const title = "Contact Rajmoti Studio — Photography & Framing in Jetpur";
+    const description =
+      "Get in touch with Rajmoti Studio in Jetpur, Gujarat. Studio enquiries, photoshoot bookings, photo gifts and custom frame consultations.";
+    const path = "/contact";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: absUrl(path) },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+      links: [{ rel: "canonical", href: absUrl(path) }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(
+            breadcrumbJsonLd([
+              { name: "Home", path: "/" },
+              { name: "Contact Studio", path },
+            ]),
+          ),
+        },
+      ],
+    };
+  },
   component: Contact,
 });
 type UploadGrant = { id: string; reference: string; uploadToken: string; trackingToken: string };

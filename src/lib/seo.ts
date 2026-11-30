@@ -1,8 +1,17 @@
 import { SITE } from "@/lib/site";
 import { getVerifiedBusinessInfo } from "@/lib/business-info";
 
-/** Production origin used for canonical + Open Graph URLs. */
-export const SITE_URL = (import.meta.env.VITE_PUBLIC_SITE_URL || "https://rajmotistudio.in").replace(/\/$/, "");
+/** Production origin used for canonical + Open Graph URLs. Strictly https://rajmotistudio.in without preview leaks. */
+const envSiteUrl = typeof import.meta !== "undefined" && import.meta.env?.VITE_PUBLIC_SITE_URL;
+export const SITE_URL = (
+  envSiteUrl &&
+  !envSiteUrl.includes("lovable") &&
+  !envSiteUrl.includes("pages.dev") &&
+  !envSiteUrl.includes("localhost") &&
+  envSiteUrl.startsWith("https://")
+    ? envSiteUrl.replace(/\/$/, "")
+    : "https://rajmotistudio.in"
+);
 
 const verified = getVerifiedBusinessInfo();
 
@@ -34,25 +43,94 @@ export function canonicalFor(path: string) {
 }
 
 export function localBusinessJsonLd(googleProfileUrl?: string | null) {
-  const sameAs = [STUDIO.instagram, STUDIO.mapsUrl, googleProfileUrl].filter(Boolean);
+  const sameAs = [
+    "https://maps.app.goo.gl/nYgKFSidpihg1Nft6",
+    "https://wa.me/919429070317",
+    STUDIO.instagram,
+    googleProfileUrl,
+  ].filter(Boolean);
+
   return {
     "@context": "https://schema.org",
-    "@type": "PhotographyBusiness",
+    "@type": ["PhotographyBusiness", "LocalBusiness"],
+    "@id": "https://rajmotistudio.in/#business",
     name: STUDIO.name,
     url: SITE_URL,
     telephone: STUDIO.phone,
     email: STUDIO.email,
-    image: absUrl("/favicon.ico"),
+    image: absUrl("/editorial/family-hero.png"),
+    priceRange: "₹₹",
+    currenciesAccepted: "INR",
+    paymentAccepted: "Cash, UPI, Credit Card",
+    foundingDate: "1982",
+    knowsLanguage: ["gu", "hi", "en"],
     hasMap: STUDIO.mapsUrl,
     address: {
       "@type": "PostalAddress",
+      streetAddress: "Kanakia Plot, near Kamlesh Farsan",
       addressLocality: STUDIO.city,
       addressRegion: STUDIO.region,
       postalCode: STUDIO.postalCode,
       addressCountry: STUDIO.country,
     },
+    geo: {
+      "@type": "GeoCoordinates",
+      latitude: 21.7555545,
+      longitude: 70.6214903,
+    },
+    openingHoursSpecification: [
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+        opens: "09:00",
+        closes: "20:30",
+      },
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: ["Sunday"],
+        opens: "09:30",
+        closes: "13:30",
+      },
+    ],
     areaServed: STUDIO.serviceAreas.map((a) => ({ "@type": "Place", name: a })),
     sameAs,
+  };
+}
+
+export function productJsonLd(opts: {
+  name: string;
+  description: string;
+  image: string;
+  path: string;
+  price: number | string;
+  sku?: string;
+  category?: string;
+  inStock?: boolean;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: opts.name,
+    image: opts.image.startsWith("http") ? opts.image : absUrl(opts.image),
+    description: opts.description,
+    sku: opts.sku || opts.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    category: opts.category,
+    brand: {
+      "@type": "Brand",
+      name: STUDIO.name,
+    },
+    offers: {
+      "@type": "Offer",
+      url: absUrl(opts.path),
+      priceCurrency: "INR",
+      price: String(opts.price),
+      itemCondition: "https://schema.org/NewCondition",
+      availability: opts.inStock !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      seller: {
+        "@type": "PhotographyBusiness",
+        name: STUDIO.name,
+      },
+    },
   };
 }
 
