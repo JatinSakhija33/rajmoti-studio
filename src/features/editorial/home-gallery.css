@@ -275,3 +275,14 @@
 @media (max-width: 700px) {
   .home-carousel-stage { --photo-height: clamp(220px, 58vw, 320px); }
 }
+
+/* Accessible text on #efe9df (WCAG AA for normal-sized lettering).
+ * Keep the warm palette but avoid pale decorative text. */
+.home-gallery-section .ed-kicker,
+.home-gallery-heading h2 em {
+  color: #5c482e;
+}
+.home-gallery-total,
+.home-gallery-bottom > span {
+  color: #55483b;
+}
