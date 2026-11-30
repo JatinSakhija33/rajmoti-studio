@@ -2048,3 +2048,12 @@
 .admin-price-editor { padding: 20px; border: 1px solid var(--ed-line); margin: 18px 0 32px; }
 .admin-price-editor > p { margin: 8px 0 12px; }
 .admin-price-editor input { min-width: 105px; }
+
+/* Accessible editorial accents on the warm story panel.
+ * Normal-sized text requires >= 4.5:1 contrast against #ede6da. */
+.story-feature .ed-kicker {
+  color: #5c482e;
+}
+.story-feature figcaption {
+  color: #625849;
+}
