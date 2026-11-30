@@ -42,6 +42,7 @@ import { Route as AdminInquiriesRouteImport } from './routes/admin.inquiries'
 import { Route as AdminPackagesRouteImport } from './routes/admin.packages'
 import { Route as AdminReelsRouteImport } from './routes/admin.reels'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminSmartNotesRouteImport } from './routes/admin.smart-notes'
 import { Route as AdminStorageRouteImport } from './routes/admin.storage'
 import { Route as AdminWorkflowRouteImport } from './routes/admin.workflow'
 import { Route as DeskCalendarRouteImport } from './routes/desk_.calendar'
@@ -226,6 +227,11 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSmartNotesRoute = AdminSmartNotesRouteImport.update({
+  id: '/smart-notes',
+  path: '/smart-notes',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminStorageRoute = AdminStorageRouteImport.update({
   id: '/storage',
   path: '/storage',
@@ -352,6 +358,7 @@ export interface FileRoutesByFullPath {
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/smart-notes': typeof AdminSmartNotesRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/desk/calendar': typeof DeskCalendarRoute
@@ -401,6 +408,7 @@ export interface FileRoutesByTo {
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/smart-notes': typeof AdminSmartNotesRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/desk/calendar': typeof DeskCalendarRoute
@@ -455,6 +463,7 @@ export interface FileRoutesById {
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/smart-notes': typeof AdminSmartNotesRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/desk_/calendar': typeof DeskCalendarRoute
@@ -510,6 +519,7 @@ export interface FileRouteTypes {
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
+    | '/admin/smart-notes'
     | '/admin/storage'
     | '/admin/workflow'
     | '/desk/calendar'
@@ -559,6 +569,7 @@ export interface FileRouteTypes {
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
+    | '/admin/smart-notes'
     | '/admin/storage'
     | '/admin/workflow'
     | '/desk/calendar'
@@ -612,6 +623,7 @@ export interface FileRouteTypes {
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
+    | '/admin/smart-notes'
     | '/admin/storage'
     | '/admin/workflow'
     | '/desk_/calendar'
@@ -893,6 +905,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/smart-notes': {
+      id: '/admin/smart-notes'
+      path: '/smart-notes'
+      fullPath: '/admin/smart-notes'
+      preLoaderRoute: typeof AdminSmartNotesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/storage': {
       id: '/admin/storage'
       path: '/storage'
@@ -1038,6 +1057,7 @@ interface AdminRouteChildren {
   AdminPackagesRoute: typeof AdminPackagesRoute
   AdminReelsRoute: typeof AdminReelsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminSmartNotesRoute: typeof AdminSmartNotesRoute
   AdminStorageRoute: typeof AdminStorageRoute
   AdminWorkflowRoute: typeof AdminWorkflowRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -1059,6 +1079,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPackagesRoute: AdminPackagesRoute,
   AdminReelsRoute: AdminReelsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
+  AdminSmartNotesRoute: AdminSmartNotesRoute,
   AdminStorageRoute: AdminStorageRoute,
   AdminWorkflowRoute: AdminWorkflowRoute,
   AdminIndexRoute: AdminIndexRoute,

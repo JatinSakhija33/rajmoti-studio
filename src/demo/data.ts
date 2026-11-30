@@ -598,5 +598,6 @@ export const seed:any = {
       created_at: day(0),
       updated_at: day(0),
     },
-  ]
+  ],
+  smart_notes: [],
 };
