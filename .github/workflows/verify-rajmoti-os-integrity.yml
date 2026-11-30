@@ -1,0 +1,30 @@
+name: Verify Rajmoti OS integrity
+on:
+  push:
+    branches: [fix/rajmoti-os-integrity-20261201]
+  pull_request:
+    paths:
+      - 'src/lib/smart-notes/**'
+      - 'src/lib/finance/**'
+      - 'src/lib/sync/**'
+      - 'src/components/admin/sync/**'
+      - 'src/routes/admin.smart-notes.tsx'
+      - 'src/routes/admin.finances.tsx'
+      - 'src/routes/admin.sync.tsx'
+      - 'tests/rajmoti-os-integrity.test.mjs'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx tsc --noEmit
