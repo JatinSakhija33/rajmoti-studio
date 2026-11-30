@@ -45,6 +45,7 @@ import { Route as AdminReelsRouteImport } from './routes/admin.reels'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSmartNotesRouteImport } from './routes/admin.smart-notes'
 import { Route as AdminStorageRouteImport } from './routes/admin.storage'
+import { Route as AdminSyncRouteImport } from './routes/admin.sync'
 import { Route as AdminWorkflowRouteImport } from './routes/admin.workflow'
 import { Route as DeskCalendarRouteImport } from './routes/desk_.calendar'
 import { Route as DeskContactsRouteImport } from './routes/desk_.contacts'
@@ -243,6 +244,11 @@ const AdminStorageRoute = AdminStorageRouteImport.update({
   path: '/storage',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSyncRoute = AdminSyncRouteImport.update({
+  id: '/sync',
+  path: '/sync',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminWorkflowRoute = AdminWorkflowRouteImport.update({
   id: '/workflow',
   path: '/workflow',
@@ -367,6 +373,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/smart-notes': typeof AdminSmartNotesRoute
   '/admin/storage': typeof AdminStorageRoute
+  '/admin/sync': typeof AdminSyncRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/desk/calendar': typeof DeskCalendarRoute
   '/desk/contacts': typeof DeskContactsRoute
@@ -418,6 +425,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/smart-notes': typeof AdminSmartNotesRoute
   '/admin/storage': typeof AdminStorageRoute
+  '/admin/sync': typeof AdminSyncRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/desk/calendar': typeof DeskCalendarRoute
   '/desk/contacts': typeof DeskContactsRoute
@@ -474,6 +482,7 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/smart-notes': typeof AdminSmartNotesRoute
   '/admin/storage': typeof AdminStorageRoute
+  '/admin/sync': typeof AdminSyncRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/desk_/calendar': typeof DeskCalendarRoute
   '/desk_/contacts': typeof DeskContactsRoute
@@ -531,6 +540,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/smart-notes'
     | '/admin/storage'
+    | '/admin/sync'
     | '/admin/workflow'
     | '/desk/calendar'
     | '/desk/contacts'
@@ -582,6 +592,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/smart-notes'
     | '/admin/storage'
+    | '/admin/sync'
     | '/admin/workflow'
     | '/desk/calendar'
     | '/desk/contacts'
@@ -637,6 +648,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/smart-notes'
     | '/admin/storage'
+    | '/admin/sync'
     | '/admin/workflow'
     | '/desk_/calendar'
     | '/desk_/contacts'
@@ -938,6 +950,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStorageRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/sync': {
+      id: '/admin/sync'
+      path: '/sync'
+      fullPath: '/admin/sync'
+      preLoaderRoute: typeof AdminSyncRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/workflow': {
       id: '/admin/workflow'
       path: '/workflow'
@@ -1079,6 +1098,7 @@ interface AdminRouteChildren {
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSmartNotesRoute: typeof AdminSmartNotesRoute
   AdminStorageRoute: typeof AdminStorageRoute
+  AdminSyncRoute: typeof AdminSyncRoute
   AdminWorkflowRoute: typeof AdminWorkflowRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
@@ -1102,6 +1122,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSmartNotesRoute: AdminSmartNotesRoute,
   AdminStorageRoute: AdminStorageRoute,
+  AdminSyncRoute: AdminSyncRoute,
   AdminWorkflowRoute: AdminWorkflowRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
