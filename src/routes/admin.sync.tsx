@@ -31,7 +31,7 @@ function AdminSyncPage() {
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5" />
-            Phase 1 & 2 Active (Read-Only Safety Guard)
+            Integration awaiting authenticated verification
           </span>
         </div>
       </div>
