@@ -211,7 +211,7 @@ export function FrameCollageCanvas({
                 zoom: 1,
                 panX: 0,
                 panY: 0,
-                fitMode: "cover",
+                fitMode: "cover" as FitMode,
                 imgWidth: img.naturalWidth,
                 imgHeight: img.naturalHeight,
               }
