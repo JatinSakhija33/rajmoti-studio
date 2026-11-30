@@ -41,6 +41,7 @@ import { Route as AdminGiftOrdersRouteImport } from './routes/admin.gift-orders'
 import { Route as AdminGiftsRouteImport } from './routes/admin.gifts'
 import { Route as AdminImagesRouteImport } from './routes/admin.images'
 import { Route as AdminInquiriesRouteImport } from './routes/admin.inquiries'
+import { Route as AdminMediaRouteImport } from './routes/admin.media'
 import { Route as AdminPackagesRouteImport } from './routes/admin.packages'
 import { Route as AdminReelsRouteImport } from './routes/admin.reels'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
@@ -226,6 +227,11 @@ const AdminInquiriesRoute = AdminInquiriesRouteImport.update({
   path: '/inquiries',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminMediaRoute = AdminMediaRouteImport.update({
+  id: '/media',
+  path: '/media',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPackagesRoute = AdminPackagesRouteImport.update({
   id: '/packages',
   path: '/packages',
@@ -381,6 +387,7 @@ export interface FileRoutesByFullPath {
   '/admin/gifts': typeof AdminGiftsRoute
   '/admin/images': typeof AdminImagesRoute
   '/admin/inquiries': typeof AdminInquiriesRoute
+  '/admin/media': typeof AdminMediaRoute
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -435,6 +442,7 @@ export interface FileRoutesByTo {
   '/admin/gifts': typeof AdminGiftsRoute
   '/admin/images': typeof AdminImagesRoute
   '/admin/inquiries': typeof AdminInquiriesRoute
+  '/admin/media': typeof AdminMediaRoute
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -494,6 +502,7 @@ export interface FileRoutesById {
   '/admin/gifts': typeof AdminGiftsRoute
   '/admin/images': typeof AdminImagesRoute
   '/admin/inquiries': typeof AdminInquiriesRoute
+  '/admin/media': typeof AdminMediaRoute
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -554,6 +563,7 @@ export interface FileRouteTypes {
     | '/admin/gifts'
     | '/admin/images'
     | '/admin/inquiries'
+    | '/admin/media'
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
@@ -608,6 +618,7 @@ export interface FileRouteTypes {
     | '/admin/gifts'
     | '/admin/images'
     | '/admin/inquiries'
+    | '/admin/media'
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
@@ -666,6 +677,7 @@ export interface FileRouteTypes {
     | '/admin/gifts'
     | '/admin/images'
     | '/admin/inquiries'
+    | '/admin/media'
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
@@ -947,6 +959,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminInquiriesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/media': {
+      id: '/admin/media'
+      path: '/media'
+      fullPath: '/admin/media'
+      preLoaderRoute: typeof AdminMediaRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/packages': {
       id: '/admin/packages'
       path: '/packages'
@@ -1133,6 +1152,7 @@ interface AdminRouteChildren {
   AdminGiftsRoute: typeof AdminGiftsRoute
   AdminImagesRoute: typeof AdminImagesRoute
   AdminInquiriesRoute: typeof AdminInquiriesRoute
+  AdminMediaRoute: typeof AdminMediaRoute
   AdminPackagesRoute: typeof AdminPackagesRoute
   AdminReelsRoute: typeof AdminReelsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
@@ -1158,6 +1178,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminGiftsRoute: AdminGiftsRoute,
   AdminImagesRoute: AdminImagesRoute,
   AdminInquiriesRoute: AdminInquiriesRoute,
+  AdminMediaRoute: AdminMediaRoute,
   AdminPackagesRoute: AdminPackagesRoute,
   AdminReelsRoute: AdminReelsRoute,
   AdminSettingsRoute: AdminSettingsRoute,

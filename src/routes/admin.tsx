@@ -18,6 +18,7 @@ const NAV = [
   { to: "/admin/workflow", label: "Studio Workflow", icon: ClipboardList },
   { to: "/admin/sync", label: "Android OS Sync", icon: Smartphone },
   { to: "/admin/events", label: "AI Event Photos", icon: QrCode },
+  { to: "/admin/media", label: "AI Media Curator", icon: Sparkles },
   { to: "/admin/smart-notes", label: "Smart Notes", icon: Sparkles },
   { to: "/admin/gifts", label: "Gift Requests", icon: Gift },
   { to: "/admin/calendar", label: "Calendar", icon: CalendarDays },
