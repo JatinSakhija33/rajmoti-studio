@@ -35,6 +35,7 @@ import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
 import { Route as AdminContactsRouteImport } from './routes/admin.contacts'
 import { Route as AdminContentRouteImport } from './routes/admin.content'
 import { Route as AdminCrmRouteImport } from './routes/admin.crm'
+import { Route as AdminEventsRouteImport } from './routes/admin.events'
 import { Route as AdminFinancesRouteImport } from './routes/admin.finances'
 import { Route as AdminGiftOrdersRouteImport } from './routes/admin.gift-orders'
 import { Route as AdminGiftsRouteImport } from './routes/admin.gifts'
@@ -49,6 +50,7 @@ import { Route as AdminSyncRouteImport } from './routes/admin.sync'
 import { Route as AdminWorkflowRouteImport } from './routes/admin.workflow'
 import { Route as DeskCalendarRouteImport } from './routes/desk_.calendar'
 import { Route as DeskContactsRouteImport } from './routes/desk_.contacts'
+import { Route as FindSlugRouteImport } from './routes/find.$slug'
 import { Route as LocationsIndexRouteImport } from './routes/locations.index'
 import { Route as PhotoShortIdRouteImport } from './routes/photo.$shortId'
 import { Route as PhotographyCategoryRouteImport } from './routes/photography.$category'
@@ -194,6 +196,11 @@ const AdminCrmRoute = AdminCrmRouteImport.update({
   path: '/crm',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminEventsRoute = AdminEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminFinancesRoute = AdminFinancesRouteImport.update({
   id: '/finances',
   path: '/finances',
@@ -262,6 +269,11 @@ const DeskCalendarRoute = DeskCalendarRouteImport.update({
 const DeskContactsRoute = DeskContactsRouteImport.update({
   id: '/desk_/contacts',
   path: '/desk/contacts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FindSlugRoute = FindSlugRouteImport.update({
+  id: '/find/$slug',
+  path: '/find/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LocationsIndexRoute = LocationsIndexRouteImport.update({
@@ -363,6 +375,7 @@ export interface FileRoutesByFullPath {
   '/admin/contacts': typeof AdminContactsRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/crm': typeof AdminCrmRoute
+  '/admin/events': typeof AdminEventsRoute
   '/admin/finances': typeof AdminFinancesRoute
   '/admin/gift-orders': typeof AdminGiftOrdersRoute
   '/admin/gifts': typeof AdminGiftsRoute
@@ -377,6 +390,7 @@ export interface FileRoutesByFullPath {
   '/admin/workflow': typeof AdminWorkflowRoute
   '/desk/calendar': typeof DeskCalendarRoute
   '/desk/contacts': typeof DeskContactsRoute
+  '/find/$slug': typeof FindSlugRoute
   '/photo/$shortId': typeof PhotoShortIdRoute
   '/photography/$category': typeof PhotographyCategoryRoute
   '/reel/$shortId': typeof ReelShortIdRoute
@@ -415,6 +429,7 @@ export interface FileRoutesByTo {
   '/admin/contacts': typeof AdminContactsRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/crm': typeof AdminCrmRoute
+  '/admin/events': typeof AdminEventsRoute
   '/admin/finances': typeof AdminFinancesRoute
   '/admin/gift-orders': typeof AdminGiftOrdersRoute
   '/admin/gifts': typeof AdminGiftsRoute
@@ -429,6 +444,7 @@ export interface FileRoutesByTo {
   '/admin/workflow': typeof AdminWorkflowRoute
   '/desk/calendar': typeof DeskCalendarRoute
   '/desk/contacts': typeof DeskContactsRoute
+  '/find/$slug': typeof FindSlugRoute
   '/photo/$shortId': typeof PhotoShortIdRoute
   '/photography/$category': typeof PhotographyCategoryRoute
   '/reel/$shortId': typeof ReelShortIdRoute
@@ -472,6 +488,7 @@ export interface FileRoutesById {
   '/admin/contacts': typeof AdminContactsRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/crm': typeof AdminCrmRoute
+  '/admin/events': typeof AdminEventsRoute
   '/admin/finances': typeof AdminFinancesRoute
   '/admin/gift-orders': typeof AdminGiftOrdersRoute
   '/admin/gifts': typeof AdminGiftsRoute
@@ -486,6 +503,7 @@ export interface FileRoutesById {
   '/admin/workflow': typeof AdminWorkflowRoute
   '/desk_/calendar': typeof DeskCalendarRoute
   '/desk_/contacts': typeof DeskContactsRoute
+  '/find/$slug': typeof FindSlugRoute
   '/photo/$shortId': typeof PhotoShortIdRoute
   '/photography/$category': typeof PhotographyCategoryRoute
   '/reel/$shortId': typeof ReelShortIdRoute
@@ -530,6 +548,7 @@ export interface FileRouteTypes {
     | '/admin/contacts'
     | '/admin/content'
     | '/admin/crm'
+    | '/admin/events'
     | '/admin/finances'
     | '/admin/gift-orders'
     | '/admin/gifts'
@@ -544,6 +563,7 @@ export interface FileRouteTypes {
     | '/admin/workflow'
     | '/desk/calendar'
     | '/desk/contacts'
+    | '/find/$slug'
     | '/photo/$shortId'
     | '/photography/$category'
     | '/reel/$shortId'
@@ -582,6 +602,7 @@ export interface FileRouteTypes {
     | '/admin/contacts'
     | '/admin/content'
     | '/admin/crm'
+    | '/admin/events'
     | '/admin/finances'
     | '/admin/gift-orders'
     | '/admin/gifts'
@@ -596,6 +617,7 @@ export interface FileRouteTypes {
     | '/admin/workflow'
     | '/desk/calendar'
     | '/desk/contacts'
+    | '/find/$slug'
     | '/photo/$shortId'
     | '/photography/$category'
     | '/reel/$shortId'
@@ -638,6 +660,7 @@ export interface FileRouteTypes {
     | '/admin/contacts'
     | '/admin/content'
     | '/admin/crm'
+    | '/admin/events'
     | '/admin/finances'
     | '/admin/gift-orders'
     | '/admin/gifts'
@@ -652,6 +675,7 @@ export interface FileRouteTypes {
     | '/admin/workflow'
     | '/desk_/calendar'
     | '/desk_/contacts'
+    | '/find/$slug'
     | '/photo/$shortId'
     | '/photography/$category'
     | '/reel/$shortId'
@@ -689,6 +713,7 @@ export interface RootRouteChildren {
   StoriesRoute: typeof StoriesRoute
   DeskCalendarRoute: typeof DeskCalendarRoute
   DeskContactsRoute: typeof DeskContactsRoute
+  FindSlugRoute: typeof FindSlugRoute
   PhotoShortIdRoute: typeof PhotoShortIdRoute
   PhotographyCategoryRoute: typeof PhotographyCategoryRoute
   ReelShortIdRoute: typeof ReelShortIdRoute
@@ -880,6 +905,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCrmRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/events': {
+      id: '/admin/events'
+      path: '/events'
+      fullPath: '/admin/events'
+      preLoaderRoute: typeof AdminEventsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/finances': {
       id: '/admin/finances'
       path: '/finances'
@@ -976,6 +1008,13 @@ declare module '@tanstack/react-router' {
       path: '/desk/contacts'
       fullPath: '/desk/contacts'
       preLoaderRoute: typeof DeskContactsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/find/$slug': {
+      id: '/find/$slug'
+      path: '/find/$slug'
+      fullPath: '/find/$slug'
+      preLoaderRoute: typeof FindSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/locations/': {
@@ -1088,6 +1127,7 @@ interface AdminRouteChildren {
   AdminContactsRoute: typeof AdminContactsRoute
   AdminContentRoute: typeof AdminContentRoute
   AdminCrmRoute: typeof AdminCrmRoute
+  AdminEventsRoute: typeof AdminEventsRoute
   AdminFinancesRoute: typeof AdminFinancesRoute
   AdminGiftOrdersRoute: typeof AdminGiftOrdersRoute
   AdminGiftsRoute: typeof AdminGiftsRoute
@@ -1112,6 +1152,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminContactsRoute: AdminContactsRoute,
   AdminContentRoute: AdminContentRoute,
   AdminCrmRoute: AdminCrmRoute,
+  AdminEventsRoute: AdminEventsRoute,
   AdminFinancesRoute: AdminFinancesRoute,
   AdminGiftOrdersRoute: AdminGiftOrdersRoute,
   AdminGiftsRoute: AdminGiftsRoute,
@@ -1197,6 +1238,7 @@ const rootRouteChildren: RootRouteChildren = {
   StoriesRoute: StoriesRoute,
   DeskCalendarRoute: DeskCalendarRoute,
   DeskContactsRoute: DeskContactsRoute,
+  FindSlugRoute: FindSlugRoute,
   PhotoShortIdRoute: PhotoShortIdRoute,
   PhotographyCategoryRoute: PhotographyCategoryRoute,
   ReelShortIdRoute: ReelShortIdRoute,
