@@ -347,7 +347,7 @@ export function ProductDetailPage({
                   <PhotoPersonalizer
                     targetWidthInches={selectedSize.widthInches}
                     targetHeightInches={selectedSize.heightInches}
-                    onPhotoConfirmed={(url) => {
+                    onPhotoChanged={(url) => {
                       setCustomPhotoUrl(url);
                       trackEvent("complete_personalization", { itemId: productId, itemName: name });
                     }}
