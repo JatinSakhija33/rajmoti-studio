@@ -123,6 +123,11 @@ function AdminFinancesPage() {
 
   return (
     <div className="space-y-6">
+      <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+        {import.meta.env.DEV
+          ? "Development-only local financial sandbox. These entries are not reconciled studio accounts."
+          : "Financial ledger integration pending. No production financial transactions are shown or recorded here. The separate receivables panel may show operational job balances, which are not verified accounting entries."}
+      </div>
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-onyx/10 pb-5">
         <div>
@@ -134,7 +139,7 @@ function AdminFinancesPage() {
               Finances & Profitability
             </h1>
             <span className="text-xs px-2 py-0.5 rounded font-mono font-medium bg-emerald-100 text-emerald-800">
-              Immutable Ledger Engine
+              Local finance prototype
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
@@ -145,6 +150,8 @@ function AdminFinancesPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            disabled={!import.meta.env.DEV}
+            title={!import.meta.env.DEV ? "Disabled until the secure financial ledger is connected" : "Development sandbox transaction"}
             onClick={() => {
               setReversalTarget(null);
               setShowModal(true);
