@@ -74,6 +74,16 @@ const texts = {
 };
 function Contact() {
   const search = Route.useSearch();
+  return <ContactExperience search={search} />;
+}
+
+/** Shared, functional WhatsApp enquiry form for /contact and /book.
+ * This requests an appointment; it does not silently claim a confirmed slot.
+ */
+export function ContactExperience({ search, booking = false }: {
+  search: { session?: string; package?: string };
+  booking?: boolean;
+}) {
   const [gu, setGu] = useState(false);
   const t = gu ? texts.gu : texts.en;
   const [styles, setStyles] = useStyles();
@@ -170,8 +180,10 @@ function Contact() {
           <>
             <div className="enquiry-heading">
               <p className="ed-kicker">{t.kicker}</p>
-              <h1>{t.title}</h1>
-              <p className="ed-copy">{t.intro}</p>
+              <h1>{booking ? (gu ? "તમારું ફોટોશૂટ બુક કરવા પૂછપરછ મોકલો." : "Book a photography session in Jetpur") : t.title}</h1>
+              <p className="ed-copy">{booking
+                ? (gu ? "તમારી પસંદગીનો દિવસ અને ફોટોગ્રાફીનો પ્રકાર જણાવો. ઉપલબ્ધતા અને કિંમતની ખાતરી સ્ટુડિયો કરશે." : "Choose your photography experience and preferred date. Send the prepared WhatsApp enquiry; we'll confirm availability, package details and your appointment personally.")
+                : t.intro}</p>
               <button type="button" lang={gu ? "en" : "gu"} onClick={() => setGu(!gu)} className="ed-text-button">
                 {t.language}
               </button>
