@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { LayoutDashboard, Images, FolderTree, Package, MailOpen, LogOut, ExternalLink, Settings, FileText, HardDrive, CalendarDays, Sparkles, Heart, Film, Gift, ClipboardList, CircleDollarSign, Smartphone, QrCode } from "lucide-react";
+import { LayoutDashboard, Images, FolderTree, Package, MailOpen, LogOut, ExternalLink, Settings, FileText, HardDrive, CalendarDays, Sparkles, Heart, Film, Gift, ClipboardList, CircleDollarSign, Smartphone, QrCode, Zap } from "lucide-react";
 import { useAuth } from "@/lib/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminReminders } from "@/components/admin/reminder-indicator";
@@ -19,6 +19,7 @@ const NAV = [
   { to: "/admin/sync", label: "Android OS Sync", icon: Smartphone },
   { to: "/admin/events", label: "AI Event Photos", icon: QrCode },
   { to: "/admin/media", label: "AI Media Curator", icon: Sparkles },
+  { to: "/admin/automations", label: "Automations", icon: Zap },
   { to: "/admin/smart-notes", label: "Smart Notes", icon: Sparkles },
   { to: "/admin/gifts", label: "Gift Requests", icon: Gift },
   { to: "/admin/calendar", label: "Calendar", icon: CalendarDays },

@@ -27,6 +27,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SameDayRouteImport } from './routes/same-day'
 import { Route as StoriesRouteImport } from './routes/stories'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAutomationsRouteImport } from './routes/admin.automations'
 import { Route as AdminBookingRouteImport } from './routes/admin.booking'
 import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
 import { Route as AdminCalendarRouteImport } from './routes/admin.calendar'
@@ -155,6 +156,11 @@ const StoriesRoute = StoriesRouteImport.update({
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAutomationsRoute = AdminAutomationsRouteImport.update({
+  id: '/automations',
+  path: '/automations',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminBookingRoute = AdminBookingRouteImport.update({
@@ -373,6 +379,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/same-day': typeof SameDayRoute
   '/stories': typeof StoriesRoute
+  '/admin/automations': typeof AdminAutomationsRoute
   '/admin/booking': typeof AdminBookingRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/calendar': typeof AdminCalendarRoute
@@ -428,6 +435,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/same-day': typeof SameDayRoute
   '/stories': typeof StoriesRoute
+  '/admin/automations': typeof AdminAutomationsRoute
   '/admin/booking': typeof AdminBookingRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/calendar': typeof AdminCalendarRoute
@@ -488,6 +496,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/same-day': typeof SameDayRoute
   '/stories': typeof StoriesRoute
+  '/admin/automations': typeof AdminAutomationsRoute
   '/admin/booking': typeof AdminBookingRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/calendar': typeof AdminCalendarRoute
@@ -549,6 +558,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/same-day'
     | '/stories'
+    | '/admin/automations'
     | '/admin/booking'
     | '/admin/bookings'
     | '/admin/calendar'
@@ -604,6 +614,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/same-day'
     | '/stories'
+    | '/admin/automations'
     | '/admin/booking'
     | '/admin/bookings'
     | '/admin/calendar'
@@ -663,6 +674,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/same-day'
     | '/stories'
+    | '/admin/automations'
     | '/admin/booking'
     | '/admin/bookings'
     | '/admin/calendar'
@@ -859,6 +871,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/automations': {
+      id: '/admin/automations'
+      path: '/automations'
+      fullPath: '/admin/automations'
+      preLoaderRoute: typeof AdminAutomationsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/booking': {
@@ -1138,6 +1157,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminAutomationsRoute: typeof AdminAutomationsRoute
   AdminBookingRoute: typeof AdminBookingRoute
   AdminBookingsRoute: typeof AdminBookingsRoute
   AdminCalendarRoute: typeof AdminCalendarRoute
@@ -1164,6 +1184,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAutomationsRoute: AdminAutomationsRoute,
   AdminBookingRoute: AdminBookingRoute,
   AdminBookingsRoute: AdminBookingsRoute,
   AdminCalendarRoute: AdminCalendarRoute,
