@@ -788,7 +788,7 @@ export function Catalogue({
                 Explore Same-Day Items (2–4 hrs)
               </Link>
               <a
-                href={whatsappLink(SITE.whatsappNumber, "Hello Rajmoti Studio, I need an urgent same-day gift today in Jetpur. What options are ready?")}
+                href={whatsappLink("Hello Rajmoti Studio, I need an urgent same-day gift today in Jetpur. What options are ready?")}
                 target="_blank"
                 rel="noreferrer"
                 className="px-5 py-2.5 rounded-full text-xs font-semibold bg-white/10 text-amber-100 hover:bg-white/20 transition-colors text-center border border-white/20"
@@ -1138,7 +1138,7 @@ export function Catalogue({
                     </a>
                     <a
                       className="ed-button outline border-emerald-600 text-emerald-800 hover:bg-emerald-50 flex items-center gap-1.5"
-                      href={whatsappLink(SITE.whatsappNumber, "Hello Rajmoti Studio, I tried filtering products but got zero results. Can you help me find what I am looking for?")}
+                      href={whatsappLink("Hello Rajmoti Studio, I tried filtering products but got zero results. Can you help me find what I am looking for?")}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -1469,7 +1469,7 @@ export function Catalogue({
       {/* Floating Discreet WhatsApp Help */}
       {quote.length === 0 && (
         <a
-          href={whatsappLink(SITE.whatsappNumber, "Hello Rajmoti Studio, I have a question about personalizing a product.")}
+          href={whatsappLink("Hello Rajmoti Studio, I have a question about personalizing a product.")}
           target="_blank"
           rel="noreferrer"
           className="fixed bottom-5 right-5 z-40 bg-[#128C7E] hover:bg-[#075E54] text-white px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-bold transition-all hover:scale-105 border border-white/20"
