@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { Menu, X, Heart, ArrowUpRight, MessageCircle } from "lucide-react";
 import { useStyles } from "@/features/catalogue/store";
-import { SITE, telLink, waMessage, whatsappLink } from "@/lib/site";
+import { SITE, telLink } from "@/lib/site";
 import "./site-nav.css";
 const links = [
   { to: "/", label: "Home" },
@@ -16,7 +16,6 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [styles] = useStyles();
-  const enquiryUrl = whatsappLink(waMessage.booking());
   return (
     <header
       className="studio-nav"
@@ -65,17 +64,11 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
             <Heart size={22} strokeWidth={1.7} />
             {styles.length > 0 && <span>{styles.length}</span>}
           </Link>
-          <a
-            href={enquiryUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-studio-contact="enquiry"
-            className="ed-button nav-enquire"
-          >
+          <Link to="/book" className="ed-button nav-enquire">
             <MessageCircle size={19} strokeWidth={1.7} />
             <span>Book a Session</span>
             <ArrowUpRight size={15} />
-          </a>
+          </Link>
           <button
             ref={menuButton}
             type="button"
@@ -104,18 +97,15 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
             </Link>
           ))}
           <div className="studio-mobile-contact">
-            <a
+            <Link
               className="ed-button nav-enquire"
-              href={enquiryUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-studio-contact="enquiry"
+              to="/book"
               onClick={() => setOpen(false)}
             >
               <MessageCircle size={18} />
               Book a Session
               <ArrowUpRight size={15} />
-            </a>
+            </Link>
             <a href={telLink()} data-studio-contact="phone">
               Call us · {SITE.whatsapp}
             </a>
