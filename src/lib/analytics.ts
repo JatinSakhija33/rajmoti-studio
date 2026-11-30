@@ -5,6 +5,10 @@
 export type AnalyticsEventName =
   | "page_view"
   | "view_item"
+  | "view_category"
+  | "view_package"
+  | "begin_enquiry"
+  | "whatsapp_click"
   | "select_occasion"
   | "select_recipient"
   | "gift_finder_step"
