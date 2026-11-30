@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import taxonomy from "@/lib/published-portfolio-taxonomy.json";
 
-const BASE_URL = (process.env.VITE_PUBLIC_SITE_URL || "https://rajmotistudio.lovable.app").replace(/\/$/, "");
+const BASE_URL = "https://rajmotistudio.in"; // always the official canonical host
 
 type Entry = { path: string; changefreq?: string; priority?: string };
 
@@ -21,6 +22,19 @@ export const Route = createFileRoute("/sitemap.xml")({
     handlers: {
       GET: async () => {
         const entries: Entry[] = [...STATIC];
+        const seen = new Set(entries.map((entry) => entry.path));
+        function add(entry: Entry) {
+          if (seen.has(entry.path)) return;
+          seen.add(entry.path);
+          entries.push(entry);
+        }
+        // Include shipped studio-approved portfolios if live DB is offline.
+        for (const category of taxonomy) {
+          add({ path: "/portfolios/" + category.slug, changefreq: "weekly", priority: "0.9" });
+          for (const sub of category.subcategories) {
+            add({ path: "/portfolios/" + category.slug + "/" + sub.slug, changefreq: "monthly", priority: "0.7" });
+          }
+        }
 
         try {
           const supabase = createClient(
@@ -35,10 +49,10 @@ export const Route = createFileRoute("/sitemap.xml")({
 
           for (const c of cats ?? []) {
             if ((c as any).hidden || (c as any).archived_at) continue;
-            entries.push({ path: `/portfolios/${c.slug}`, changefreq: "weekly", priority: "0.9" });
+            add({ path: `/portfolios/${c.slug}`, changefreq: "weekly", priority: "0.9" });
             for (const s of ((c as any).subcategories ?? []) as any[]) {
               if (s.hidden || s.archived_at) continue;
-              entries.push({
+              add({
                 path: `/portfolios/${c.slug}/${s.slug}`,
                 changefreq: "weekly",
                 priority: "0.7",
@@ -50,7 +64,7 @@ export const Route = createFileRoute("/sitemap.xml")({
             .select("short_id")
             .eq("published", true);
           for (const r of reels ?? []) {
-            entries.push({ path: `/reel/${r.short_id}`, changefreq: "monthly", priority: "0.6" });
+            add({ path: `/reel/${r.short_id}`, changefreq: "monthly", priority: "0.6" });
           }
         } catch {
           // fall back to static routes only

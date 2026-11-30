@@ -1,20 +1,20 @@
 /** Eight real, published studio photographs chosen for the homepage hero. */
 export const homeHeroSlides = [
   {
-    id: "dac390d7fe8c318b8b42", slug: "baby", category: "Baby photography",
-    eyebrow: "Little beginnings", headline: "A little magic in every frame.",
-    alt: "Smiling child in a burgundy dress with a star wand on a dark studio set.",
-    src: "/portfolio/baby/dac390d7fe8c318b8b42-large-dac390d7fe8c.webp",
-    medium: "/portfolio/baby/dac390d7fe8c318b8b42-medium-1318af2147a1.webp",
-    portrait: false,
-  },
-  {
     id: "9ea4868277a6b703a682", slug: "maternity", category: "Maternity photography",
     eyebrow: "Before we meet", headline: "A beautiful chapter begins.",
     alt: "Expecting parent posed for an elegant indoor maternity portrait.",
     src: "/portfolio/maternity/9ea4868277a6b703a682-large-5f2f001efd44.webp",
     medium: "/portfolio/maternity/9ea4868277a6b703a682-medium-7b857711de2b.webp",
     portrait: true,
+  },
+  {
+    id: "dac390d7fe8c318b8b42", slug: "baby", category: "Baby photography",
+    eyebrow: "Little beginnings", headline: "A little magic in every frame.",
+    alt: "Smiling child in a burgundy dress with a star wand on a dark studio set.",
+    src: "/portfolio/baby/dac390d7fe8c318b8b42-large-dac390d7fe8c.webp",
+    medium: "/portfolio/baby/dac390d7fe8c318b8b42-medium-1318af2147a1.webp",
+    portrait: false,
   },
   {
     id: "8078c206caa42114f4da", slug: "family", category: "Family photography",

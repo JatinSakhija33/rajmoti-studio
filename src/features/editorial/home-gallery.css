@@ -252,3 +252,37 @@
   }
   .home-gallery-track { animation: none; will-change: auto; }
 }
+
+
+/* Photography-first hero: visually stronger real photographs, without
+   cutting the subject's face out of portrait-format studio images. */
+@media (min-width: 701px) {
+  .home-carousel-stage { min-height: clamp(620px, 86svh, 900px); }
+  .home-carousel-slide { inset: 0 0 72px 36%; }
+  .home-carousel-slide:not(.is-portrait) img { object-fit: cover; object-position: center; }
+  .home-carousel-slide.is-portrait img { object-fit: contain; }
+  .home-carousel-shade {
+    z-index: 3;
+    background: linear-gradient(90deg,
+      #1b1614 0%,
+      #211a16 22%,
+      rgb(29 23 20 / 94%) 35%,
+      rgb(29 23 20 / 38%) 58%,
+      transparent 84%);
+  }
+  .home-carousel-copy { max-width: min(45%, 585px); }
+}
+@media (max-width: 700px) {
+  .home-carousel-stage { --photo-height: clamp(220px, 58vw, 320px); }
+}
+
+/* Accessible text on #efe9df (WCAG AA for normal-sized lettering).
+ * Keep the warm palette but avoid pale decorative text. */
+.home-gallery-section .ed-kicker,
+.home-gallery-heading h2 em {
+  color: #5c482e;
+}
+.home-gallery-total,
+.home-gallery-bottom > span {
+  color: #55483b;
+}

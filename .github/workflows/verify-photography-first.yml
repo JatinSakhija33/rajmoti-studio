@@ -1,0 +1,27 @@
+name: Verify photography-first storefront
+on:
+  push:
+    branches: [feat/photography-first-trust-20261130]
+  pull_request:
+    paths:
+      - 'src/routes/index.tsx'
+      - 'src/routes/packages.tsx'
+      - 'src/components/home-reels.tsx'
+      - 'src/components/site-nav.tsx'
+      - 'src/lib/package-source.*'
+      - 'src/lib/homepage-gallery.ts'
+      - 'tests/package-source.test.mjs'
+      - '.github/workflows/verify-photography-first.yml'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run build

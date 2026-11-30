@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { siteContentQuery } from "@/lib/queries";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, Heart, Check, MessageCircle } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Heart, Check } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { PhotographyChapters } from "@/components/photography-chapters";
@@ -9,6 +9,7 @@ import { StudioMap } from "@/components/studio-map";
 import { HomePhotoCarousel } from "@/components/home-photo-carousel";
 import { HomeGiftCollections } from "@/components/home-gift-collections";
 import { HomeGalleryMarquee } from "@/components/home-gallery-marquee";
+import { HomeReels } from "@/components/home-reels";
 import "@/features/editorial/home-gallery.css";
 import { useStyles } from "@/features/catalogue/store";
 import { directionsLink, SITE, whatsappLink } from "@/lib/site";
@@ -47,19 +48,19 @@ function Home() {
         <HomePhotoCarousel content={content.hero}>
           <p className="ed-kicker">{heroText("eyebrow") || "Jetpur, Gujarat · Since 1982"}</p>
           <h1>
-            {heroText("heading") || "Photo studio"}
+            {heroText("heading") || "Moments become"}
             <br />
-            <em>{heroText("heading_italic") || "in Jetpur."}</em>
+            <em>{heroText("heading_italic") || "family treasures."}</em>
           </h1>
           <p className="ed-copy">
-            {heroText("description") || "Baby, maternity, family and wedding photography in Jetpur, plus passport photos, old photo restoration and personalised gifts."}
+            {heroText("description") || "Thoughtful baby, maternity, family and wedding photography in Jetpur. Real memories, beautifully photographed since 1982."}
           </p>
           <div className="ed-actions">
-            <a href={heroLink("cta_primary_href", "/portfolios")} className="ed-button">
-              {heroText("cta_primary_label") || "View photography"} <ArrowRight size={17} />
+            <a href={heroLink("cta_primary_href", "/book")} className="ed-button">
+              {heroText("cta_primary_label") || "Book a session"} <ArrowRight size={17} />
             </a>
-            <a href={heroLink("cta_secondary_href", "/gifts")} className="ed-text-button">
-              {heroText("cta_secondary_label") || "Shop photo gifts"} <ArrowUpRight size={16} />
+            <a href={heroLink("cta_secondary_href", "/portfolios")} className="ed-text-button">
+              {heroText("cta_secondary_label") || "Explore real photographs"} <ArrowUpRight size={16} />
             </a>
           </div>
         </HomePhotoCarousel>
@@ -68,8 +69,9 @@ function Home() {
           <span>Personal guidance, from session to print</span>
           <span>A studio in the heart of Jetpur</span>
         </div>
-        <HomeGiftCollections />
         <PhotographyChapters showCollectionsLink />
+        <HomeGalleryMarquee />
+        <HomeReels />
         <section className="ed-wrap ed-section">
           <h2>Photo services at our Jetpur studio</h2>
           <p className="ed-copy">Visit Rajmoti Studio for passport photos, restoration of old photographs or a Gujarati memorial portrait.</p>
@@ -204,6 +206,7 @@ function Home() {
             <figcaption>AI concept image · product availability to be confirmed</figcaption>
           </figure>
         </section>
+        <HomeGiftCollections />
         <section className="ed-wrap ed-section closing-invite">
           <p className="ed-kicker">A conversation is a lovely place to start</p>
           <h2>
@@ -216,7 +219,6 @@ function Home() {
           </Link>
           <p className="ed-footnote">ગુજરાતીમાં વાત કરવી છે? અમે મદદ કરીશું.</p>
         </section>
-        <HomeGalleryMarquee />
         <section className="ed-wrap pb-16 sm:pb-24">
           <div className="flex flex-wrap items-end justify-between gap-4 border-t border-onyx/10 pt-10">
             <div>
