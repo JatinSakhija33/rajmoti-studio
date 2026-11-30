@@ -18,6 +18,7 @@ import {
   FileCheck,
 } from "lucide-react";
 import { SITE, whatsappLink } from "@/lib/site";
+import { usePrefersReducedMotion } from "@/lib/motion";
 
 export type MagazineSize = "8x11" | "8x8" | "10x10" | "12x12";
 export type CoverFinish = "velvet" | "gloss" | "linen";
@@ -77,8 +78,10 @@ export function CoupleMagazineFlipbook({
   );
   const [photos, setPhotos] = useState<string[]>(DEFAULT_MAGAZINE_PHOTOS);
   const [qrCodeUrl, setQrCodeUrl] = useState("");
-  const [currentPage, setCurrentPage] = useState<number>(0);
-  const [viewMode, setViewMode] = useState<"flipbook" | "flat">("flipbook");
+  const [currentPage, setCurrentPage] = useState(0);
+  const [bookState, setBookState] = useState<"loading" | "ready" | "error">("loading");
+  const lastPage = useRef(0);
+  const reducedMotion = usePrefersReducedMotion();
 
   useGiftSnapshot("album", { size, coverFinish, pageCount, theme, coupleNames, specialDate, title, songUrl, customQuote }, photos);
 
@@ -89,19 +92,13 @@ export function CoupleMagazineFlipbook({
   // Initialize PageFlip instance
   useEffect(() => {
     if (!bookContainerRef.current || !flipMountRef.current) return;
-
-    if (pageFlipInstanceRef.current) {
-      try {
-        pageFlipInstanceRef.current.destroy();
-      } catch (err) {}
-      pageFlipInstanceRef.current = null;
-    }
+    setBookState("loading");
 
     const container = document.createElement("div");
     flipMountRef.current.replaceChildren(container);
     const pagesElements = Array.from(bookContainerRef.current.querySelectorAll<HTMLElement>(".magazine-page"), page => page.cloneNode(true) as HTMLElement);
     pagesElements.forEach(page=>container.appendChild(page));
-    if (!pagesElements.length) return;
+    const startPage = Math.min(lastPage.current, pagesElements.length - 1);
 
     try {
       const pageFlip = new PageFlip(container, {
@@ -113,7 +110,8 @@ export function CoupleMagazineFlipbook({
         minHeight: 360,
         maxHeight: 580,
         drawShadow: true,
-        flippingTime: 650,
+        flippingTime: reducedMotion ? 1 : 650,
+        startPage,
         usePortrait: true,
         startZIndex: 10,
         autoSize: true,
@@ -122,15 +120,17 @@ export function CoupleMagazineFlipbook({
         mobileScrollSupport: false,
       });
 
-      pageFlip.loadFromHTML(pagesElements);
-
       pageFlip.on("flip", (e: { data: number }) => {
+        lastPage.current = e.data;
         setCurrentPage(e.data);
       });
-
+      pageFlip.on("init", () => {
+        if (pageFlipInstanceRef.current === pageFlip) setBookState("ready");
+      });
       pageFlipInstanceRef.current = pageFlip;
+      pageFlip.loadFromHTML(pagesElements);
     } catch (err) {
-      console.warn("PageFlip init notice:", err);
+      setBookState("error");
     }
 
     return () => {
@@ -141,22 +141,16 @@ export function CoupleMagazineFlipbook({
         pageFlipInstanceRef.current = null;
       }
     };
-  }, [viewMode, photos, theme, size, coverFinish, pageCount, coupleNames, specialDate, title, customQuote, qrCodeUrl]);
+  }, [photos, theme, size, coverFinish, pageCount, coupleNames, specialDate, title, customQuote, qrCodeUrl, reducedMotion]);
 
   const flipPrev = () => {
-    if (pageFlipInstanceRef.current) {
-      pageFlipInstanceRef.current.flipPrev();
-    } else {
-      setCurrentPage((p) => Math.max(0, p - 1));
-    }
+    if (reducedMotion) pageFlipInstanceRef.current?.turnToPrevPage();
+    else pageFlipInstanceRef.current?.flipPrev();
   };
 
   const flipNext = () => {
-    if (pageFlipInstanceRef.current) {
-      pageFlipInstanceRef.current.flipNext();
-    } else {
-      setCurrentPage((p) => Math.min(5, p + 1));
-    }
+    if (reducedMotion) pageFlipInstanceRef.current?.turnToNextPage();
+    else pageFlipInstanceRef.current?.flipNext();
   };
 
   const handleMultiplePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -285,18 +279,20 @@ Please confirm production timeline and proof draft. Thank you!`,
           <button
             type="button"
             onClick={flipPrev}
+            disabled={bookState !== "ready" || currentPage === 0}
             className="p-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 flex items-center gap-1 text-[11px] font-medium"
           >
             <ChevronLeft size={13} /> Prev Page
           </button>
 
-          <span className="flex items-center gap-1 text-[11px] font-medium text-amber-900 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+          <span aria-live="polite" className="flex items-center gap-1 text-[11px] font-medium text-amber-900 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
             <Sparkles size={11} /> Page {currentPage+1} of {pageCount}
           </span>
 
           <button
             type="button"
             onClick={flipNext}
+            disabled={bookState !== "ready" || currentPage >= pageCount - 1}
             className="p-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 flex items-center gap-1 text-[11px] font-medium"
           >
             Next Page <ChevronRight size={13} />
@@ -433,6 +429,7 @@ Please confirm production timeline and proof draft. Thank you!`,
           </div>
         </div>
 
+        {bookState === "error" && <p role="status" className="text-sm text-stone-700">The page preview couldn’t open on this device. You can still choose your album options below.</p>}
         <div ref={flipMountRef} className="w-full max-w-[420px] min-h-[360px] relative mx-auto overflow-hidden shadow-2xl rounded-md" />
         {/* Saved design summary */}
         <div className="w-full mt-3 p-2.5 rounded-xl bg-white border border-stone-200 text-xs flex flex-wrap items-center justify-between gap-2">

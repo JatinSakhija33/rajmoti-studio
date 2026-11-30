@@ -9,6 +9,7 @@ declare module "page-flip" {
     maxHeight?: number;
     drawShadow?: boolean;
     flippingTime?: number;
+    startPage?: number;
     usePortrait?: boolean;
     startZIndex?: number;
     autoSize?: boolean;
@@ -23,6 +24,8 @@ declare module "page-flip" {
     loadFromHTML(pages: NodeListOf<HTMLElement> | HTMLElement[]): void;
     flipNext(): void;
     flipPrev(): void;
+    turnToNextPage(): void;
+    turnToPrevPage(): void;
     flip(pageNumber: number): void;
     destroy(): void;
     getPageCount(): number;
