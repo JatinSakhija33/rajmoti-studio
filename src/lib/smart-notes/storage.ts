@@ -358,10 +358,21 @@ export async function applySmartNoteApproval(
   }
   const now = new Date().toISOString();
 
-  let finalCustomerId = selectedCustomerId || note.entity_match.matched_customer?.id || null;
+  // Names are not identifiers. Only auto-link when the proposed match was
+  // anchored to a verified normalized phone, or the reviewer explicitly chose an ID.
+  const phoneAnchoredMatch = note.entity_match.matched_customer;
+  let finalCustomerId = selectedCustomerId ||
+    (phoneAnchoredMatch && ["phone", "both"].includes(phoneAnchoredMatch.match_field)
+      && reviewedData.phone.value?.replace(/\D/g, "").slice(-10) === phoneAnchoredMatch.phone?.replace(/\D/g, "").slice(-10)
+      ? phoneAnchoredMatch.id : null);
   let finalJobId = selectedJobId || note.entity_match.matched_job?.id || null;
 
   try {
+    // Until a verified append-only server ledger is connected, a checkbox
+    // cannot certify funds or write a balance on the production site.
+    if (!import.meta.env.DEV && reviewedData.payment_verified) {
+      throw new Error("Payment posting is disabled: verify and record the receipt through the authoritative payments workflow first. Uncheck payment verification to save the non-financial note.");
+    }
     // -----------------------------------------------------------------
     // 1. CUSTOMER LINKAGE / CREATION
     // -----------------------------------------------------------------
