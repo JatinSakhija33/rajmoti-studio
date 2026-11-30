@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as CinematicReelsRouteImport } from './routes/cinematic-reels'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DesignSystemRouteImport } from './routes/design-system'
 import { Route as DeskRouteImport } from './routes/desk'
 import { Route as GiftsRouteImport } from './routes/gifts'
 import { Route as LocationsRouteImport } from './routes/locations'
@@ -93,6 +94,11 @@ const CinematicReelsRoute = CinematicReelsRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignSystemRoute = DesignSystemRouteImport.update({
+  id: '/design-system',
+  path: '/design-system',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeskRoute = DeskRouteImport.update({
@@ -321,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/book': typeof BookRoute
   '/cinematic-reels': typeof CinematicReelsRoute
   '/contact': typeof ContactRoute
+  '/design-system': typeof DesignSystemRoute
   '/desk': typeof DeskRoute
   '/gifts': typeof GiftsRoute
   '/locations': typeof LocationsRouteWithChildren
@@ -372,6 +379,7 @@ export interface FileRoutesByTo {
   '/book': typeof BookRoute
   '/cinematic-reels': typeof CinematicReelsRoute
   '/contact': typeof ContactRoute
+  '/design-system': typeof DesignSystemRoute
   '/desk': typeof DeskRoute
   '/gifts': typeof GiftsRoute
   '/packages': typeof PackagesRoute
@@ -422,6 +430,7 @@ export interface FileRoutesById {
   '/book': typeof BookRoute
   '/cinematic-reels': typeof CinematicReelsRoute
   '/contact': typeof ContactRoute
+  '/design-system': typeof DesignSystemRoute
   '/desk': typeof DeskRoute
   '/gifts': typeof GiftsRoute
   '/locations': typeof LocationsRouteWithChildren
@@ -476,6 +485,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/cinematic-reels'
     | '/contact'
+    | '/design-system'
     | '/desk'
     | '/gifts'
     | '/locations'
@@ -527,6 +537,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/cinematic-reels'
     | '/contact'
+    | '/design-system'
     | '/desk'
     | '/gifts'
     | '/packages'
@@ -576,6 +587,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/cinematic-reels'
     | '/contact'
+    | '/design-system'
     | '/desk'
     | '/gifts'
     | '/locations'
@@ -629,6 +641,7 @@ export interface RootRouteChildren {
   BookRoute: typeof BookRoute
   CinematicReelsRoute: typeof CinematicReelsRoute
   ContactRoute: typeof ContactRoute
+  DesignSystemRoute: typeof DesignSystemRoute
   DeskRoute: typeof DeskRoute
   GiftsRoute: typeof GiftsRoute
   LocationsRoute: typeof LocationsRouteWithChildren
@@ -696,6 +709,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/design-system': {
+      id: '/design-system'
+      path: '/design-system'
+      fullPath: '/design-system'
+      preLoaderRoute: typeof DesignSystemRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/desk': {
@@ -1102,6 +1122,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookRoute: BookRoute,
   CinematicReelsRoute: CinematicReelsRoute,
   ContactRoute: ContactRoute,
+  DesignSystemRoute: DesignSystemRoute,
   DeskRoute: DeskRoute,
   GiftsRoute: GiftsRoute,
   LocationsRoute: LocationsRouteWithChildren,
