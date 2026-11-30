@@ -56,7 +56,7 @@ function Home() {
             {heroText("description") || "Thoughtful baby, maternity, family and wedding photography in Jetpur. Real memories, beautifully photographed since 1982."}
           </p>
           <div className="ed-actions">
-            <a href={heroLink("cta_primary_href", "/contact")} className="ed-button">
+            <a href={heroLink("cta_primary_href", "/book")} className="ed-button">
               {heroText("cta_primary_label") || "Book a session"} <ArrowRight size={17} />
             </a>
             <a href={heroLink("cta_secondary_href", "/portfolios")} className="ed-text-button">
