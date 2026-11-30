@@ -70,7 +70,13 @@ function AdminSmartNotesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
+      <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+        Smart Notes are currently stored only on this browser. Other devices cannot see these drafts;
+        do not use this screen as your sole record of customer instructions or payments.
+        Job approvals write to the studio database, but cross-record transactions and durable
+        note storage still need verified backend support.
+      </div>
+      {/* Page Header */
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-onyx/10 pb-5">
         <div>
           <div className="flex items-center gap-2">
