@@ -76,7 +76,7 @@ function AdminSmartNotesPage() {
         Job approvals write to the studio database, but cross-record transactions and durable
         note storage still need verified backend support.
       </div>
-      {/* Page Header */
+      {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-onyx/10 pb-5">
         <div>
           <div className="flex items-center gap-2">
