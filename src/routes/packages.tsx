@@ -129,7 +129,7 @@ function PackageCard({ item, session }: { item: PublicPackage; session: string }
         </ul>
       )}
       <div className="package-card-actions">
-        <Link className="ed-button outline" to="/contact" search={{ session, package: item.name.trim() }}>
+        <Link className="ed-button outline" to="/book" search={{ service: session, package: item.name.trim() }}>
           Check availability <ArrowRight size={16} aria-hidden />
         </Link>
         <a className="ed-text-button" href={whatsappLink(waMessage.package(item.name.trim()))}
