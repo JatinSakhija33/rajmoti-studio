@@ -27,7 +27,7 @@ export function GiftCustomizer({ product: p, variant: v, onChange }: { product: 
   const album = ["albums", "magazines"].includes(p.category);
   const dimensions = v.size.match(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/);
   const view = mode === "devotional" ? <Gods /> :
-    keychain ? <Keychain /> : phone ? <Phone /> : mug ? <Mug lockType mugType={/magic|colour-changing/.test(match) ? "magic" : /black/.test(match) ? "black" : "white"} /> : led ? <Led lockSize size={v.size} /> : album ? <Album /> : frame ? <Frame lockSize size={v.size} finish={p.category === "acrylic" ? "acrylic" : p.category === "canvas" ? "canvas" : /sparkle/.test(match) ? "sparkle" : "teak"} /> : <Photo targetWidthInches={Number(dimensions?.[1] || 8)} targetHeightInches={Number(dimensions?.[2] || 12)} aspectRatio={dimensions ? `${dimensions[1]} / ${dimensions[2]}` : "2 / 3"} />;
+    keychain ? <Keychain /> : phone ? <Phone /> : mug ? <Mug lockType mugType={/magic|colour-changing/.test(match) ? "magic" : /black/.test(match) ? "black" : "white"} /> : led ? <Led lockSize size={v.size} /> : album ? <Album size={v.size} finish={v.finish} /> : frame ? <Frame lockSize size={v.size} finish={p.category === "acrylic" ? "acrylic" : p.category === "canvas" ? "canvas" : /sparkle/.test(match) ? "sparkle" : "teak"} /> : <Photo targetWidthInches={Number(dimensions?.[1] || 8)} targetHeightInches={Number(dimensions?.[2] || 12)} aspectRatio={dimensions ? `${dimensions[1]} / ${dimensions[2]}` : "2 / 3"} />;
   return <div className="gift-customizer" data-gift-uploads="local" onChangeCapture={e => {
     const input = e.target as HTMLInputElement;
     if (input.type !== "file") return;

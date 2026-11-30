@@ -4,51 +4,18 @@ import React, { useState, useEffect, useRef } from "react";
 import { PageFlip } from "page-flip";
 import {
   BookOpen,
-  Eye,
-  Grid3X3,
   Sparkles,
   Maximize2,
   Upload,
-  QrCode,
   Music,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  ShieldCheck,
   FileCheck,
 } from "lucide-react";
 import { SITE, whatsappLink } from "@/lib/site";
 import { usePrefersReducedMotion } from "@/lib/motion";
 
-export type MagazineSize = "8x11" | "8x8" | "10x10" | "12x12";
-export type CoverFinish = "velvet" | "gloss" | "linen";
-export type PageCountOption = 8 | 12 | 16 | 20;
-
-export interface MagazineConfig {
-  size: MagazineSize;
-  coverFinish: CoverFinish;
-  pageCount: PageCountOption;
-  theme: "love_story" | "wedding" | "anniversary";
-  coupleNames: string;
-  specialDate: string;
-  title: string;
-  songUrl: string;
-  customQuote: string;
-  photos: string[];
-}
-
-export const MAGAZINE_SIZES: { id: MagazineSize; label: string; metric: string; desc: string }[] = [
-  { id: "8x11", label: "8×11 in (A4 Portrait)", metric: "21×30 cm", desc: "Vogue / Harper's style vertical magazine" },
-  { id: "8x8", label: "8×8 in (Square Coffee Table)", metric: "20×20 cm", desc: "Modern compact keepsake format" },
-  { id: "10x10", label: "10×10 in (Luxury Square)", metric: "25×25 cm", desc: "Most popular wedding photobook" },
-  { id: "12x12", label: "12×12 in (Grand Heirloom)", metric: "30×30 cm", desc: "Large format full-spread album" },
-];
-
-export const COVER_FINISHES: { id: CoverFinish; label: string; desc: string }[] = [
-  { id: "velvet", label: "Hardcover Velvet Matte", desc: "Soft-touch anti-scratch tactile lamination" },
-  { id: "gloss", label: "Lustre Gloss Hardcover", desc: "High-definition photographic gloss finish" },
-  { id: "linen", label: "Natural Textured Linen", desc: "Embossed archival bookcloth binding" },
-];
+type PageCountOption = 8 | 12 | 16 | 20;
 
 const DEFAULT_MAGAZINE_PHOTOS = [
   "/products/magazine-cover.jpg",
@@ -59,16 +26,9 @@ const DEFAULT_MAGAZINE_PHOTOS = [
   "/products/frame-sample-baby.jpg",
 ];
 
-export function CoupleMagazineFlipbook({
-  onConfigChanged,
-}: {
-  onConfigChanged?: (config: MagazineConfig) => void;
-}) {
+export function CoupleMagazineFlipbook({ size, finish }: { size: string; finish: string }) {
   const createPreviewUrl = useGiftPhotoUrls();
-  const [size, setSize] = useState<MagazineSize>("8x11");
-  const [coverFinish, setCoverFinish] = useState<CoverFinish>("velvet");
   const [pageCount, setPageCount] = useState<PageCountOption>(12);
-  const [theme, setTheme] = useState<"love_story" | "wedding" | "anniversary">("wedding");
   const [coupleNames, setCoupleNames] = useState("Aarav & Riya");
   const [specialDate, setSpecialDate] = useState("24 November 2026");
   const [title, setTitle] = useState("A LIFETIME OF TOGETHERNESS");
@@ -83,7 +43,11 @@ export function CoupleMagazineFlipbook({
   const lastPage = useRef(0);
   const reducedMotion = usePrefersReducedMotion();
 
-  useGiftSnapshot("album", { size, coverFinish, pageCount, theme, coupleNames, specialDate, title, songUrl, customQuote }, photos);
+  const measurements = size.match(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/i);
+  const pageRatio = measurements && Number(measurements[1]) > 0 && Number(measurements[2]) > 0
+    ? Number(measurements[1]) / Number(measurements[2]) : 2 / 3;
+  const uploadedCount = photos.filter((photo) => photo.startsWith("blob:")).length;
+  useGiftSnapshot("album", { size, coverFinish: finish, pageCount, theme: "wedding", coupleNames, specialDate, title, songUrl, customQuote }, photos);
 
   const bookContainerRef = useRef<HTMLDivElement>(null);
   const flipMountRef = useRef<HTMLDivElement>(null);
@@ -103,12 +67,12 @@ export function CoupleMagazineFlipbook({
     try {
       const pageFlip = new PageFlip(container, {
         width: 320,
-        height: 440,
+        height: Math.round(320 / pageRatio),
         size: "stretch",
         minWidth: 180,
         maxWidth: 420,
-        minHeight: 360,
-        maxHeight: 580,
+        minHeight: Math.round(180 / pageRatio),
+        maxHeight: Math.round(420 / pageRatio),
         drawShadow: true,
         flippingTime: reducedMotion ? 1 : 650,
         startPage,
@@ -141,7 +105,7 @@ export function CoupleMagazineFlipbook({
         pageFlipInstanceRef.current = null;
       }
     };
-  }, [photos, theme, size, coverFinish, pageCount, coupleNames, specialDate, title, customQuote, qrCodeUrl, reducedMotion]);
+  }, [photos, pageRatio, pageCount, coupleNames, specialDate, title, customQuote, qrCodeUrl, reducedMotion]);
 
   const flipPrev = () => {
     if (reducedMotion) pageFlipInstanceRef.current?.turnToPrevPage();
@@ -173,84 +137,35 @@ export function CoupleMagazineFlipbook({
     return () => { active = false; };
   }, [songUrl]);
 
-  const spineWidthMm = ((pageCount * 0.12) + 2.5).toFixed(1);
-
   const whatsappUrl = whatsappLink(
-    `Namaste ${SITE.name}! 📖 I would like to order a Personalised Couple Story Magazine / Photobook:
+    `Namaste ${SITE.name}! I would like to enquire about a personalised album:
 Title: "${title}"
 Couple: ${coupleNames}
 Date: ${specialDate}
 Format Size: ${size}
-Cover Finish: ${coverFinish === "velvet" ? "Hardcover Velvet Matte" : coverFinish === "gloss" ? "Lustre Gloss Hardcover" : "Textured Linen Bound"}
-Page Count: ${pageCount} Pages (250 GSM Matte Art Paper)
-Photos Ready: ${photos.length} uploaded
+Selected Finish: ${finish}
+Design: ${pageCount} pages
+Photos in my preview: ${uploadedCount}
 Music Song QR: ${songUrl}
 Please confirm production timeline and proof draft. Thank you!`,
   );
 
   return (
     <div className="flex flex-col gap-5">
-      {/* SECTION 1: SIZE & SPECIFICATION BAR */}
-      <div className="bg-[#FAF7F1] border border-stone-300 rounded-xl p-3 shadow-2xs">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-1.5">
-            <Maximize2 size={14} className="text-amber-800" />
-            <span className="text-xs font-bold text-stone-900">Select Magazine Photobook Size:</span>
-          </div>
-          <span className="text-[11px] font-mono text-stone-500">
-            Selected: <strong className="text-amber-900">{MAGAZINE_SIZES.find((s) => s.id === size)?.label}</strong>
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {MAGAZINE_SIZES.map((sz) => {
-            const isSelected = size === sz.id;
-            return (
-              <button
-                key={sz.id}
-                type="button"
-                onClick={() => setSize(sz.id)}
-                className={`p-2 rounded-lg border text-left transition-all ${
-                  isSelected
-                    ? "bg-[#29251F] text-amber-100 border-[#29251F] shadow-xs"
-                    : "bg-white text-stone-700 border-stone-200 hover:border-amber-700 hover:bg-stone-50"
-                }`}
-              >
-                <span className="text-xs font-bold block">{sz.label}</span>
-                <span className={`text-[9px] block mt-0.5 ${isSelected ? "text-amber-300" : "text-stone-400"}`}>
-                  {sz.desc}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* SECTION 2: COVER FINISH & PAGE COUNT */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="p-3 bg-white border border-stone-200 rounded-xl">
-          <label className="text-xs font-bold text-stone-800 block mb-1.5">Cover Finish:</label>
-          <div className="grid grid-cols-3 gap-1.5">
-            {COVER_FINISHES.map((cf) => (
-              <button
-                key={cf.id}
-                type="button"
-                onClick={() => setCoverFinish(cf.id)}
-                className={`py-1.5 px-2 rounded-lg border text-center text-xs transition-all ${
-                  coverFinish === cf.id
-                    ? "bg-amber-100 text-amber-950 border-amber-800 font-bold shadow-2xs"
-                    : "bg-stone-50 text-stone-600 border-stone-200 hover:bg-white"
-                }`}
-              >
-                <span className="block text-[11px] font-semibold">{cf.label.split(" ")[0]} {cf.label.split(" ")[1]}</span>
-              </button>
-            ))}
-          </div>
+        <div aria-label="Album preview format" className="p-3 bg-white border border-stone-200 rounded-xl">
+          <p className="flex items-center gap-2 text-xs font-bold text-stone-800">
+            <Maximize2 size={14} aria-hidden /> Album preview format
+          </p>
+          <p className="mt-2 text-sm font-semibold">{size} · {finish}</p>
+          <p className="mt-1 text-xs text-stone-600">{measurements
+            ? "Pages follow the proportions of your selected variant."
+            : "Page proportions are illustrative for this variant."}</p>
         </div>
 
         <div className="p-3 bg-white border border-stone-200 rounded-xl">
           <label className="text-xs font-bold text-stone-800 block mb-1.5">
-            Editorial Page Count (250 GSM Matte Spreads):
+            Pages in your design
           </label>
           <div className="grid grid-cols-4 gap-1.5">
             {([8, 12, 16, 20] as PageCountOption[]).map((pc) => (
@@ -258,6 +173,7 @@ Please confirm production timeline and proof draft. Thank you!`,
                 key={pc}
                 type="button"
                 onClick={() => setPageCount(pc)}
+                aria-pressed={pageCount === pc}
                 className={`py-1.5 px-2 rounded-lg border text-center text-xs transition-all ${
                   pageCount === pc
                     ? "bg-[#29251F] text-amber-100 border-[#29251F] font-bold shadow-2xs"
@@ -435,7 +351,7 @@ Please confirm production timeline and proof draft. Thank you!`,
         <div className="w-full mt-3 p-2.5 rounded-xl bg-white border border-stone-200 text-xs flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-stone-600">
             <FileCheck size={14} className="text-emerald-700" />
-            <span>Spine: <strong>{spineWidthMm} mm</strong> ({pageCount} Pages · {coverFinish})</span>
+            <span>{pageCount} pages · Binding and paper confirmed by the studio</span>
           </div>
           <span className="text-[10px] text-stone-500 font-mono">
             Design preview · studio print review required
@@ -505,7 +421,7 @@ Please confirm production timeline and proof draft. Thank you!`,
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         <label className="ed-button outline cursor-pointer text-xs flex items-center gap-2 py-2.5 px-4 w-full sm:w-auto justify-center">
           <Upload size={14} />
-          <span>Add More Photos ({photos.length}/20)</span>
+          <span>{uploadedCount ? "Add more photos" : "Use your own photos"} ({uploadedCount}/20)</span>
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -522,7 +438,7 @@ Please confirm production timeline and proof draft. Thank you!`,
           className="ed-button flex items-center justify-center gap-2 bg-[#25D366] text-white border-[#25D366] hover:bg-[#20b858] text-xs py-2.5 px-4 w-full sm:w-auto shadow-xs"
         >
           <BookOpen size={15} />
-          <span>Order Magazine on WhatsApp</span>
+          <span>Ask about this album on WhatsApp</span>
         </a>
       </div>
     </div>
