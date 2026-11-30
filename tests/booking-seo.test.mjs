@@ -20,7 +20,7 @@ test("the official booking route renders a real enquiry experience", () => {
 });
 test("booking form does not falsely claim a confirmed appointment", () => {
   const contact = file("src/routes/contact.tsx");
-  assert.match(contact, /confirmed separately/);
+  assert.match(contact, /confirmed\s+separately/);
   assert.match(contact, /Open WhatsApp/);
 });
 test("main homepage CTA opens the official booking route", () => {
