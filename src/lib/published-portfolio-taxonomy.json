@@ -130,5 +130,25 @@
         "cover": "/portfolio/family/e7cdfae606f1d6ac329f-medium-b314d4c57a74.webp"
       }
     ]
+  },
+  {
+    "slug": "wedding",
+    "name": "Wedding & Ceremonies",
+    "count": 4,
+    "cover": "/portfolio/wedding-mandap.jpg",
+    "subcategories": [
+      {
+        "slug": "traditional-mandap",
+        "name": "Traditional Mandap & Rituals",
+        "count": 2,
+        "cover": "/portfolio/wedding-mandap.jpg"
+      },
+      {
+        "slug": "pre-wedding",
+        "name": "Pre-Wedding & Couple Stories",
+        "count": 2,
+        "cover": "/portfolio/couple-prewedding.jpg"
+      }
+    ]
   }
 ]

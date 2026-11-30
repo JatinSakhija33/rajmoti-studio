@@ -62,8 +62,8 @@ export async function hybridSubcategories(categoryId: string) {
   return data ?? [];
 }
 
-export const CLOUD_GALLERY_COUNT = 385;
-export const CLOUD_VARIANTS_COUNT = 1155;
+export const CLOUD_GALLERY_COUNT = 389;
+export const CLOUD_VARIANTS_COUNT = 1167;
 export const cloudflarePublishedCounts = publishedCounts;
 
 /**

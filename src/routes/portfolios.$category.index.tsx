@@ -1,6 +1,8 @@
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Sparkles, ArrowRight } from "lucide-react";
+import { getPublishedStories } from "@/lib/shoot-stories";
 import {
   categoryBySlugQuery,
   imagesByCategoryInfiniteQuery,
@@ -123,6 +125,11 @@ function CategoryPage() {
     .filter((s: any) => !s.hidden && !s.archived_at)
     .sort((a: any, b: any) => a.display_order - b.display_order);
 
+  const categoryStories = useMemo(
+    () => getPublishedStories({ category: params.category }),
+    [params.category],
+  );
+
   const total = counts.byCategory[cat.id] ?? shown;
   const seo = categorySeo(params.category, cat.name, cat.description);
 
@@ -146,6 +153,36 @@ function CategoryPage() {
           active={null}
           counts={counts.bySubcategory}
         />
+
+        {categoryStories.length > 0 && (
+          <div className="mt-8 p-6 rounded-2xl bg-[#FAF8F5] border border-amber-900/10 flex flex-col sm:flex-row sm:items-center justify-between gap-5 shadow-xs">
+            <div className="flex items-center gap-4">
+              <img
+                src={categoryStories[0].cover_image.url}
+                alt={categoryStories[0].title}
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border border-amber-900/10 shadow-xs"
+              />
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs text-amber-800 font-medium uppercase tracking-wider mb-1">
+                  <Sparkles className="size-3 text-amber-700" /> Featured Shoot Story
+                </div>
+                <h3 className="font-display text-lg sm:text-xl font-medium text-zinc-900">
+                  {categoryStories[0].title}
+                </h3>
+                <p className="text-xs text-zinc-600 line-clamp-1 max-w-xl">
+                  {categoryStories[0].subtitle}
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/stories"
+              search={{ story: categoryStories[0].slug, category: params.category }}
+              className="self-start sm:self-auto px-5 py-2.5 rounded-full bg-zinc-900 text-white text-xs font-medium hover:bg-gold hover:text-onyx transition-colors inline-flex items-center gap-2"
+            >
+              Explore Story <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+        )}
 
         <div className="pt-10 md:pt-14">
           <PortfolioGallery

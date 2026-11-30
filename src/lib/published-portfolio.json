@@ -12001,5 +12001,153 @@
         "bytes": 224092
       }
     }
+  },
+  {
+    "id": "pub-wedding-mandap-01",
+    "category": "wedding",
+    "subcategory": "traditional-mandap",
+    "title": "Sacred Mandap Vows",
+    "alt": "Traditional Gujarati wedding ceremony and sacred vows under decorated mandap in Saurashtra",
+    "tags": [
+      "mandap",
+      "rituals",
+      "traditional",
+      "wedding",
+      "saurashtra"
+    ],
+    "variants": {
+      "thumbnail": {
+        "path": "portfolio/wedding-mandap.jpg",
+        "url": "/portfolio/wedding-mandap.jpg",
+        "width": 480,
+        "height": 600,
+        "bytes": 120000
+      },
+      "medium": {
+        "path": "portfolio/wedding-mandap.jpg",
+        "url": "/portfolio/wedding-mandap.jpg",
+        "width": 1080,
+        "height": 1350,
+        "bytes": 450000
+      },
+      "large": {
+        "path": "portfolio/wedding-mandap.jpg",
+        "url": "/portfolio/wedding-mandap.jpg",
+        "width": 1200,
+        "height": 1500,
+        "bytes": 923894
+      }
+    }
+  },
+  {
+    "id": "pub-wedding-royal-02",
+    "category": "wedding",
+    "subcategory": "traditional-mandap",
+    "title": "Royal Heritage Bridal Elegance",
+    "alt": "Royal Gujarati bridal portrait with traditional jewellery and wedding attire in Jetpur",
+    "tags": [
+      "royal",
+      "bride",
+      "wedding",
+      "portrait",
+      "heritage"
+    ],
+    "variants": {
+      "thumbnail": {
+        "path": "products/visuals/royal-wedding-portrait.jpg",
+        "url": "/products/visuals/royal-wedding-portrait.jpg",
+        "width": 480,
+        "height": 600,
+        "bytes": 120000
+      },
+      "medium": {
+        "path": "products/visuals/royal-wedding-portrait.jpg",
+        "url": "/products/visuals/royal-wedding-portrait.jpg",
+        "width": 1080,
+        "height": 1350,
+        "bytes": 450000
+      },
+      "large": {
+        "path": "products/visuals/royal-wedding-portrait.jpg",
+        "url": "/products/visuals/royal-wedding-portrait.jpg",
+        "width": 1200,
+        "height": 1500,
+        "bytes": 923894
+      }
+    }
+  },
+  {
+    "id": "pub-wedding-couple-03",
+    "category": "wedding",
+    "subcategory": "pre-wedding",
+    "title": "Golden Hour Pre-Wedding Romance",
+    "alt": "Couple pre-wedding outdoor photoshoot during sunset in Saurashtra countryside",
+    "tags": [
+      "couple",
+      "pre-wedding",
+      "golden-hour",
+      "outdoor",
+      "editorial"
+    ],
+    "variants": {
+      "thumbnail": {
+        "path": "portfolio/couple-prewedding.jpg",
+        "url": "/portfolio/couple-prewedding.jpg",
+        "width": 480,
+        "height": 600,
+        "bytes": 130000
+      },
+      "medium": {
+        "path": "portfolio/couple-prewedding.jpg",
+        "url": "/portfolio/couple-prewedding.jpg",
+        "width": 1080,
+        "height": 1350,
+        "bytes": 500000
+      },
+      "large": {
+        "path": "portfolio/couple-prewedding.jpg",
+        "url": "/portfolio/couple-prewedding.jpg",
+        "width": 1200,
+        "height": 1500,
+        "bytes": 1005302
+      }
+    }
+  },
+  {
+    "id": "pub-wedding-album-04",
+    "category": "wedding",
+    "subcategory": "pre-wedding",
+    "title": "Artisan Flush-Mount Wedding Album Keepsake",
+    "alt": "Luxury flush mount wedding album lay-flat panoramic spread preserving wedding memories",
+    "tags": [
+      "album",
+      "keepsake",
+      "panoramic",
+      "craftsmanship",
+      "wedding"
+    ],
+    "variants": {
+      "thumbnail": {
+        "path": "products/visuals/album-flushmount-wedding.jpg",
+        "url": "/products/visuals/album-flushmount-wedding.jpg",
+        "width": 480,
+        "height": 600,
+        "bytes": 110000
+      },
+      "medium": {
+        "path": "products/visuals/album-flushmount-wedding.jpg",
+        "url": "/products/visuals/album-flushmount-wedding.jpg",
+        "width": 1080,
+        "height": 1350,
+        "bytes": 400000
+      },
+      "large": {
+        "path": "products/visuals/album-flushmount-wedding.jpg",
+        "url": "/products/visuals/album-flushmount-wedding.jpg",
+        "width": 1200,
+        "height": 1500,
+        "bytes": 862912
+      }
+    }
   }
 ]

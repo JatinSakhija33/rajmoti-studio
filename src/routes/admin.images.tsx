@@ -15,11 +15,18 @@ import {
   CheckSquare,
   Square,
   Link2,
+  Tag,
+  Sparkles,
+  Activity,
+  FolderTree,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { adminCategoriesQuery, allImagesQuery } from "@/lib/queries";
 import { optimizeAndUpload, variantUrl, removeStoragePaths } from "@/lib/images";
+import { ShootStoriesManager } from "@/components/admin/shoot-stories-manager";
+import { AssetHealthScan } from "@/components/admin/asset-health-scan";
+import { getStoredStories } from "@/lib/shoot-stories";
 
 export const Route = createFileRoute("/admin/images")({
   component: AdminImages,
@@ -55,6 +62,9 @@ function AdminImages() {
   const [viewing, setViewing] = useState<any | null>(null);
   const [editing, setEditing] = useState<any | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [activeTab, setActiveTab] = useState<"photos" | "stories" | "health">("photos");
+  const [batchTag, setBatchTag] = useState("");
+  const shootStories = useMemo(() => getStoredStories(), []);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: subRows = [] } = useQuery({
@@ -208,6 +218,24 @@ function AdminImages() {
     qc.invalidateQueries({ queryKey: ["taxonomy"] });
   }
 
+  async function applyBatchTag() {
+    if (!batchTag.trim() || selected.size === 0) return;
+    const tagToAppend = batchTag.trim();
+    const ids = Array.from(selected);
+    const targetImages = images.filter((img: any) => selected.has(img.id));
+    for (const img of targetImages) {
+      const existing = img.tags ?? [];
+      if (!existing.includes(tagToAppend)) {
+        await supabase.from("images").update({
+          tags: [...existing, tagToAppend],
+        } as any).eq("id", img.id);
+      }
+    }
+    toast.success(`Tagged ${ids.length} photo(s) with "${tagToAppend}"`);
+    setBatchTag("");
+    qc.invalidateQueries({ queryKey: ["images"] });
+  }
+
   function onDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragOver(false);
@@ -217,13 +245,60 @@ function AdminImages() {
 
   return (
     <div data-owner-uploads="enabled">
-      <header className="mb-8">
-        <p className="eyebrow text-gold mb-2">Gallery</p>
-        <h1 className="font-display text-4xl">Photographs</h1>
+      <header className="mb-6">
+        <p className="eyebrow text-gold mb-1">Studio CMS · Est. 1982</p>
+        <h1 className="font-display text-4xl">Gallery & Editorial Stories</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Manage 389+ public portfolio photographs, batch upload, client consent releases, and editorial photoshoot stories.
+        </p>
+
+        {/* Tab switch */}
+        <div className="flex border-b border-onyx/15 mt-6 gap-2 sm:gap-6 overflow-x-auto text-xs font-semibold uppercase tracking-wider">
+          <button
+            onClick={() => setActiveTab("photos")}
+            className={`pb-3 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "photos"
+                ? "border-gold text-onyx font-bold"
+                : "border-transparent text-muted-foreground hover:text-onyx"
+            }`}
+          >
+            <FolderTree className="size-3.5" /> Photographs & Assets ({images.length})
+          </button>
+          <button
+            onClick={() => setActiveTab("stories")}
+            className={`pb-3 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "stories"
+                ? "border-gold text-onyx font-bold"
+                : "border-transparent text-muted-foreground hover:text-onyx"
+            }`}
+          >
+            <Sparkles className="size-3.5 text-gold" /> Shoot Stories ({shootStories.length})
+          </button>
+          <button
+            onClick={() => setActiveTab("health")}
+            className={`pb-3 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "health"
+                ? "border-gold text-onyx font-bold"
+                : "border-transparent text-muted-foreground hover:text-onyx"
+            }`}
+          >
+            <Activity className="size-3.5" /> Quality & Health Audit
+          </button>
+        </div>
       </header>
 
-      <section className="bg-white border border-onyx/10 p-6 mb-8">
-        <h2 className="eyebrow text-muted-foreground mb-4">Upload new photographs</h2>
+      {activeTab === "stories" && (
+        <ShootStoriesManager categories={categories} libraryImages={images} />
+      )}
+
+      {activeTab === "health" && (
+        <AssetHealthScan images={images} stories={shootStories} />
+      )}
+
+      {activeTab === "photos" && (
+        <>
+          <section className="bg-white border border-onyx/10 p-6 mb-8">
+            <h2 className="eyebrow text-muted-foreground mb-4">Upload new photographs</h2>
         <p className="text-xs text-muted-foreground mb-4">
           {liveBackend
             ? "Owner uploads go to your configured Supabase gallery. Add only photographs approved for your public portfolio."
@@ -379,6 +454,22 @@ function AdminImages() {
             <Eye className="size-3" /> Show
           </button>
           <BulkAssign categories={categories} onApply={(patch) => bulkUpdate(patch)} />
+          <div className="flex items-center gap-1.5 border-l border-cream/20 pl-2">
+            <input
+              type="text"
+              placeholder="Tag..."
+              value={batchTag}
+              onChange={(e) => setBatchTag(e.target.value)}
+              className="text-xs bg-onyx border border-cream/30 px-2 py-1.5 text-cream w-20 rounded"
+            />
+            <button
+              onClick={applyBatchTag}
+              disabled={!batchTag.trim()}
+              className="text-xs px-2.5 py-1.5 border border-cream/30 hover:bg-cream hover:text-onyx disabled:opacity-40 inline-flex items-center gap-1 rounded"
+            >
+              <Tag className="size-3" /> Apply Tag
+            </button>
+          </div>
           <button
             onClick={bulkDelete}
             className="text-xs px-3 py-1.5 bg-destructive/80 hover:bg-destructive inline-flex items-center gap-1 ml-auto"
@@ -534,6 +625,8 @@ function AdminImages() {
           }}
         />
       )}
+        </>
+      )}
     </div>
   );
 }
@@ -548,6 +641,9 @@ function EditDialog({ img, categories, onClose, onSave, onReplaced }: any) {
   const [tags, setTags] = useState((img.tags ?? []).join(", "));
   const [theme, setTheme] = useState(img.theme ?? "");
   const [displayOrder, setDisplayOrder] = useState(img.display_order ?? 0);
+  const [focusPoint, setFocusPoint] = useState<{ x: number; y: number } | null>(
+    img.focus_point ?? { x: 50, y: 40 }
+  );
 
   const { data: subs = [] } = useQuery({
     queryKey: ["subs-for-edit", categoryId],
@@ -579,13 +675,36 @@ function EditDialog({ img, categories, onClose, onSave, onReplaced }: any) {
           </button>
         </div>
         <div className="grid md:grid-cols-2 gap-0">
-          <div>
-            <img
-              src={variantUrl(img, "large")}
-              alt={img.alt_text || "Current photo"}
-              className="w-full h-64 object-contain"
-            />
-            <ReplacePhoto image={img} onReplaced={onReplaced} />
+          <div className="p-4 border-r border-onyx/10">
+            <div
+              className="relative w-full h-64 bg-black/5 rounded overflow-hidden cursor-crosshair border border-onyx/15"
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
+                const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+                setFocusPoint({ x, y });
+                toast.success(`Crop focus point set to ${x}%, ${y}%`);
+              }}
+              title="Click anywhere on the photograph to set subject/face crop focus"
+            >
+              <img
+                src={variantUrl(img, "large")}
+                alt={img.alt_text || "Current photo"}
+                className="w-full h-full object-contain"
+              />
+              {focusPoint && (
+                <div
+                  className="absolute size-5 -ml-2.5 -mt-2.5 rounded-full border-2 border-white bg-gold/90 shadow-md pointer-events-none"
+                  style={{ left: `${focusPoint.x}%`, top: `${focusPoint.y}%` }}
+                />
+              )}
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-1.5 text-center">
+              Click photo to set crop focus point ({focusPoint?.x ?? 50}%, {focusPoint?.y ?? 50}%)
+            </p>
+            <div className="mt-3">
+              <ReplacePhoto image={img} onReplaced={onReplaced} />
+            </div>
           </div>
           <div className="p-6 space-y-3 text-sm">
             <label className="block">
@@ -731,6 +850,7 @@ function EditDialog({ img, categories, onClose, onSave, onReplaced }: any) {
                       .map((t: string) => t.trim())
                       .filter(Boolean),
                     display_order: displayOrder,
+                    focus_point: focusPoint,
                   })
                 }
                 className="px-4 py-2 text-xs uppercase tracking-widest bg-onyx text-cream hover:bg-gold"

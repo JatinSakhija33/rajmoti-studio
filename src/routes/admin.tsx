@@ -22,7 +22,7 @@ const NAV = [
 
   { to: "/admin/contacts", label: "Contacts", icon: Heart },
   { to: "/admin/content", label: "Content", icon: FileText },
-  { to: "/admin/images", label: "Gallery", icon: Images },
+  { to: "/admin/images", label: "Gallery & Stories", icon: Images },
   { to: "/admin/reels", label: "Cinematic Reels", icon: Film },
   { to: "/admin/categories", label: "Categories", icon: FolderTree },
   { to: "/admin/packages", label: "Packages", icon: Package },

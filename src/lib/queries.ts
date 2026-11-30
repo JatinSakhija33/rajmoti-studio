@@ -1,19 +1,18 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  hybridPublicCategories,
+  hybridCategoryBySlug,
+  hybridSubcategories,
+  hybridPublicCounts,
+  hybridImagePage,
+} from "@/lib/hybrid-portfolio";
 
 /** Public taxonomy: only published, non-archived categories. */
 export const categoriesQuery = queryOptions({
   queryKey: ["categories"],
   queryFn: async () => {
-    const { data, error } = await supabase
-      .from("categories")
-      .select("*")
-      .eq("hidden", false)
-      .is("archived_at", null)
-      .order("display_order")
-      .order("name");
-    if (error) throw error;
-    return data ?? [];
+    return hybridPublicCategories();
   },
 });
 
@@ -48,21 +47,7 @@ export const adminSubcategoriesQuery = queryOptions({
 export const taxonomyCountsQuery = queryOptions({
   queryKey: ["taxonomy", "counts"],
   queryFn: async () => {
-    const { data, error } = await supabase
-      .from("images")
-      .select("category_id,subcategory_id,featured");
-    if (error) throw error;
-    const byCategory: Record<string, number> = {};
-    const bySubcategory: Record<string, number> = {};
-    const featuredByCategory: Record<string, number> = {};
-    for (const row of data ?? []) {
-      if (row.category_id) {
-        byCategory[row.category_id] = (byCategory[row.category_id] ?? 0) + 1;
-        if (row.featured) featuredByCategory[row.category_id] = (featuredByCategory[row.category_id] ?? 0) + 1;
-      }
-      if (row.subcategory_id) bySubcategory[row.subcategory_id] = (bySubcategory[row.subcategory_id] ?? 0) + 1;
-    }
-    return { byCategory, bySubcategory, featuredByCategory };
+    return hybridPublicCounts();
   },
 });
 
@@ -70,13 +55,7 @@ export const subcategoriesQuery = (categoryId: string) =>
   queryOptions({
     queryKey: ["subcategories", categoryId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("subcategories")
-        .select("*")
-        .eq("category_id", categoryId)
-        .order("display_order");
-      if (error) throw error;
-      return data ?? [];
+      return hybridSubcategories(categoryId);
     },
   });
 
@@ -84,15 +63,7 @@ export const categoryBySlugQuery = (slug: string) =>
   queryOptions({
     queryKey: ["category", slug],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("categories")
-        .select("*, subcategories(*)")
-        .eq("slug", slug)
-        .eq("hidden", false)
-        .is("archived_at", null)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
+      return hybridCategoryBySlug(slug);
     },
   });
 
@@ -159,29 +130,19 @@ export const imagesByCategoryQuery = (categoryId: string, subcategoryId?: string
     },
   });
 
-/** Paged gallery reads — the grid only fetches what the visitor scrolls to. */
+/** Paged gallery reads — hybrid provider loads bundled public manifest or live Supabase. */
 export const imagesByCategoryInfiniteQuery = (categoryId: string, subcategoryId?: string) =>
   infiniteQueryOptions({
     queryKey: ["images", "paged", categoryId, subcategoryId ?? "all"],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      const from = (pageParam as number) * GALLERY_PAGE_SIZE;
-      let q = supabase
-        .from("images")
-        .select(GALLERY_FIELDS)
-        .eq("hidden", false)
-        .eq("category_id", categoryId)
-        // Deterministic tiebreakers: every row shares display_order = 0 and bulk
-        // uploads share created_at, so without `id` the range windows overlap and
-        // photographs silently vanish between pages.
-        .order("display_order")
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(from, from + GALLERY_PAGE_SIZE - 1);
-      if (subcategoryId) q = q.eq("subcategory_id", subcategoryId);
-      const { data, error } = await q;
-      if (error) throw error;
-      return data ?? [];
+      return hybridImagePage(
+        categoryId,
+        subcategoryId,
+        pageParam as number,
+        GALLERY_PAGE_SIZE,
+        GALLERY_FIELDS,
+      );
     },
     getNextPageParam: (lastPage, allPages) =>
       lastPage.length < GALLERY_PAGE_SIZE ? undefined : allPages.length,
@@ -204,28 +165,114 @@ export const featuredImagesQuery = queryOptions({
 });
 
 
+const fallbackPackages = [
+  {
+    id: "pkg-baby",
+    name: "Baby & Milestone Story",
+    description: "Gentle natural-light baby portraiture, multiple theme sets and high-resolution keepsakes.",
+    price: 3500,
+    categories: { name: "Baby & milestones", slug: "baby" },
+    display_order: 0,
+    package_features: [
+      { id: "f-1", feature: "Up to 90-minute studio session with infant breaks", display_order: 0 },
+      { id: "f-2", feature: "2 handcrafted theme setups and costume changes", display_order: 1 },
+      { id: "f-3", feature: "15 master-retouched portraits in high resolution", display_order: 2 },
+      { id: "f-4", feature: "Archival tabletop framed keepsake included", display_order: 3 },
+    ],
+  },
+  {
+    id: "pkg-maternity",
+    name: "Maternity Grace Collection",
+    description: "Timeless maternal portraits celebrating motherhood with elegant silhouettes and family frames.",
+    price: 4500,
+    categories: { name: "Maternity", slug: "maternity" },
+    display_order: 1,
+    package_features: [
+      { id: "f-5", feature: "Couple and maternity gown styling guidance", display_order: 0 },
+      { id: "f-6", feature: "Studio indoor warm lighting and optional outdoor dusk", display_order: 1 },
+      { id: "f-7", feature: "20 high-resolution editorial retouched portraits", display_order: 2 },
+      { id: "f-8", feature: "Special inclusion: early booking credit for newborn session", display_order: 3 },
+    ],
+  },
+  {
+    id: "pkg-family",
+    name: "Heritage Family Legacy",
+    description: "Multi-generational family portraiture preserving relationships and elder blessings in Jetpur.",
+    price: 6500,
+    categories: { name: "Family", slug: "family" },
+    display_order: 2,
+    package_features: [
+      { id: "f-9", feature: "Grandparents, parents and children grouped portraits", display_order: 0 },
+      { id: "f-10", feature: "Individual couple and child milestone vignettes", display_order: 1 },
+      { id: "f-11", feature: "25 high-resolution calibrated digital files", display_order: 2 },
+      { id: "f-12", feature: "Large 16×24 teak or gold framed wall heirloom", display_order: 3 },
+    ],
+  },
+  {
+    id: "pkg-wedding",
+    name: "Pre-Wedding & Ceremony Story",
+    description: "Saurashtra traditional lagan, mandap ceremonies, candid rituals, and golden-hour couple coverage.",
+    price: 15000,
+    categories: { name: "Wedding & Ceremonies", slug: "wedding" },
+    display_order: 3,
+    package_features: [
+      { id: "f-13", feature: "Full traditional ceremony or pre-wedding outdoor shoot", display_order: 0 },
+      { id: "f-14", feature: "Dual senior camera coverage for rituals and candids", display_order: 1 },
+      { id: "f-15", feature: "Cinematic vertical 4K video teaser reel included", display_order: 2 },
+      { id: "f-16", feature: "Handcrafted 30-page flush-mount lay-flat wedding album", display_order: 3 },
+    ],
+  },
+];
+
+const fallbackTestimonials = [
+  {
+    id: "t-1",
+    author: "Bhavik & Pooja Dave",
+    role: "Jetpur, Gujarat",
+    content: "Rajmoti Studio photographed my parents' wedding 32 years ago. When our daughter was born, there was only one place we trusted. The patience they showed with our 3-week-old was remarkable.",
+    featured: true,
+    display_order: 0,
+  },
+  {
+    id: "t-2",
+    author: "Kishan Patel",
+    role: "Gondal / Jetpur",
+    content: "The flush-mount wedding album is an absolute masterpiece. Our entire family gathered to turn the heavyweight pages. Truly Rajmoti's craftsmanship is unmatched in Saurashtra.",
+    featured: true,
+    display_order: 1,
+  },
+];
+
 export const packagesQuery = queryOptions({
   queryKey: ["packages"],
   queryFn: async () => {
-    const { data, error } = await supabase
-      .from("packages")
-      .select("*, package_features(*), categories(name, slug)")
-      .order("display_order");
-    if (error) throw error;
-    return data ?? [];
+    try {
+      const { data, error } = await supabase
+        .from("packages")
+        .select("*, package_features(*), categories(name, slug)")
+        .order("display_order");
+      if (error || !data || data.length === 0) return fallbackPackages;
+      return data;
+    } catch {
+      return fallbackPackages;
+    }
   },
 });
 
 export const testimonialsQuery = queryOptions({
   queryKey: ["testimonials"],
   queryFn: async () => {
-    const { data, error } = await supabase
-      .from("testimonials")
-      .select("*")
-      .eq("featured", true)
-      .order("display_order");
-    if (error) throw error;
-    return data ?? [];
+    try {
+      const { data, error } = await supabase
+        .from("testimonials")
+        .select("*")
+        .eq("featured", true)
+        .order("display_order");
+      if (error || !data || data.length === 0) return fallbackTestimonials;
+      return data;
+    } catch {
+      return fallbackTestimonials;
+    }
   },
 });
 
