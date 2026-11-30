@@ -323,7 +323,9 @@ export function computeReceivableAging(
 export function computeScenarioPlanning(
   baseline: FinancialSummary,
 ): ScenarioPlanModel[] {
-  const baseRev = Math.max(10000000, baseline.revenue_booked_paise); // baseline at least ₹1,00,000
+  // Illustrative owner-provided baseline only when there are no verified transactions.
+  // Forecast figures are assumptions, never actual recorded revenue.
+  const baseRev = baseline.revenue_booked_paise > 0 ? baseline.revenue_booked_paise : 9000000; // ₹90,000
   const baseCogs = baseline.total_cogs_paise || Math.round(baseRev * 0.38);
   const baseOpex = baseline.operating_expenses_paise || Math.round(baseRev * 0.22);
 
