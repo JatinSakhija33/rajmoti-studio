@@ -33,7 +33,7 @@ export function lightwidgetUrl(input?: string | null): string | null {
   const fromUrl = v.match(/lightwidget\.com\/widgets\/([a-z0-9]+)\.html/i);
   const hash = fromUrl?.[1] ?? (/^[a-z0-9]{16,64}$/i.test(v) ? v : null);
   // Preserve the embed host supplied by LightWidget for standard widgets.
-  return hash ? `https://lightwidget.com/widgets/${hash}.html` : null;
+  return hash ? `https://cdn.lightwidget.com/widgets/${hash}.html` : null;
 }
 
 /** Loads LightWidget's resize script once, only when the section is near view. */
