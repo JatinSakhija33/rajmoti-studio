@@ -9,6 +9,7 @@ import { StudioMap } from "@/components/studio-map";
 import { HomePhotoCarousel } from "@/components/home-photo-carousel";
 import { HomeGiftCollections } from "@/components/home-gift-collections";
 import { HomeGalleryMarquee } from "@/components/home-gallery-marquee";
+import { InstagramFeed, type InstagramCms } from "@/components/instagram-feed";
 import "@/features/editorial/home-gallery.css";
 import { useStyles } from "@/features/catalogue/store";
 import { directionsLink, SITE, whatsappLink } from "@/lib/site";
@@ -25,6 +26,16 @@ function Home() {
   const { data: content = {} } = useQuery(siteContentQuery);
   const contact = (content.contact ?? {}) as { address?: string; hours?: string };
   const address = contact.address?.trim() || SITE.location;
+  const instagram = (content.instagram ?? {}) as InstagramCms;
+  // Use the studio-provided LightWidget ID unless Admin → Content overrides it.
+  const instagramCms: InstagramCms = {
+    ...instagram,
+    widget_id: instagram.widget_id?.trim() || "ec17a148a96054eeb4481229ac3c734c",
+    eyebrow: instagram.eyebrow || "From the studio, on Instagram",
+    heading: instagram.heading || "The stories behind our frames.",
+    mobile_mode: instagram.mobile_mode || "compact",
+    min_height: instagram.min_height ?? 580,
+  };
   const hero = content.hero?.published_from_admin === true ? content.hero as Record<string, unknown> : undefined;
   const heroText = (field: string) => {
     const value = hero?.[field];
@@ -217,6 +228,7 @@ function Home() {
           <p className="ed-footnote">ગુજરાતીમાં વાત કરવી છે? અમે મદદ કરીશું.</p>
         </section>
         <HomeGalleryMarquee />
+        <InstagramFeed cms={instagramCms} />
         <section className="ed-wrap pb-16 sm:pb-24">
           <div className="flex flex-wrap items-end justify-between gap-4 border-t border-onyx/10 pt-10">
             <div>
