@@ -16,7 +16,7 @@ test("admin content overrides the default feed and can hide it", () => {
   assert.match(feed, /if \(cms\.enabled === false\) return null/);
 });
 test("iframe uses the supplied LightWidget host with lazy loading and resize script", () => {
-  assert.match(feed, /https:\/\/lightwidget\.com\/widgets\/\$\{hash\}\.html/);
+  assert.match(feed, /https:\/\/cdn\.lightwidget\.com\/widgets\/\$\{hash\}\.html/);
   assert.match(feed, /https:\/\/cdn\.lightwidget\.com\/widgets\/lightwidget\.js/);
   assert.match(feed, /loading="lazy"/);
   assert.match(feed, /title=\{\x60Instagram photographs from/);
