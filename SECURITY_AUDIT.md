@@ -30,7 +30,7 @@
 | SEC-06 | Medium | `functions/api/owner/studio-files.js` | Owner file POST was authenticated but lacked same-origin check | Enforce `assertOrigin` after `requireOwner` | Role/private-object tests; cross-origin negative test to be expanded |
 | SEC-07 | Medium | Public/owner mutation exception handlers | Some database/service exception messages could reach clients | Generic 5xx responses, preserve useful 4xx validation and auth errors | Build/regression tests; manual fuzzing pending |
 | SEC-08 | Medium | `public/_headers` and `functions/_lib/security.js` | Missing explicit CSP protection against framing and embedded objects; HSTS absent; JSON API responses lacked referrer/noindex restrictions | Added `frame-ancestors 'none'; base-uri 'self'; object-src 'none'`, HSTS, and JSON privacy/noindex/frame headers | Automated secure JSON-header test; live response/header verification pending |
-| SEC-09 | High / partially fixed | Dependency lockfiles and `package.json` overrides | Old explicit `seroval@1.6.2` overrides exposed 6 high advisories; Zod 3.x and some developer packages remain vulnerable | Patched `seroval` and `seroval-plugins` to 1.6.12, regenerated both `bun.lock` and `package-lock.json`, verified npm/Bun install, tests, build and typecheck. Separate major-version Zod migration remains | OSV no longer lists Seroval advisories after patch; Zod and dev dependencies remain |
+| SEC-09 | High / partially remediated | `package.json`, `package-lock.json`, `bun.lock` | Seroval 1.6.2 had six high advisories; Zod 3 had one high advisory; separate vulnerable developer tools remained | Patched Seroval/Plugins to **1.6.12**, upgraded Zod to **4.6.7**, regenerated both lockfiles and passed isolated test/build/typecheck. Zod 4 needs authenticated staging runtime testing | Combined run 46970120700: OSV reports **no Seroval or Zod** advisories, only developer `cross-spawn` and `minimatch`. npm audit production gate passed |
 
 ## Control review against requested areas
 
@@ -76,23 +76,22 @@ Workflow: `.github/workflows/security-gates.yml`:
 
 GitHub Actions [46967816823](https://github.com/JatinSakhija33/rajmoti-studio/actions/runs/46967816823) initially failed the test suite because older fixtures omitted mandatory browser Origin headers. Fixtures were corrected, not the CSRF rule.
 
-**Latest verified run [46968326230](https://github.com/JatinSakhija33/rajmoti-studio/actions/runs/46968326230):**
-- `npm ci`: **PASS**.
-- `npm test`: **PASS, 52 passed / 0 failed**.
-- `npm run build`: **PASS**.
-- `npm run typecheck`: **PASS**.
-- `npm audit --omit=dev --audit-level=critical`: **PASS at critical threshold** on initial run with seven high advisories. The Seroval patch removes its six advisories; **Zod still has a high-severity finding**. Re-run evidence on the final commit is tracked by GitHub Actions.
-- Gitleaks v3: **PASS**.
-- Semgrep OWASP rules: **PASS** (configured high-confidence ERROR severity).
-- OSV dependency scan: **FINDINGS / non-blocking job failure** from known packages. The overall workflow cannot be considered a clean security bill of health.
+**Latest combined run [46970120700](https://github.com/JatinSakhija33/rajmoti-studio/actions/runs/46970120700)** after both dependency patches (head `8f6da569`):
 
-The initial npm audit output included `seroval <=1.6.10` (6 advisories) and `zod <4.6.6` (1 advisory). Seroval and Seroval Plugins now use **1.6.12** with updated lockfiles, verified in isolated [PR #24](https://github.com/JatinSakhija33/rajmoti-studio/pull/24), merged into this security feature branch (not production). Zod requires a major-version transition.
+- `npm ci`: **PASS**
+- `npm test`: **PASS**
+- `npm run build`: **PASS**
+- `npm run typecheck`: **PASS**
+- `npm audit --omit=dev --audit-level=critical`: **PASS** (full npm audit log should be consulted for lower severity)
+- Gitleaks v3: **PASS**
+- Semgrep OWASP rules: **PASS**
+- OSV: **FAIL / non-blocking**, reporting development `cross-spawn@7.0.6` (GHSA-ghv9-86vm-4v8m), `minimatch@10.2.6` (GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249); no reported Seroval or Zod advisories in this run. The same advisory appears in both lockfiles: do not double-count.
 
-The initial OSV run found `seroval@1.6.2`; the post-patch OSV scan no longer reports those Seroval advisories. It still reports production `zod@3.25.76` (GHSA-mrhx-c7xc-m3w5), development `cross-spawn@7.0.6` (GHSA-ghv9-86vm-4v8m), and `minimatch@10.2.6`. Consult the scanner for complete results, and do not double-count identical advisories across lockfiles.
+Patch provenance: [PR #24](https://github.com/JatinSakhija33/rajmoti-studio/pull/24) Seroval 1.6.12 and [PR #25](https://github.com/JatinSakhija33/rajmoti-studio/pull/25) Zod 4.6.7 both merged **into the security feature branch, not production**. Both used temporary write-enabled GitHub workflow files that were deleted after lockfile regeneration. Major-version Zod 4 still requires authenticated staging and validation of forms and runtime parsing.
 
 ## Remaining blockers to production approval
 
-1. **Resolve outstanding Zod 3.x and development-dependency advisories**. Seroval is patched to 1.6.12 and both lockfiles regenerated/tested. Do not blindly bump Zod to v4 without migration tests.
+1. **Resolve remaining development-tool dependency advisories** for cross-spawn/minimatch, and run authenticated staging forms/validation checks for the **Zod 4 major-version upgrade**. Both package lockfiles and the build have passed static/CI verification, but runtime compatibility is not proven.
 2. **Apply and validate D1 migration `0006_verified_payment_caps.sql`** to the correct production/staging database after a backup, inspect pre-existing verified payment overages, and test payment workflows on a copied staging database.
 3. **Staging authenticated user-role matrix:** anonymous, user, studio admin, expired/revoked user, cross-user/cross-order token and concurrent payment retries.
 4. **Confirm actual Supabase project identity and RLS policy behavior** for all `admin` routes, storage buckets and server functions. Current connected Supabase may not represent Rajmoti; never run migrations on the wrong project.
