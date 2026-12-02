@@ -87,6 +87,7 @@ export function NoteReviewModal({ note, onClose, onSuccess }: NoteReviewModalPro
   const balance = Math.max(0, numTotal - numReceived);
 
   function copyHash() {
+    if (!note) return;
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(note.provenance.content_hash);
       setCopiedHash(true);
@@ -95,6 +96,7 @@ export function NoteReviewModal({ note, onClose, onSuccess }: NoteReviewModalPro
   }
 
   async function handleApprove() {
+    if (!note) return;
     setSubmitting(true);
     try {
       const reviewed: ParsedSmartNote = {
@@ -153,6 +155,7 @@ export function NoteReviewModal({ note, onClose, onSuccess }: NoteReviewModalPro
   }
 
   function handleReject() {
+    if (!note) return;
     if (confirm("Are you sure you want to reject this smart note? It will be marked as rejected.")) {
       setSmartNoteStatus(note.id, "rejected", reviewerName, reviewNotes || "Rejected during review");
       onClose();

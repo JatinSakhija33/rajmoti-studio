@@ -237,6 +237,11 @@ export interface SyncRepositoryState {
 }
 
 export function loadSyncState(): SyncRepositoryState {
+  // Never display synthetic Android sessions or locally completed sync events
+  // as verified operational data in production.
+  if (!import.meta.env.DEV) {
+    return { mappings: [], outbox: [], deadLetters: [], audits: [], androidSessions: [], androidFamilies: [] };
+  }
   if (typeof window === "undefined") {
     return {
       mappings: getInitialMappings(),
@@ -268,7 +273,7 @@ export function loadSyncState(): SyncRepositoryState {
 }
 
 export function persistSyncState(state: SyncRepositoryState): void {
-  if (typeof window === "undefined") return;
+  if (!import.meta.env.DEV || typeof window === "undefined") return;
   try {
     localStorage.setItem(STORAGE_KEYS.MAPPINGS, JSON.stringify(state.mappings));
     localStorage.setItem(STORAGE_KEYS.OUTBOX, JSON.stringify(state.outbox));

@@ -406,13 +406,13 @@ export function emptyJob(template?: JobTemplate): StudioJob {
     priority: "normal",
     job_status: "received",
     assigned_to: "Studio Owner",
-    vendor_name: chosenTemplate.defaultVendor,
+    vendor_name: "", // Require an actual assigned vendor, never a sample supplier.
     vendor_order_ref: "",
     vendor_sent_date: null,
     vendor_expected_date: null,
-    vendor_cost: chosenTemplate.suggestedCost || null,
-    total_amount: chosenTemplate.suggestedSellingPrice || null,
-    cost_amount: chosenTemplate.suggestedCost || null,
+    vendor_cost: null, // No template-based cost booked as fact.
+    total_amount: null, // Customer-approved quote required.
+    cost_amount: null, // Real vendor/print cost required.
     amount_received: 0,
     payment_status: "unpaid",
     proof_status: "not_sent",

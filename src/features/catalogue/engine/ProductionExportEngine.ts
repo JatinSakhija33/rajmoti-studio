@@ -97,9 +97,7 @@ export class ProductionExportEngine {
     // Load customer's primary photo
     const image = await loadImage(design.primaryPhotoUrl);
 
-    // Visible frame area inside bleed
-    const visibleWidthPx = Math.round(design.size.widthInches * dpi);
-    const visibleHeightPx = Math.round(design.size.heightInches * dpi);
+    // Use the visible dimensions already calculated above; do not redeclare them.
 
     // Apply primary transform
     const primarySlot = design.slots?.[0];

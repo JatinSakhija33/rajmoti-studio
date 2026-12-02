@@ -48,6 +48,7 @@ import {
   type JobPriority,
   type PaymentStatus,
   type DeliveryStatus,
+  type DeliveryMethod,
   type ProofStatus,
   type ReviewKey,
 } from "@/lib/studio-jobs";

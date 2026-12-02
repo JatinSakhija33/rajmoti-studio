@@ -114,8 +114,7 @@ export function ProductVisualizer({
       {/* 2. FRAME / ACRYLIC / CANVAS COLLAGE VISUALIZER */}
       {(productFamily === "frame" || productFamily === "acrylic" || productFamily === "canvas") && (
         <FrameCollageCanvas
-          initialLayout="single"
-          initialFinish={finish === "acrylic" ? "acrylic" : finish === "gold" ? "gold" : "teak"}
+          finish={finish === "acrylic" ? "acrylic" : finish === "gold" ? "gold" : "teak"}
         />
       )}
 

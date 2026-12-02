@@ -1,5 +1,5 @@
 import seed from "./seed.json";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 export type Product = (typeof seed.products)[number];
 export type Variant = Product["variants"][number];
 export type QuoteLine = {
@@ -36,7 +36,7 @@ const subscribe = (listener: () => void) => {
     window.removeEventListener("storage", listener);
   };
 };
-export function useLocal<T>(key: string, fallback: T): [T, (data: T) => void] {
+export function useLocal<T>(key: string, fallback: T): [T, Dispatch<SetStateAction<T>>] {
   const raw = useSyncExternalStore(
     subscribe,
     () => localStorage.getItem(key),
@@ -46,7 +46,12 @@ export function useLocal<T>(key: string, fallback: T): [T, (data: T) => void] {
   try {
     value = raw ? JSON.parse(raw) : fallback;
   } catch {}
-  return [value, (v: T) => write(key, v)];
+  return [value, (next: SetStateAction<T>) => {
+    const updated = typeof next === "function"
+      ? (next as (prev: T) => T)(read<T>(key, fallback))
+      : next;
+    write(key, updated);
+  }];
 }
 export function useProducts() {
   return useLocal<Product[]>(keys.catalogue, seed.products);

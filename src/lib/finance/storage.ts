@@ -598,18 +598,24 @@ export function getSampleLedgerTransactions(): LedgerTransaction[] {
  */
 export function fetchLedgerTransactions(): LedgerTransaction[] {
   const cached = readStorage<LedgerTransaction[]>(LEDGER_STORAGE_KEY, []);
-  if (cached.length === 0) {
-    const seed = getSampleLedgerTransactions();
-    writeStorage(LEDGER_STORAGE_KEY, seed);
-    return seed;
-  }
-  return cached;
+  // This prototype ledger is browser-local, NOT authoritative financial data.
+  // Never show seeded or cached sample transactions on the production site.
+  if (!import.meta.env.DEV) return [];
+  return cached.filter((tx) => !tx.id.startsWith("demo-") && !tx.job_id?.startsWith("demo-"));
 }
 
 /**
  * Saves transactions to local storage.
  */
+function assertLocalFinancialDemo(): void {
+  if (!import.meta.env.DEV) {
+    throw new Error("Financial changes are disabled until the authenticated server-side ledger is connected. Browser storage is not a source of truth.");
+  }
+}
+
+/** Local test-mode only. Not a financial ledger or confirmed transaction. */
 export function saveLedgerTransactions(txs: LedgerTransaction[]): void {
+  assertLocalFinancialDemo();
   writeStorage(LEDGER_STORAGE_KEY, txs);
 }
 

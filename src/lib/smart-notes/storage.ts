@@ -255,12 +255,9 @@ Need in 1 hour today`;
  */
 export function fetchSmartNotes(): SmartNoteRecord[] {
   const cached = readStorage<SmartNoteRecord[]>(SMART_NOTES_STORAGE_KEY, []);
-  if (cached.length === 0) {
-    const seed = getSampleSmartNotes();
-    writeStorage(SMART_NOTES_STORAGE_KEY, seed);
-    return seed;
-  }
-  return cached;
+  // Never silently populate a production workspace with fictional customers.
+  // Keep user-created browser drafts until a durable Smart Notes table is deployed.
+  return cached.filter((note) => !note.id.startsWith("sn-demo-"));
 }
 
 /**
@@ -356,12 +353,26 @@ export async function applySmartNoteApproval(
   }
 
   const note = allNotes[noteIndex];
+  if (note.status === "linked") {
+    return { success: false, error: "This note was already linked; refresh the review before making another change." };
+  }
   const now = new Date().toISOString();
 
-  let finalCustomerId = selectedCustomerId || note.entity_match.matched_customer?.id || null;
+  // Names are not identifiers. Only auto-link when the proposed match was
+  // anchored to a verified normalized phone, or the reviewer explicitly chose an ID.
+  const phoneAnchoredMatch = note.entity_match.matched_customer;
+  let finalCustomerId = selectedCustomerId ||
+    (phoneAnchoredMatch && ["phone", "both"].includes(phoneAnchoredMatch.match_field)
+      && reviewedData.phone.value?.replace(/\D/g, "").slice(-10) === phoneAnchoredMatch.phone?.replace(/\D/g, "").slice(-10)
+      ? phoneAnchoredMatch.id : null);
   let finalJobId = selectedJobId || note.entity_match.matched_job?.id || null;
 
   try {
+    // Until a verified append-only server ledger is connected, a checkbox
+    // cannot certify funds or write a balance on the production site.
+    if (!import.meta.env.DEV && reviewedData.payment_verified) {
+      throw new Error("Payment posting is disabled: verify and record the receipt through the authoritative payments workflow first. Uncheck payment verification to save the non-financial note.");
+    }
     // -----------------------------------------------------------------
     // 1. CUSTOMER LINKAGE / CREATION
     // -----------------------------------------------------------------
@@ -369,18 +380,20 @@ export async function applySmartNoteApproval(
     const custPhone = reviewedData.phone.value || "";
 
     if (!finalCustomerId && (custName || custPhone)) {
-      finalCustomerId = `cust-${Date.now()}`;
-      try {
-        await supabase.from("customers" as any).insert({
-          id: finalCustomerId,
+      // Use the DB-generated UUID. A failed insert must stop job linkage.
+      const { data: newCustomer, error: customerError } = await supabase
+        .from("customers")
+        .insert({
           customer_name: custName,
           phone: custPhone,
           service_slug: reviewedData.template_type.value || "photo_frame",
-          created_at: now,
-        });
-      } catch (err) {
-        console.warn("Could not write customer to database (using local ID):", err);
+        } as any)
+        .select("id")
+        .single();
+      if (customerError || !newCustomer?.id) {
+        throw customerError ?? new Error("Customer creation failed; no job was linked.");
       }
+      finalCustomerId = newCustomer.id;
     }
 
     // -----------------------------------------------------------------
@@ -396,7 +409,7 @@ export async function applySmartNoteApproval(
       ? (reviewedData.amount_received.value || 0)
       : 0;
 
-    const totalAmt = reviewedData.total_amount.value || template.suggestedSellingPrice || 0;
+    const totalAmt = reviewedData.total_amount.value ?? 0; // Never turn example template pricing into a customer invoice.
     const paymentStatus =
       finalAmountReceived >= totalAmt && totalAmt > 0
         ? "paid"
@@ -453,8 +466,10 @@ export async function applySmartNoteApproval(
         const updatedJob: StudioJob = {
           ...existing,
           amount_received: nextReceived,
-          payment_status: nextReceived >= (existing.total_amount || 0) ? "paid" : "advance",
-          delivery_status: nextReceived >= (existing.total_amount || 0) ? "ready" : existing.delivery_status,
+          payment_status: paymentAmount === 0
+            ? existing.payment_status
+            : existing.total_amount && nextReceived >= existing.total_amount ? "paid" : "advance",
+          delivery_status: existing.delivery_status, // Payment alone does not indicate production readiness.
           updated_at: now,
           version: (existing.version || 1) + 1,
           audit_history: [
@@ -471,7 +486,7 @@ export async function applySmartNoteApproval(
       }
     } else {
       // Create new studio job
-      finalJobId = `job-${Date.now()}`;
+      finalJobId = crypto.randomUUID();
       const newJob: StudioJob = {
         ...emptyJob(template),
         id: finalJobId,

@@ -196,7 +196,7 @@ export function AndroidReconciliationView() {
         };
       });
       setIsProcessing(false);
-      notify("Outbox queue processed successfully with verified idempotency.");
+      notify("SIMULATION: local queue state marked completed. No remote write occurred.");
     }, 700);
   };
 
@@ -229,8 +229,27 @@ export function AndroidReconciliationView() {
     notify(`Stage change to 'Printing' queued in Outbox for ${mapping.android_bill_number}.`);
   };
 
+  // Real reconciliation is owned by the separately reviewed Firebase bridge.
+  // This route contains ONLY a local simulator until a server-backed sync
+  // adapter, authorization checks and durable outbox have been verified.
+  if (!import.meta.env.DEV) {
+    return (
+      <section role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-6 text-amber-950">
+        <h2 className="text-xl font-semibold">Android synchronization not connected</h2>
+        <p className="mt-2 text-sm">
+          This reconciliation prototype does not read live Firestore records or process real sync events.
+          No Android sessions, payment amounts or successful transfers are asserted here.
+          Complete and verify the read-only Firebase integration before enabling this module.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+        DEVELOPMENT SIMULATION — synthetic sample records and locally simulated queue actions; not live Firestore sync.
+      </p>
       {/* Notification Toast */}
       {notification && (
         <div className="p-4 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center gap-3 animate-in fade-in duration-200">
@@ -250,11 +269,11 @@ export function AndroidReconciliationView() {
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-serif font-medium">Rajmoti OS & Android Sync Gateway</h2>
                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                  Read-Only Contract Active
+                  Development simulation only
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Verified Firestore integration connecting Android App & Website operational data without cross-system contamination.
+                Synthetic sample data for interface development. No connection to live Android data in this module.
               </p>
             </div>
           </div>

@@ -64,6 +64,9 @@ export function ScenarioPlannerCard({ summary }: ScenarioPlannerCardProps) {
         </div>
       </div>
 
+      <p role="note" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+        Scenario projections only — not verified revenue, vendor costs, or guaranteed profit. When the live finance ledger is unavailable, the model assumes a ₹90,000 monthly revenue baseline with illustrative cost ratios.
+      </p>
       {/* Comparison Grid */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {/* Metric 1: Projected Revenue */}

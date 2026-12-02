@@ -562,7 +562,7 @@ function HomePage() {
                   <Link
                     to="/contact"
                     search={{ session: pkg.service }}
-                    onClick={() => trackEvent("view_package", { package: pkg.id, price: pkg.price })}
+                    onClick={() => trackEvent("view_package", { package: pkg.id, price: Number(String(pkg.price).replace(/[^\d.]/g, "")) || 0 })}
                     className={`inline-flex items-center justify-center font-medium uppercase tracking-[0.12em] transition-all duration-200 select-none cursor-pointer focus-ring touch-target h-11 px-5 text-xs gap-2 rounded-sm w-full ${
                       pkg.popular
                         ? "bg-gold text-white hover:bg-[#9E7843]"
