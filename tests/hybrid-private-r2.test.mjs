@@ -36,7 +36,7 @@ function makeUpload({ authorization = admin.Authorization, kind = "original", id
   data.set("photo", new File([content], "original.jpg", { type: mime }));
   return new Request("https://rajmotistudio.in/api/owner/studio-files", {
     method: "POST",
-    headers: authorization ? { Authorization: authorization } : {},
+    headers: authorization ? { Authorization: authorization, Origin: "https://rajmotistudio.in" } : { Origin: "https://rajmotistudio.in" },
     body: data,
   });
 }
