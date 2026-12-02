@@ -1,4 +1,4 @@
-import { failure, json, requireOwner, sniffMedia, assertOrigin } from "../../_lib/security.js";
+import { failure, json, requireOwner, sniffMedia, assertOrigin, readLimitedFormData } from "../../_lib/security.js";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -35,7 +35,7 @@ export async function onRequestPost({ request, env }) {
     const declaredLength = Number(request.headers.get("Content-Length") || 0);
     if (declaredLength > MAX_BYTES + 200_000) return failure("Photo upload exceeds 20 MB", 413);
 
-    const form = await request.formData();
+    const form = await readLimitedFormData(request, MAX_BYTES + 200_000);
     const jobId = String(form.get("jobId") || "");
     const kind = String(form.get("kind") || "");
     const file = form.get("photo");
