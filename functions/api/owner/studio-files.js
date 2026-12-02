@@ -1,4 +1,4 @@
-import { failure, json, requireOwner, sniffMedia } from "../../_lib/security.js";
+import { failure, json, requireOwner, sniffMedia, assertOrigin } from "../../_lib/security.js";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -28,6 +28,7 @@ const NO_STORE = {
 export async function onRequestPost({ request, env }) {
   try {
     await requireOwner(request, env);
+    assertOrigin(request);
     const bucket = photoBucket(env);
     if (!bucket) return failure("Cloudflare R2 private storage binding is not configured", 503);
 
