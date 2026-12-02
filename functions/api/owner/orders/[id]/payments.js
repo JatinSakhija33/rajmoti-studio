@@ -33,6 +33,6 @@ export async function onRequestPost({request,env,params}){
   ]);
   const saved=await env.ORDER_DB.prepare("SELECT verified_paid_paise,payment_status FROM orders WHERE id=?").bind(params.id).first();
   return json({ok:true,verifiedPaise:saved.verified_paid_paise,paymentStatus:saved.payment_status});
- }catch(error){if(/UNIQUE constraint failed.*customer_utr/i.test(error.message))return failure("This bank reference was already verified. Review the existing receipt before continuing.",409);return failure(error.message||"Payment reconciliation failed. No payment has been marked verified.",error.status||500);}
+ }catch(error){if(/UNIQUE constraint failed.*customer_utr/i.test(error.message))return failure("This bank reference was already verified. Review the existing receipt before continuing.",409);return failure(error?.status ? error.message : "Payment reconciliation failed. No payment has been marked verified.",error?.status||500);}
 }
 
