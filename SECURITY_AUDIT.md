@@ -29,8 +29,8 @@
 | SEC-05 | High | `functions/api/orders/[id]/photos.js`, `functions/api/owner/studio-files.js` | `request.formData()` read the whole request before checking actual uploaded file size | Stream-enforced multipart budget; Content-Length checked only as early optimization; existing per-file MIME signature/size limits retained | Missing Content-Length oversize rejection regression; full malicious media scanning pending |
 | SEC-06 | Medium | `functions/api/owner/studio-files.js` | Owner file POST was authenticated but lacked same-origin check | Enforce `assertOrigin` after `requireOwner` | Role/private-object tests; cross-origin negative test to be expanded |
 | SEC-07 | Medium | Public/owner mutation exception handlers | Some database/service exception messages could reach clients | Generic 5xx responses, preserve useful 4xx validation and auth errors | Build/regression tests; manual fuzzing pending |
-| SEC-08 | Medium | `public/_headers` | Missing explicit CSP protection against framing and embedded objects; HSTS absent | Nonbreaking `frame-ancestors 'none'; base-uri 'self'; object-src 'none'` policy and HSTS | Header content inspection; live response/header verification pending |
-| SEC-09 | High / open | Dependency lockfiles and `package.json` overrides | OSV identifies vulnerable existing `seroval`, `zod`, and development dependencies. `seroval` explicitly pinned to 1.6.2 | Added npm critical audit and OSV scan gate; *not upgraded* because semver-major/override and dual lockfile changes require compatibility review | OSV scan returned findings (see evidence); remediation still open |
+| SEC-08 | Medium | `public/_headers` and `functions/_lib/security.js` | Missing explicit CSP protection against framing and embedded objects; HSTS absent; JSON API responses lacked referrer/noindex restrictions | Added `frame-ancestors 'none'; base-uri 'self'; object-src 'none'`, HSTS, and JSON privacy/noindex/frame headers | Automated secure JSON-header test; live response/header verification pending |
+| SEC-09 | High / partially fixed | Dependency lockfiles and `package.json` overrides | Old explicit `seroval@1.6.2` overrides exposed 6 high advisories; Zod 3.x and some developer packages remain vulnerable | Patched `seroval` and `seroval-plugins` to 1.6.12, regenerated both `bun.lock` and `package-lock.json`, verified npm/Bun install, tests, build and typecheck. Separate major-version Zod migration remains | OSV no longer lists Seroval advisories after patch; Zod and dev dependencies remain |
 
 ## Control review against requested areas
 
@@ -81,18 +81,18 @@ GitHub Actions [46967816823](https://github.com/JatinSakhija33/rajmoti-studio/ac
 - `npm test`: **PASS, 52 passed / 0 failed**.
 - `npm run build`: **PASS**.
 - `npm run typecheck`: **PASS**.
-- `npm audit --omit=dev --audit-level=critical`: **PASS at critical threshold**, **7 high-severity findings still present** (6 `seroval` advisories and 1 `zod`).
+- `npm audit --omit=dev --audit-level=critical`: **PASS at critical threshold** on initial run with seven high advisories. The Seroval patch removes its six advisories; **Zod still has a high-severity finding**. Re-run evidence on the final commit is tracked by GitHub Actions.
 - Gitleaks v3: **PASS**.
 - Semgrep OWASP rules: **PASS** (configured high-confidence ERROR severity).
 - OSV dependency scan: **FINDINGS / non-blocking job failure** from known packages. The overall workflow cannot be considered a clean security bill of health.
 
-The npm audit output included `seroval <=1.6.10` (6 advisories) and `zod <4.6.6` (1 advisory), with the Zod fix requiring a major-version transition. No patched lockfiles are claimed in this PR.
+The initial npm audit output included `seroval <=1.6.10` (6 advisories) and `zod <4.6.6` (1 advisory). Seroval and Seroval Plugins now use **1.6.12** with updated lockfiles, verified in isolated [PR #24](https://github.com/JatinSakhija33/rajmoti-studio/pull/24), merged into this security feature branch (not production). Zod requires a major-version transition.
 
-The OSV output identified advisories for production `seroval@1.6.2` (including GHSA-7rv5-mrxv-xcr9 and GHSA-97r2-qh9m-474h), `zod@3.25.76` (GHSA-mrhx-c7xc-m3w5), and development `cross-spawn@7.0.6` and `minimatch@10.2.6`. Consult scanner for all advisories and affected paths. Do not count the same issue once per lockfile.
+The initial OSV run found `seroval@1.6.2`; the post-patch OSV scan no longer reports those Seroval advisories. It still reports production `zod@3.25.76` (GHSA-mrhx-c7xc-m3w5), development `cross-spawn@7.0.6` (GHSA-ghv9-86vm-4v8m), and `minimatch@10.2.6`. Consult the scanner for complete results, and do not double-count identical advisories across lockfiles.
 
 ## Remaining blockers to production approval
 
-1. **Resolve all critical/high exploited-relevant dependency findings** with a tested, consistent `bun.lock` and `package-lock.json`; do not blindly bump Zod major.
+1. **Resolve outstanding Zod 3.x and development-dependency advisories**. Seroval is patched to 1.6.12 and both lockfiles regenerated/tested. Do not blindly bump Zod to v4 without migration tests.
 2. **Apply and validate D1 migration `0006_verified_payment_caps.sql`** to the correct production/staging database after a backup, inspect pre-existing verified payment overages, and test payment workflows on a copied staging database.
 3. **Staging authenticated user-role matrix:** anonymous, user, studio admin, expired/revoked user, cross-user/cross-order token and concurrent payment retries.
 4. **Confirm actual Supabase project identity and RLS policy behavior** for all `admin` routes, storage buckets and server functions. Current connected Supabase may not represent Rajmoti; never run migrations on the wrong project.
