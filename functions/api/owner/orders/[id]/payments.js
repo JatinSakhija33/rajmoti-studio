@@ -1,4 +1,4 @@
-import {json,failure,requireOwner,clean,assertOrigin} from "../../../../_lib/security.js";
+import {json,failure,requireOwner,clean,assertOrigin,readLimitedJson} from "../../../../_lib/security.js";
 export async function onRequestGet({request,env,params}){
  try{await requireOwner(request,env);if(!env.ORDER_DB)return failure("Order database is not connected",503);const rows=await env.ORDER_DB.prepare("SELECT * FROM order_payments WHERE order_id=? ORDER BY created_at DESC").bind(params.id).all();return json({payments:rows.results||[]});}catch(error){return failure(error.message,error.status||500);}
 }
@@ -6,13 +6,17 @@ export async function onRequestPost({request,env,params}){
  try{
   const actor=await requireOwner(request,env);assertOrigin(request);
   if(!env.ORDER_DB)return failure("Order database is not connected",503);
-  if((await request.clone().json()).bankChecked!==true)return failure("Confirm bank reconciliation before verifying a payment",400);
+  const raw=await readLimitedJson(request,8192);
+  if(raw.bankChecked!==true)return failure("Confirm bank reconciliation before verifying a payment",400);
   const order=await env.ORDER_DB.prepare("SELECT * FROM orders WHERE id=?").bind(params.id).first();if(!order)return failure("Order not found",404);
-  const raw=await request.json(),action=clean(raw.action,40),amount=Number(raw.amountPaise),utr=clean(raw.utr||raw.reference,40);
+  const action=clean(raw.action,40),amount=Number(raw.amountPaise),utr=clean(raw.utr||raw.reference,40);
   if(!["verify_upi","record_counter_payment"].includes(action))return failure("Unknown payment action",400);
   if(!Number.isSafeInteger(amount)||amount<=0||amount>100000000)return failure("Enter the actual amount received, in integer paise",400);
   const method=action==="record_counter_payment"&&raw.method==="cash"?"cash":"upi";
   if(method==="upi"&&!/^[a-zA-Z0-9-]{6,40}$/.test(utr))return failure("A bank-verified UPI reference is required",400);
+  if(!Number.isSafeInteger(Number(order.total_amount_paise)) || Number(order.total_amount_paise)<=0 ||
+     !Number.isSafeInteger(Number(order.verified_paid_paise)) ||
+     amount>Number(order.total_amount_paise)-Number(order.verified_paid_paise))return failure("Receipt exceeds the remaining order balance",409);
   const paymentId=clean(raw.paymentId||raw.receiptId,60);
   if(!/^[a-f0-9-]{36}$/i.test(paymentId))return failure("A stable payment receipt ID is required",400);
   const existing=await env.ORDER_DB.prepare("SELECT * FROM order_payments WHERE id=?").bind(paymentId).first();
