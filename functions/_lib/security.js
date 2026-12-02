@@ -177,8 +177,43 @@ export function cleanOrder(raw = {}, prices = {}) {
  };
 }
 export function assertOrigin(request) {
+ // Unsafe browser requests must prove same-origin intent. A missing Origin
+ // is not a CSRF exemption (older code silently accepted it).
  const origin=request.headers.get("Origin");
- if(origin && origin!==new URL(request.url).origin)throw Error("Request origin does not match website");
+ if(!origin || origin==="null" || origin!==new URL(request.url).origin) {
+   throw Object.assign(Error("Request origin does not match website"),{status:403});
+ }
+}
+
+/** Parse bounded JSON before processing authentication claims or mutations.
+ * Content-Length is only a hint; enforce the real streamed-byte limit too.
+ */
+export async function readLimitedJson(request,maxBytes=16384) {
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<1)throw Error("Invalid JSON limit");
+ if(request.headers.get("Content-Type")?.split(";")[0]?.trim()!=="application/json") {
+   throw Object.assign(Error("Expected application/json"),{status:415});
+ }
+ const declared=Number(request.headers.get("Content-Length")||0);
+ if(declared>maxBytes)throw Object.assign(Error("Request exceeds size limit"),{status:413});
+ const reader=request.body?.getReader();
+ if(!reader)throw Object.assign(Error("JSON body required"),{status:400});
+ let length=0;const chunks=[];
+ while(true) {
+   const {done,value}=await reader.read();
+   if(done)break;
+   length+=value.byteLength;
+   if(length>maxBytes) {await reader.cancel();throw Object.assign(Error("Request exceeds size limit"),{status:413});}
+   chunks.push(value);
+ }
+ const buffer=new Uint8Array(length);let pos=0;
+ for(const chunk of chunks){buffer.set(chunk,pos);pos+=chunk.length;}
+ try {
+   const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(buffer));
+   if(!data || typeof data!=="object" || Array.isArray(data))throw Error("Invalid JSON object");
+   return data;
+ } catch {
+   throw Object.assign(Error("Invalid JSON object"),{status:400});
+ }
 }
 export async function verifyTurnstile(request,env,token) {
  if(!env.TURNSTILE_SECRET_KEY)throw Error("Turnstile not configured");
