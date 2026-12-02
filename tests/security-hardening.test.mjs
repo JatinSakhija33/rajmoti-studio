@@ -64,3 +64,19 @@ test("OAuth callback refuses state-controlled redirect and uses atomic consumpti
  assert.match(src,/\.delete\(\)[\s\S]*?\.eq\("state", state\)[\s\S]*?\.select\("state"\)/);
  assert.doesNotMatch(src,/const back = \(origin \|\|/);
 });
+
+test("SQLite trigger prevents overpayment even from a competing/direct database writer",()=>{
+ const f=fixture();try{
+  const id=crypto.randomUUID();
+  f.sqlite.prepare("INSERT INTO orders(id,request_key,customer_name,phone,service_type,total_amount_paise) VALUES(?,?,?,?,?,?)")
+    .run(id,crypto.randomUUID(),"QA test","9876543210","Photo gifting",10000);
+  f.sqlite.prepare("INSERT INTO order_payments(id,order_id,attempt_ref,amount_paise,status) VALUES(?,?,?,?,'verified')")
+    .run(crypto.randomUUID(),id,"first",8000);
+  assert.throws(()=>f.sqlite.prepare("INSERT INTO order_payments(id,order_id,attempt_ref,amount_paise,status) VALUES(?,?,?,?,'verified')")
+    .run(crypto.randomUUID(),id,"second",2001),/exceed order total/);
+  f.sqlite.prepare("INSERT INTO order_payments(id,order_id,attempt_ref,amount_paise,status) VALUES(?,?,?,?,'pending_verification')")
+    .run(crypto.randomUUID(),id,"pending",3000);
+  assert.throws(()=>f.sqlite.prepare("UPDATE order_payments SET status='verified' WHERE attempt_ref='pending'").run(),/exceed order total/);
+  assert.equal(f.sqlite.prepare("SELECT COALESCE(SUM(amount_paise),0) n FROM order_payments WHERE status='verified'").get().n,8000);
+ }finally{f.close()}
+});
