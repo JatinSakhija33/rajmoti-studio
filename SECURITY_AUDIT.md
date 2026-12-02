@@ -74,7 +74,19 @@ Workflow: `.github/workflows/security-gates.yml`:
 - Semgrep OWASP high-severity scan
 - OSV scanner (initially advisory until known baseline can be triaged)
 
-Initial GitHub Actions run [46967816823](https://github.com/JatinSakhija33/rajmoti-studio/actions/runs/46967816823): **Gitleaks successful; Semgrep successful; OSV reported known dependency vulnerabilities; application test run initially failed because older fixtures omitted the Origin header** (code fixed in this branch; rerun needed). Do not call this run fully green.
+GitHub Actions [46967816823](https://github.com/JatinSakhija33/rajmoti-studio/actions/runs/46967816823) initially failed the test suite because older fixtures omitted mandatory browser Origin headers. Fixtures were corrected, not the CSRF rule.
+
+**Latest verified run [46968326230](https://github.com/JatinSakhija33/rajmoti-studio/actions/runs/46968326230):**
+- `npm ci`: **PASS**.
+- `npm test`: **PASS, 52 passed / 0 failed**.
+- `npm run build`: **PASS**.
+- `npm run typecheck`: **PASS**.
+- `npm audit --omit=dev --audit-level=critical`: **PASS at critical threshold**, **7 high-severity findings still present** (6 `seroval` advisories and 1 `zod`).
+- Gitleaks v3: **PASS**.
+- Semgrep OWASP rules: **PASS** (configured high-confidence ERROR severity).
+- OSV dependency scan: **FINDINGS / non-blocking job failure** from known packages. The overall workflow cannot be considered a clean security bill of health.
+
+The npm audit output included `seroval <=1.6.10` (6 advisories) and `zod <4.6.6` (1 advisory), with the Zod fix requiring a major-version transition. No patched lockfiles are claimed in this PR.
 
 The OSV output identified advisories for production `seroval@1.6.2` (including GHSA-7rv5-mrxv-xcr9 and GHSA-97r2-qh9m-474h), `zod@3.25.76` (GHSA-mrhx-c7xc-m3w5), and development `cross-spawn@7.0.6` and `minimatch@10.2.6`. Consult scanner for all advisories and affected paths. Do not count the same issue once per lockfile.
 
