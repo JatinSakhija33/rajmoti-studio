@@ -1,0 +1,37 @@
+name: One-off evaluate Zod 4 upgrade
+on:
+  push:
+    branches: [security/zod4-evaluation-20261203]
+permissions:
+  contents: write
+jobs:
+  evaluate-zod:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: security/zod4-evaluation-20261203
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - run: npm install --package-lock-only --ignore-scripts
+      - run: bun install --lockfile-only
+      - name: Verify lockfiles, tests, build and types
+        run: |
+          npm ci
+          bun install --frozen-lockfile
+          npm test
+          npm run build
+          npm run typecheck
+      - name: Commit evaluated lockfiles (only when verified)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json bun.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(lockfiles): evaluate Zod 4"
+            git push origin HEAD:security/zod4-evaluation-20261203
+          fi
