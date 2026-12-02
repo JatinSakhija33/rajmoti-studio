@@ -30,7 +30,6 @@ import {
   searchEventPhotosByFace,
   validateGuestConsent,
 } from "@/lib/photo-finder/engine";
-import { createZipArchive, type ZipFileInput } from "@/lib/photo-finder/zip-packager";
 import {
   loadPhotoFinderState,
   persistPhotoFinderState,
@@ -213,44 +212,29 @@ export function GuestSelfieFinder({ event }: GuestSelfieFinderProps) {
     }
   };
 
-  // "Download All / Selected as ZIP" via pure client-side ZIP packager
+  // Never provide fictitious JPEG payloads or claim download success.
+  // Real delivery must fetch authorized image bytes and generate a ZIP
+  // only after server-side event/photo access checks and signed URLs.
   const handleDownloadZip = () => {
-    const toDownload = matches.filter((m) => selectedPhotos.has(m.photo_id));
-    if (toDownload.length === 0) return;
-
-    setIsZipping(true);
-
-    setTimeout(() => {
-      // Create ZIP bundle of photos
-      const files: ZipFileInput[] = toDownload.map((m, idx) => ({
-        name: `Rajmoti_${event.short_code}_Photo_${idx + 1}.jpg`,
-        data: `SIMULATED_HIGH_RES_JPEG_BYTES_FOR_${m.photo_id}`,
-      }));
-
-      // Add event credits note inside ZIP
-      files.push({
-        name: "EVENT_CREDITS.txt",
-        data: `Rajmoti Studio Jetpur • Est. 1982\nEvent: ${event.title}\nDate: ${event.event_date}\nPhotographs captured by Rajmoti Studio.\nhttps://rajmotistudio.in`,
-      });
-
-      const zipBytes = createZipArchive(files);
-      const blob = new Blob([zipBytes], { type: "application/zip" });
-      const downloadUrl = URL.createObjectURL(blob);
-
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.download = `${event.slug}-photos.zip`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(downloadUrl);
-
-      setIsZipping(false);
-    }, 800);
+    window.alert("Photo downloads are not connected yet. This is a development preview, not a delivered photo gallery.");
   };
+
+  // Never expose simulated selfie matching or placeholder files to real guests.
+  if (!import.meta.env.DEV) {
+    return (
+      <section role="status" className="mx-auto max-w-lg px-6 py-16 text-center">
+        <h1 className="text-2xl font-serif">Event photo finder is being prepared</h1>
+        <p className="mt-4 text-sm text-muted-foreground">
+          Selfie recognition and personal photo downloads are not yet available for this event.
+          Please contact Rajmoti Studio for your photographs.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <div className="max-w-xl mx-auto min-h-[85vh] flex flex-col justify-between py-6 px-4">
+      <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">DEVELOPMENT DEMO ONLY — face matches are simulated. No real guest photographs are available for download.</div>
       {/* Step 1: Passcode Verification */}
       {step === "passcode" && (
         <div className="p-6 rounded-3xl bg-card border shadow-lg space-y-6 text-center my-auto animate-in fade-in">
