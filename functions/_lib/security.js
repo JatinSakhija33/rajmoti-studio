@@ -227,6 +227,32 @@ export async function verifyTurnstile(request,env,token) {
  const r=await response.json();
  if(!r.success || (r.hostname && r.hostname!==new URL(request.url).hostname))throw Error("Spam verification failed");
 }
+/** Stream-enforced multipart budget; Content-Length may be absent or forged. */
+export async function readLimitedFormData(request,maxBytes) {
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<=0)throw Error("Invalid multipart limit");
+ const contentType=request.headers.get("Content-Type")||"";
+ if(!/^multipart\/form-data\s*;/i.test(contentType)) {
+   throw Object.assign(Error("Expected multipart/form-data"),{status:415});
+ }
+ const declared=Number(request.headers.get("Content-Length")||0);
+ if(declared>maxBytes)throw Object.assign(Error("Photo upload exceeds size limit"),{status:413});
+ const reader=request.body?.getReader();
+ if(!reader)throw Object.assign(Error("Photo upload required"),{status:400});
+ const chunks=[];let size=0;
+ for(;;) {
+   const {done,value}=await reader.read();if(done)break;
+   size+=value.byteLength;
+   if(size>maxBytes){await reader.cancel();throw Object.assign(Error("Photo upload exceeds size limit"),{status:413});}
+   chunks.push(value);
+ }
+ const bytes=new Uint8Array(size);let offset=0;
+ for(const part of chunks){bytes.set(part,offset);offset+=part.byteLength;}
+ try {
+   return await new Response(bytes,{headers:{"Content-Type":contentType}}).formData();
+ } catch {
+   throw Object.assign(Error("Invalid multipart form"),{status:400});
+ }
+}
 const encoder=new TextEncoder();
 function b64url(bytes) {
  return btoa(Array.from(bytes,b=>String.fromCharCode(b)).join("")).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
