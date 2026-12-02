@@ -21,7 +21,7 @@ function bucket() {
   };
 }
 function update({ productId = "FRM-001", revision = null, prices = { "FRM-001-02": 17900 }, token, origin } = {}) {
-  const headers = { "Content-Type": "application/json" };
+  const headers = { "Content-Type": "application/json", Origin: origin ?? new URL(endpoint).origin };
   if (token) headers.Authorization = "Bearer " + token;
   if (origin) headers.Origin = origin;
   return new Request(endpoint, { method: "POST", headers, body: JSON.stringify({ productId, prices, revision }) });
