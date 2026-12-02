@@ -27,7 +27,7 @@ test('gift journey uses real SQL, original image bytes and manually verified rec
  });
  await t.test('real photo maps to saved design; duplicate upload does not duplicate storage',async()=>{
   const bytes=readFileSync(new URL('../public/products/mug-sample-couple.jpg',import.meta.url));
-  const send=async(mime='image/jpeg',content=bytes,slot=0)=>{const data=new FormData();data.set('photo',new File([content],'qa-photo.jpg',{type:mime}));data.set('designId',body.quote[0].design.id);data.set('slotIndex',String(slot));return upload({request:new Request('http://localhost/api/orders/'+order.id+'/photos',{method:'POST',headers:{'X-Rajmoti-Upload-Token':order.uploadToken},body:data}),env,params:{id:order.id}});};
+  const send=async(mime='image/jpeg',content=bytes,slot=0)=>{const data=new FormData();data.set('photo',new File([content],'qa-photo.jpg',{type:mime}));data.set('designId',body.quote[0].design.id);data.set('slotIndex',String(slot));return upload({request:new Request('http://localhost/api/orders/'+order.id+'/photos',{method:'POST',headers:{'X-Rajmoti-Upload-Token':order.uploadToken,Origin:'http://localhost'},body:data}),env,params:{id:order.id}});};
   assert.equal((await send('image/jpeg',new Uint8Array([1,2,3]))).status,415);
   assert.equal((await send('image/jpeg',bytes,99)).status,400);
   assert.equal((await send()).status,201);assert.equal((await send()).status,200);assert.equal(f.objects.size,1);
