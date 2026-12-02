@@ -90,7 +90,7 @@ export function buildUpiUri({ amountPaise, publicRef = "", note = "" }) {
   return `upi://pay?${params.toString()}`;
 }
 
-export function json(data,status=200) { return Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}}); }
+export function json(data,status=200) { return Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'","X-Frame-Options":"DENY"}}); }
 export function failure(message,status=400) { return json({error:message},status); }
 export function clean(s,max=120) {return typeof s==="string"?s.trim().slice(0,max):"";}
 export function phoneNumber(s) {
