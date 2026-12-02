@@ -18,5 +18,5 @@ export async function onRequestPost({request,env,params}){
    env.ORDER_DB.prepare("INSERT INTO order_events(order_id,actor,event,detail) VALUES(?,'customer','utr_submitted',?)").bind(id,JSON.stringify({utr}))
   ]);
   return json({ok:true,status:"pending_verification",message:"Reference received. The studio must reconcile it with bank records; this is not a payment confirmation."});
- }catch(error){return failure(error.message||"Could not record the transaction reference",500);}
+ }catch(error){return failure(error?.status ? error.message : "Could not record the transaction reference",error?.status||500);}
 }
