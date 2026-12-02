@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  assertOrigin,readLimitedJson,readLimitedFormData,requireOwner,
+  assertOrigin,readLimitedJson,readLimitedFormData,requireOwner,validTracking,signTracking,json,
 } from "../functions/_lib/security.js";
 import { fixture,giftBody,request,stubExternalServices } from "./helpers/gift-fixture.mjs";
 import { onRequestPost as createOrder } from "../functions/api/orders.js";
@@ -79,4 +79,22 @@ test("SQLite trigger prevents overpayment even from a competing/direct database 
   assert.throws(()=>f.sqlite.prepare("UPDATE order_payments SET status='verified' WHERE attempt_ref='pending'").run(),/exceed order total/);
   assert.equal(f.sqlite.prepare("SELECT COALESCE(SUM(amount_paise),0) n FROM order_payments WHERE status='verified'").get().n,8000);
  }finally{f.close()}
+});
+
+test("order grant expires and never authorizes another order",async()=>{
+ const key=Array.from({length:48},(_,i)=>String.fromCharCode(65+(i%26))).join("");
+ const id=crypto.randomUUID(),other=crypto.randomUUID();
+ const issued=await signTracking(id,key);
+ assert.equal(await validTracking(issued,id,key),true);
+ assert.equal(await validTracking(issued,other,key),false);
+ const now=Date.now;
+ try{Date.now=()=>now()+31*24*60*60*1000;assert.equal(await validTracking(issued,id,key),false);}
+ finally{Date.now=now;}
+});
+test("JSON APIs disable caching, indexing, framing and referer disclosure",()=>{
+ const response=json({ok:true});
+ assert.match(response.headers.get("Cache-Control")||"",/no-store/);
+ assert.equal(response.headers.get("Referrer-Policy"),"no-referrer");
+ assert.match(response.headers.get("X-Robots-Tag")||"",/noindex/);
+ assert.match(response.headers.get("Content-Security-Policy")||"",/frame-ancestors 'none'/);
 });
