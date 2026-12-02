@@ -14,14 +14,16 @@ export async function onRequestPost({request,env,params}){
   if(!Number.isSafeInteger(amount)||amount<=0||amount>100000000)return failure("Enter the actual amount received, in integer paise",400);
   const method=action==="record_counter_payment"&&raw.method==="cash"?"cash":"upi";
   if(method==="upi"&&!/^[a-zA-Z0-9-]{6,40}$/.test(utr))return failure("A bank-verified UPI reference is required",400);
-  if(!Number.isSafeInteger(Number(order.total_amount_paise)) || Number(order.total_amount_paise)<=0 ||
-     !Number.isSafeInteger(Number(order.verified_paid_paise)) ||
-     amount>Number(order.total_amount_paise)-Number(order.verified_paid_paise))return failure("Receipt exceeds the remaining order balance",409);
   const paymentId=clean(raw.paymentId||raw.receiptId,60);
   if(!/^[a-f0-9-]{36}$/i.test(paymentId))return failure("A stable payment receipt ID is required",400);
   const existing=await env.ORDER_DB.prepare("SELECT * FROM order_payments WHERE id=?").bind(paymentId).first();
   if(existing&&existing.order_id!==params.id)return failure("This receipt belongs to another order",409);
   if(existing?.status==="verified")return json({ok:true,paymentStatus:order.payment_status,verifiedPaise:order.verified_paid_paise});
+  // The same receipt is idempotent; any new verified amount must fit the
+  // remaining server-calculated order balance.
+  if(!Number.isSafeInteger(Number(order.total_amount_paise)) || Number(order.total_amount_paise)<=0 ||
+     !Number.isSafeInteger(Number(order.verified_paid_paise)) ||
+     amount>Number(order.total_amount_paise)-Number(order.verified_paid_paise))return failure("Receipt exceeds the remaining order balance",409);
   if(action==="verify_upi"&&!existing)return failure("Select the payment attempt you reconciled",400);
   const record=existing?env.ORDER_DB.prepare("UPDATE order_payments SET amount_paise=?,status='verified',method=?,customer_utr=?,verified_by=?,verified_at=CURRENT_TIMESTAMP,notes=? WHERE id=? AND order_id=? AND status='pending_verification'").bind(amount,method,utr||null,actor,clean(raw.notes,500),paymentId,params.id):env.ORDER_DB.prepare("INSERT INTO order_payments(id,order_id,attempt_ref,amount_paise,method,status,customer_utr,verified_by,verified_at,notes) VALUES(?,?,?,?,?,'verified',?,?,CURRENT_TIMESTAMP,?) ON CONFLICT(id) DO NOTHING").bind(paymentId,params.id,"COUNTER-"+paymentId,amount,method,utr||null,actor,clean(raw.notes,500));
   await env.ORDER_DB.batch([
