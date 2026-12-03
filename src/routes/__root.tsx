@@ -8,7 +8,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -37,10 +37,13 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
-  console.error(error);
   const router = useRouter();
+  const [failedChunk, setFailedChunk] = useState(false);
   useEffect(() => {
+    console.error(error);
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    const message = error instanceof Error ? error.message : String(error);
+    setFailedChunk(/failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|unable to preload CSS|chunkloaderror|loading chunk .* failed/i.test(message));
   }, [error]);
 
   return (
@@ -48,15 +51,16 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
       <div className="max-w-md text-center">
         <h1 className="font-display text-3xl text-foreground">Something went wrong</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          We hit an unexpected issue loading this page.
+          {failedChunk ? "The website update could not load one of its files. Reload the website to get the latest version." : "We hit an unexpected issue loading this page."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => { router.invalidate(); reset(); }}
+            onClick={() => { if (failedChunk) { window.location.reload(); return; } void router.invalidate().then(reset).catch(() => window.location.reload()); }}
             className="rounded-md bg-primary px-5 py-2.5 text-xs font-semibold uppercase tracking-widest text-primary-foreground hover:bg-primary/90"
           >
-            Try again
+            {failedChunk ? "Reload website" : "Try again"}
           </button>
+          {!failedChunk && <button type="button" onClick={() => window.location.reload()} className="rounded-md border border-input bg-background px-5 py-2.5 text-xs font-semibold uppercase tracking-widest hover:bg-accent">Reload website</button>}
           <a
             href="/"
             className="rounded-md border border-input bg-background px-5 py-2.5 text-xs font-semibold uppercase tracking-widest hover:bg-accent"

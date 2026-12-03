@@ -20,7 +20,7 @@ declare global {
 
 export function reportLovableError(error: unknown, context: Record<string, unknown> = {}) {
   if (typeof window === "undefined") return;
-  window.__lovableEvents?.captureException?.(
+  try { window.__lovableEvents?.captureException?.(
     error,
     {
       source: "react_error_boundary",
@@ -32,5 +32,5 @@ export function reportLovableError(error: unknown, context: Record<string, unkno
       handled: false,
       severity: "error",
     },
-  );
+  ); } catch { /* Error reporting must never break the recovery screen. */ }
 }

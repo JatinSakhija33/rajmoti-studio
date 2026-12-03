@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Cloud, FolderOpen, Images, Plus, QrCode, ShieldCheck, Upload, Copy, ExternalLink, RefreshCw } from "lucide-react";
 import QRCode from "qrcode";
@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/admin/events")({
   head: () => ({ meta: [{ title: "Event galleries — Rajmoti Studio" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: EventGalleries,
+  errorComponent: EventGalleryError,
 });
 type EventRecord = {id:string;name:string;date:string;createdAt:string};
 type Collection = {id:string;eventId:string;name:string;published:boolean;expiresAt:string|null;photoCount:number};
@@ -21,9 +22,17 @@ async function request<T>(body?:Record<string,unknown>|FormData,collection?:stri
   const headers:Record<string,string>={Authorization:"Bearer "+data.session.access_token};
   if(body&&!(body instanceof FormData))headers["Content-Type"]="application/json";
   const response=await fetch(endpoint+(collection?"?collection="+encodeURIComponent(collection):""),{method:body?"POST":"GET",headers,body:body instanceof FormData?body:body?JSON.stringify(body):undefined,cache:"no-store"});
-  const value=await response.json();
-  if(!response.ok)throw Error(value.error||"Event service unavailable");
+  if (!response.headers.get("content-type")?.includes("application/json")) throw Error("The event API has not loaded correctly. Refresh the page or ask the studio owner to check the Cloudflare deployment.");
+  const value: unknown = await response.json();
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Unexpected event service response.");
+  const record = value as Record<string, unknown>;
+  if (!response.ok) throw Error(typeof record.error === "string" ? record.error : "Event service unavailable (" + response.status + ")");
+  if (!body && !collection && (typeof record.configured !== "boolean" || !Array.isArray(record.events) || !Array.isArray(record.collections))) throw Error("The event service returned an invalid overview. Refresh and check the deployment.");
+  if (!body && collection && !Array.isArray(record.assets)) throw Error("The event service returned an invalid photo list.");
   return value as T;
+}
+function EventGalleryError({ reset }: { reset: () => void }) {
+  return <section className="studio-panel space-y-4" role="alert"><h1 className="font-display text-3xl">Event galleries could not load</h1><p className="text-sm">Your existing studio records have not been changed. Retry this page, or reload the website to fetch the latest deployed files.</p><div className="flex flex-wrap gap-2"><button className="studio-primary" onClick={reset}>Try again</button><button className="studio-secondary" onClick={()=>window.location.reload()}>Reload website</button><Link to="/admin" className="studio-secondary">Back to studio</Link></div></section>;
 }
 const errorText=(e:unknown)=>e instanceof Error?e.message:"Could not complete request";
 async function makePreview(file:File):Promise<Blob>{
