@@ -9,7 +9,7 @@ Branch only. Existing R2 pilot remains authoritative; no live data migration, no
 - Automated tests and isolated PostgreSQL 16 CI harness with synthetic 10,000 asset records and non-admin access checks.
 
 ## Remaining gates
-- Verify full actual Supabase migration history in staging; candidate SQL is deliberately not a production migration. Generate migration via Supabase CLI after isolated validation, check advisors, confirm customer/booking schema and back up. Add DB-level booking/customer coherence, transition enforcement, write/audit grants before cutover. API-level transition rules alone do not constrain direct admin REST writes. Test real RLS with project roles rather than CI stand-ins.
+- Verify full actual Supabase migration history in staging; candidate SQL is deliberately not a production migration. Generate migration via Supabase CLI after isolated validation, check advisors, confirm customer/booking schema and back up. Candidate DB triggers enforce transition rules and booking/customer association at creation/change. Test reconciliation when an existing booking changes, tighten write/audit grants before cutover. Test real RLS with project roles rather than CI stand-ins.
 - Idempotent legacy R2 migration and rollback; preserve legacy gallery URLs and originals; no migration executed.
 - Upload reservations, durable multipart checkpoints, file validation, Drive Picker/sync, derivatives/retention, lease worker, guest invitations/sessions, selection and activity tables/API, mobile gallery, CRM/finance, actual load testing and deployment all pending.
 - Current pilot still has 200-file/10MB limits. Do not claim real-media capacity based on SQL inserts. No biometric matching enabled.

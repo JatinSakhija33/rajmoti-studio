@@ -102,6 +102,15 @@ end $$;
 create function public.event_project_revision_v2() returns trigger
 language plpgsql security invoker set search_path='' as $$
 begin
+ if new.id is distinct from old.id or new.created_at is distinct from old.created_at then raise exception 'Immutable event identity' using errcode='23514'; end if;
+ if old.lifecycle='archived' then
+  if new.lifecycle is distinct from old.previous_lifecycle or new.previous_lifecycle is not null then raise exception 'Restore archived project before editing' using errcode='23514'; end if;
+  if (new.name,new.notes,new.event_date,new.due_on,new.customer_id,new.booking_id) is distinct from (old.name,old.notes,old.event_date,old.due_on,old.customer_id,old.booking_id) then raise exception 'Restore cannot modify event metadata' using errcode='23514'; end if;
+ elsif new.lifecycle='archived' then
+  if new.previous_lifecycle is distinct from old.lifecycle then raise exception 'Invalid archive transition' using errcode='23514'; end if;
+ elsif new.lifecycle is distinct from old.lifecycle and not ((old.lifecycle='draft' and new.lifecycle in ('shooting','production')) or (old.lifecycle='shooting' and new.lifecycle='production') or (old.lifecycle='production' and new.lifecycle='delivered')) then
+  raise exception 'Invalid event lifecycle transition' using errcode='23514';
+ end if;
  new.version := old.version+1;
  new.updated_at := now();
  return new;
@@ -109,4 +118,19 @@ end $$;
 revoke execute on function public.event_project_revision_v2() from public, anon, authenticated;
 create trigger event_project_revision_v2 before update on public.event_projects
 for each row execute function public.event_project_revision_v2();
+-- Validate booking association on creation or association changes. Existing booking updates
+-- are not modified by this candidate schema; later reconciliation is required.
+create function public.event_project_booking_v2() returns trigger
+language plpgsql security invoker set search_path='' as $
+declare booking_customer uuid;
+begin
+ if new.booking_id is not null then
+  select b.customer_id into booking_customer from public.bookings b where b.id=new.booking_id and b.deleted_at is null;
+  if not found or new.customer_id is distinct from booking_customer then raise exception 'Booking/customer mismatch' using errcode='23514'; end if;
+ end if;
+ return new;
+end $;
+revoke execute on function public.event_project_booking_v2() from public, anon, authenticated;
+create trigger event_project_booking_v2 before insert or update of booking_id,customer_id on public.event_projects
+for each row execute function public.event_project_booking_v2();
 commit;

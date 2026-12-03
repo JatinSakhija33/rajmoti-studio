@@ -34,3 +34,10 @@ test("existing private gallery remains available without Drive OAuth credentials
  collection.published=false;
  assert.equal((await onRequest({request:new Request(url,{headers:{Cookie:cookie}}),env,params:{id}})).status,404);
 });
+
+import {onRequestGet as v2get} from "../functions/api/owner/event-projects-v2.js";
+test("new API disabled by default and requires bearer when enabled",async()=>{
+ const request=new Request("https://example.test/api/owner/event-projects-v2");
+ assert.equal((await v2get({request,env:{}})).status,503);
+ assert.equal((await v2get({request,env:{EVENT_ENGINE_V2_ENABLED:"true"}})).status,401);
+});

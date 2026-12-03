@@ -9,4 +9,5 @@ create function public.has_role(uuid,public.app_role) returns boolean language s
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
 create table public.customers(id uuid primary key);
-create table public.bookings(id uuid primary key,customer_id uuid references public.customers(id));
+create table public.bookings(id uuid primary key,customer_id uuid references public.customers(id),deleted_at timestamptz);
+grant select on public.bookings to authenticated;
