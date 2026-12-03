@@ -1,0 +1,129 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { Cloud, FolderOpen, Images, Plus, QrCode, ShieldCheck, Upload, Copy, ExternalLink, RefreshCw } from "lucide-react";
+import QRCode from "qrcode";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/admin/events")({
+  head: () => ({ meta: [{ title: "Event galleries — Rajmoti Studio" }, { name: "robots", content: "noindex,nofollow" }] }),
+  component: EventGalleries,
+});
+type EventRecord = {id:string;name:string;date:string;createdAt:string};
+type Collection = {id:string;eventId:string;name:string;published:boolean;expiresAt:string|null;photoCount:number};
+type Asset = {id:string;name:string;bytes:number;status:string;checksumVerified:boolean};
+type Overview = {configured:boolean;connection:{name:string;connectedAt:string}|null;events:EventRecord[];collections:Collection[]};
+type Invitation = {url:string;code:string;expiresAt:string};
+type QueueItem = {id:string;file:File;status:"waiting"|"uploading"|"done"|"failed";error?:string};
+const endpoint="/api/owner/event-galleries";
+async function request<T>(body?:Record<string,unknown>|FormData,collection?:string):Promise<T>{
+  const {data}=await supabase.auth.getSession();
+  if(!data.session)throw Error("Sign in again as the studio owner.");
+  const headers:Record<string,string>={Authorization:"Bearer "+data.session.access_token};
+  if(body&&!(body instanceof FormData))headers["Content-Type"]="application/json";
+  const response=await fetch(endpoint+(collection?"?collection="+encodeURIComponent(collection):""),{method:body?"POST":"GET",headers,body:body instanceof FormData?body:body?JSON.stringify(body):undefined,cache:"no-store"});
+  const value=await response.json();
+  if(!response.ok)throw Error(value.error||"Event service unavailable");
+  return value as T;
+}
+const errorText=(e:unknown)=>e instanceof Error?e.message:"Could not complete request";
+async function makePreview(file:File):Promise<Blob>{
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>10*1024*1024||!file.size)throw Error("Choose JPEG, PNG or WebP, maximum 10 MB per photo.");
+  const image=await createImageBitmap(file);
+  try{
+    const ratio=Math.min(1,480/Math.max(image.width,image.height));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(image.width*ratio));canvas.height=Math.max(1,Math.round(image.height*ratio));
+    const context=canvas.getContext("2d");if(!context)throw Error("Preview rendering unavailable.");
+    context.fillStyle="#fff";context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0,canvas.width,canvas.height);
+    return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob&&blob.size<=300*1024?resolve(blob):reject(Error("Preview is too large")),"image/jpeg",.78));
+  }finally{image.close();}
+}
+function EventGalleries(){
+  const [overview,setOverview]=useState<Overview|null>(null);
+  const [eventId,setEventId]=useState("");
+  const [collectionId,setCollectionId]=useState("");
+  const [name,setName]=useState("");const [date,setDate]=useState("");
+  const [collectionName,setCollectionName]=useState("");
+  const [assets,setAssets]=useState<Asset[]>([]);
+  const [queue,setQueue]=useState<QueueItem[]>([]);
+  const [invitation,setInvitation]=useState<Invitation|null>(null);
+  const [qr,setQr]=useState("");
+  const [approved,setApproved]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");const [notice,setNotice]=useState("");
+  const [checking,setChecking]=useState(true);
+  const [quota,setQuota]=useState("");
+  const fileInput=useRef<HTMLInputElement>(null);
+  const selected=overview?.events.find(e=>e.id===eventId);
+  const collections=overview?.collections.filter(c=>c.eventId===eventId)||[];
+  const collection=collections.find(c=>c.id===collectionId);
+  async function refresh(){const result=await request<Overview>();setOverview(result);return result;}
+  async function refreshAssets(id:string){const result=await request<{assets:Asset[]}>(undefined,id);setAssets(result.assets);}
+  useEffect(()=>{let active=true;request<Overview>().then(r=>{if(active)setOverview(r)}).catch(e=>{if(active)setError(errorText(e))}).finally(()=>{if(active)setChecking(false)});const drive=new URLSearchParams(window.location.search).get("drive");if(drive==="failed")setError("Google Drive connection did not complete. Check the OAuth setup and try again.");return()=>{active=false};},[]);
+  useEffect(()=>{let active=true;setAssets([]);setQueue([]);setInvitation(null);setQr("");setApproved(false);if(collectionId)request<{assets:Asset[]}>(undefined,collectionId).then(r=>{if(active)setAssets(r.assets)}).catch(e=>{if(active)setError(errorText(e))});return()=>{active=false};},[collectionId]);
+  useEffect(()=>{let active=true;setQr("");if(invitation)QRCode.toDataURL(invitation.url,{width:640,margin:4,errorCorrectionLevel:"M"}).then(result=>{if(active)setQr(result)}).catch(()=>{if(active)setError("QR generation failed")});return()=>{active=false};},[invitation]);
+  async function perform(action:()=>Promise<void>){setBusy(true);setError("");setNotice("");try{await action()}catch(e){setError(errorText(e))}finally{setBusy(false)}}
+  function openEvent(id:string){setEventId(id);setCollectionId("");setInvitation(null);setNotice("");setError("");}
+  async function upload(items:QueueItem[]){
+    if(!collection)return;
+    await perform(async()=>{
+      for(const item of items){
+        setQueue(previous=>previous.map(q=>q.id===item.id?{...q,status:"uploading",error:undefined}:q));
+        try{const preview=await makePreview(item.file);const form=new FormData();
+          form.set("collectionId",collection.id);form.set("assetId",item.id);form.set("photo",item.file);form.set("preview",preview,"preview.jpg");
+          await request(form);setQueue(previous=>previous.map(q=>q.id===item.id?{...q,status:"done"}:q));
+        }catch(e){setQueue(previous=>previous.map(q=>q.id===item.id?{...q,status:"failed",error:errorText(e)}:q));}
+      }
+      await refreshAssets(collection.id);await refresh();
+    });
+  }
+  const ready=assets.filter(a=>a.status==="ready").length;
+  const expired=Boolean(collection?.expiresAt&&Date.parse(collection.expiresAt)<=Date.now());
+  const field="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
+  const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);setNotice("Copied.")}catch{setError("Clipboard unavailable. Select and copy the displayed text.")}};
+  return <div className="max-w-6xl space-y-5">
+    <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow text-gold">Private delivery · Studio pilot</p><h1 className="font-display text-4xl">Event galleries</h1><p className="mt-2 text-sm text-muted-foreground">Archive originals on Google Drive. Share only approved collections with clients and attendees.</p></div><button className="studio-secondary" disabled={busy||checking} onClick={()=>void perform(async()=>{await refresh()})}><RefreshCw className="size-4"/>Refresh</button></header>
+    {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    {notice&&<p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+    {checking?<p role="status">Checking event storage…</p>:<section className="studio-panel space-y-3">
+      <div className="flex flex-wrap items-center gap-3"><Cloud className="size-7 text-[#344b3d]"/><div className="flex-1"><h2 className="font-display text-xl">Google Drive archive</h2><p className="text-sm text-muted-foreground">{overview?.connection?overview.connection.name:overview?.configured?"Connect your studio Google account":"Storage configuration required"}</p></div>
+      <button className="studio-primary" disabled={busy||!overview?.configured} onClick={()=>void perform(async()=>{const r=await request<{url:string}>({action:"connect"});window.location.assign(r.url)})}>{overview?.connection?"Connect another account":"Connect Google Drive"}</button>
+      {overview?.connection&&<button className="studio-secondary" disabled={busy} onClick={()=>void perform(async()=>{const result=await request<{name:string;quota:{usage?:string;limit?:string}|null}>({action:"test"});setQuota(result.quota?.usage? (Number(result.quota.usage)/1e9).toFixed(1)+" GB used"+(result.quota.limit?" of "+(Number(result.quota.limit)/1e9).toFixed(1)+" GB":""):"");setNotice("Drive connection verified: "+result.name)})}>Test connection</button>}</div>
+      {!overview?.configured&&<p className="text-sm text-amber-900">Owner setup needed: Google Drive OAuth credentials, private R2 and the server-only gallery secret. See docs/EVENT_GALLERY_PILOT.md.</p>}
+      {quota&&<p className="text-sm">{quota}</p>}
+      <p className="text-xs text-muted-foreground">Creates a dedicated Rajmoti-Memories-Testing folder. No unrelated Drive files are requested. Private R2 copies serve customer downloads; archive originals are retained.</p>
+    </section>}
+    <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <aside className="studio-panel space-y-4">
+        <h2 className="font-display text-xl">Your events</h2>
+        <form className="space-y-2" onSubmit={e=>{e.preventDefault();void perform(async()=>{const result=await request<{id:string}>({action:"create",name,date});await refresh();openEvent(result.id);setName("");setDate("")})}}>
+          <label className="block text-sm">Event name<input className={field} required maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Patel wedding"/></label>
+          <label className="block text-sm">Event date<input type="date" className={field} value={date} onChange={e=>setDate(e.target.value)}/></label>
+          <button className="studio-primary w-full" disabled={busy||!overview?.connection||!name.trim()}><Plus className="size-4"/>Create event</button>
+        </form>
+        <div className="space-y-1">{[...(overview?.events||[])].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(e=><button key={e.id} disabled={busy} aria-pressed={e.id===eventId} className={"w-full rounded-lg border p-3 text-left "+(e.id===eventId?"bg-[#e8eee5] border-[#344b3d]":"border-stone-200 bg-white")} onClick={()=>openEvent(e.id)}><strong className="block text-sm break-words">{e.name}</strong><small>{e.date||"Date not set"}</small></button>)}</div>
+      </aside>
+      <section className="studio-panel min-w-0 space-y-4">
+        {!selected?<div className="py-14 text-center"><FolderOpen className="mx-auto size-10 text-[#344b3d]"/><h2 className="mt-3 font-display text-2xl">Choose or create an event</h2><p className="text-sm text-muted-foreground">Organise photos into customer-specific folders before sharing.</p></div>:<>
+          <div><h2 className="font-display text-2xl break-words">{selected.name}</h2><p className="text-sm text-muted-foreground">Each collection has its own Drive folder, gallery link and access code.</p></div>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();void perform(async()=>{const result=await request<Collection>({action:"collection",eventId,name:collectionName});await refresh();setCollectionId(result.id);setCollectionName("")})}}><label className="flex-1 min-w-40 text-sm">Collection / client folder<input className={field} value={collectionName} required maxLength={100} onChange={e=>setCollectionName(e.target.value)} placeholder="Bride's family · approved photos"/></label><button className="studio-primary" disabled={busy||!collectionName.trim()}><Plus className="size-4"/>Add folder</button></form>
+          <div className="flex flex-wrap gap-2">{collections.map(c=><button key={c.id} disabled={busy} aria-pressed={c.id===collectionId} className={"rounded-lg border px-3 py-2 text-sm "+(c.id===collectionId?"bg-[#e8eee5] border-[#344b3d]":"border-stone-200")} onClick={()=>setCollectionId(c.id)}>{c.name} · {c.published&&Date.parse(c.expiresAt||"")>Date.now()?"Shared":"Private"}</button>)}</div>
+          {collection&&<>
+            <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-stone-200 bg-white p-4"><Images className="size-5"/><p className="mt-2 text-sm">Archived and delivery-ready</p><strong className="text-3xl">{ready}</strong><p className="text-xs text-muted-foreground">Pilot maximum 200 photos per folder</p></div><div className="rounded-xl border border-stone-200 bg-white p-4"><ShieldCheck className="size-5"/><p className="mt-2 text-sm">Access</p><strong>{collection.published&&!expired?"Published · code required":"Private draft / expired"}</strong>{collection.expiresAt&&<p className="text-xs">{new Date(collection.expiresAt).toLocaleString()}</p>}</div></div>
+            <div className="rounded-xl border border-dashed border-stone-300 p-4 space-y-2"><h3 className="font-medium">Upload approved photographs</h3><p className="text-xs text-muted-foreground">JPEG, PNG or WebP, up to 10 MB each. Original bytes go to Drive; a private delivery copy and preview go to R2. Revoke a published link before adding photos.</p>
+              <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy||collection.published} className="block max-w-full text-sm" onChange={e=>{const files=Array.from(e.target.files||[]);if(files.length+assets.length>200){setError("Pilot limit is 200 photos per collection.");return}setQueue(files.map(file=>({id:crypto.randomUUID(),file,status:"waiting"})))}}/>
+              <button className="studio-primary" disabled={busy||collection.published||!queue.some(q=>q.status==="waiting"||q.status==="failed")} onClick={()=>void upload(queue.filter(q=>q.status==="waiting"||q.status==="failed"))}><Upload className="size-4"/>Upload / retry pending</button>
+              {queue.length>0&&<div aria-live="polite" className="max-h-40 overflow-auto space-y-1 text-xs">{queue.map(q=><p key={q.id} className="break-all">{q.file.name} · {q.status}{q.error?" — "+q.error:""}</p>)}</div>}
+            </div>
+            {assets.length>0&&<details className="rounded-lg border border-stone-200 p-3"><summary className="cursor-pointer text-sm font-medium">Uploaded files ({assets.length})</summary><div className="max-h-44 overflow-auto text-xs space-y-1 mt-2">{assets.map(a=><p key={a.id} className="break-all">{a.name} · {a.status} · {(a.bytes/1e6).toFixed(2)} MB{a.checksumVerified?" · SHA-256 verified":""}</p>)}</div></details>}
+            <div className="rounded-xl border border-stone-200 bg-white p-4 space-y-3"><h3 className="font-display text-xl flex gap-2 items-center"><QrCode className="size-5"/>Private invitation</h3><p className="text-sm text-muted-foreground">Share a collection only with the intended recipients. The QR opens a code entry screen; it does not identify people automatically.</p>
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={approved} disabled={busy} onChange={e=>setApproved(e.target.checked)}/><span>I have approved every photograph in this collection for the intended customer or group.</span></label>
+              <div className="flex flex-wrap gap-2"><button className="studio-primary" disabled={busy||!approved||!ready||assets.some(a=>a.status!=="ready")} onClick={()=>void perform(async()=>{const result=await request<Invitation>({action:"publish",collectionId,approved:true});setInvitation(result);await refresh();setNotice("New private link created. Copy the access code now.")})}>{collection.published?"Rotate access code":"Publish private link"}</button>{collection.published&&<button className="studio-secondary" disabled={busy} onClick={()=>{if(!window.confirm("Revoke access immediately? Originals remain in Drive."))return;void perform(async()=>{await request({action:"revoke",collectionId});setInvitation(null);setQr("");await refresh();setNotice("Gallery access revoked.")})}}>Revoke access</button>}</div>
+              {invitation&&<div className="rounded-lg bg-[#f2f5ef] p-3 space-y-3"><p className="text-xs">Expires in 7 days. The code is shown only at creation; rotate it if lost.</p><label className="text-sm block">Private link<input readOnly className={field} value={invitation.url}/></label><label className="text-sm block">Access code<input readOnly className={field+" font-mono"} value={invitation.code}/></label><div className="flex flex-wrap gap-2"><button className="studio-secondary" onClick={()=>void copy(invitation.url)}><Copy className="size-4"/>Copy link</button><button className="studio-secondary" onClick={()=>void copy(invitation.code)}><Copy className="size-4"/>Copy code</button><button className="studio-secondary" onClick={()=>void copy("Rajmoti Studio private photographs\n"+invitation.url+"\nAccess code: "+invitation.code)}><Copy className="size-4"/>Copy client message</button><a className="studio-secondary" href={invitation.url} target="_blank" rel="noreferrer"><ExternalLink className="size-4"/>Open gallery</a></div>{qr&&<div className="text-center"><img className="mx-auto w-44 rounded-lg bg-white" alt="Private event invitation QR" src={qr}/><a className="inline-block mt-2 text-sm underline" href={qr} download="rajmoti-event-qr.png">Download printable QR</a><p className="text-xs text-muted-foreground">Send the access code separately to authorised attendees.</p></div>}</div>}
+            </div>
+          </>}
+        </>}
+      </section>
+    </div>
+  </div>;
+}
