@@ -1,0 +1,30 @@
+name: Verify private event galleries
+on:
+  push:
+    branches: [feature/private-event-galleries]
+  pull_request:
+    paths:
+      - 'functions/_lib/event-galleries.js'
+      - 'functions/api/owner/event-galleries.js'
+      - 'functions/api/event-drive-callback.js'
+      - 'functions/event-gallery/**'
+      - 'src/routes/admin.events.tsx'
+      - 'tests/event-galleries.test.mjs'
+      - '.github/workflows/verify-event-galleries.yml'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/event-galleries.test.mjs
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run build
+      - run: bun run test

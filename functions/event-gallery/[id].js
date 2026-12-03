@@ -25,7 +25,7 @@ export async function onRequest({request,env,params}){
    const preview=url.searchParams.get("preview")==="1";
    const object=await g.bucket(env).get(g.deliveryKey(c.id,photo.id,preview?"preview":"original"));
    if(!object)return new Response(null,{status:404,headers:g.privateHeaders});
-   const name=encodeURIComponent(photo.name).replace(/['()]/g,escape).replace(/\*/g,"%2A");
+   const name=encodeURIComponent(photo.name).replace(/['()]/g,character=>'%'+character.charCodeAt(0).toString(16).toUpperCase()).replace(/\*/g,"%2A");
    return new Response(object.body,{headers:{...g.privateHeaders,"Content-Type":preview?"image/jpeg":photo.mime,"Content-Length":String(object.size),"Content-Disposition":preview?"inline":"attachment; filename*=UTF-8''"+name}});
   }
   const pageSize=24,total=Math.max(1,Math.ceil(c.photos.length/pageSize));
