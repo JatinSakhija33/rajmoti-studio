@@ -17,6 +17,7 @@ const NAV = [
   { label: "Studio", items: [
     { to: "/admin", label: "Today", icon: LayoutDashboard, keywords: "dashboard overview priorities proof pickup" },
     { to: "/admin/workflow", label: "Jobs", icon: ClipboardList, keywords: "today production walk in edit memorial print" },
+    { to: "/admin/events", label: "Event galleries", icon: Images, keywords: "events wedding private drive QR customer downloads" },
     { to: "/admin/calendar", label: "Calendar", icon: CalendarDays, keywords: "schedule agenda date event" },
     { to: "/admin/bookings", label: "Bookings", icon: CalendarDays, keywords: "confirmed sessions appointment" },
   ] },

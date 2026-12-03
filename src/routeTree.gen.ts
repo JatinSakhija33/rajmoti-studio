@@ -38,6 +38,7 @@ import { Route as AdminInquiriesRouteImport } from './routes/admin.inquiries'
 import { Route as AdminPackagesRouteImport } from './routes/admin.packages'
 import { Route as AdminReelsRouteImport } from './routes/admin.reels'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminEventsRouteImport } from './routes/admin.events'
 import { Route as AdminStorageRouteImport } from './routes/admin.storage'
 import { Route as AdminWorkflowRouteImport } from './routes/admin.workflow'
 import { Route as GiftsProductSlugRouteImport } from './routes/gifts_.$productSlug'
@@ -194,6 +195,11 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminEventsRoute = AdminEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminStorageRoute = AdminStorageRouteImport.update({
   id: '/storage',
   path: '/storage',
@@ -275,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/events': typeof AdminEventsRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts/$productSlug': typeof GiftsProductSlugRoute
@@ -314,6 +321,7 @@ export interface FileRoutesByTo {
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/events': typeof AdminEventsRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts/$productSlug': typeof GiftsProductSlugRoute
@@ -356,6 +364,7 @@ export interface FileRoutesById {
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/events': typeof AdminEventsRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts_/$productSlug': typeof GiftsProductSlugRoute
@@ -399,6 +408,7 @@ export interface FileRouteTypes {
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
+    | '/admin/events'
     | '/admin/storage'
     | '/admin/workflow'
     | '/gifts/$productSlug'
@@ -438,6 +448,7 @@ export interface FileRouteTypes {
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
+    | '/admin/events'
     | '/admin/storage'
     | '/admin/workflow'
     | '/gifts/$productSlug'
@@ -479,6 +490,7 @@ export interface FileRouteTypes {
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
+    | '/admin/events'
     | '/admin/storage'
     | '/admin/workflow'
     | '/gifts_/$productSlug'
@@ -718,6 +730,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/events': {
+      id: '/admin/events'
+      path: '/events'
+      fullPath: '/admin/events'
+      preLoaderRoute: typeof AdminEventsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/storage': {
       id: '/admin/storage'
       path: '/storage'
@@ -807,6 +826,7 @@ interface AdminRouteChildren {
   AdminPackagesRoute: typeof AdminPackagesRoute
   AdminReelsRoute: typeof AdminReelsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminEventsRoute: typeof AdminEventsRoute
   AdminStorageRoute: typeof AdminStorageRoute
   AdminWorkflowRoute: typeof AdminWorkflowRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -828,6 +848,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPackagesRoute: AdminPackagesRoute,
   AdminReelsRoute: AdminReelsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
+  AdminEventsRoute: AdminEventsRoute,
   AdminStorageRoute: AdminStorageRoute,
   AdminWorkflowRoute: AdminWorkflowRoute,
   AdminIndexRoute: AdminIndexRoute,
