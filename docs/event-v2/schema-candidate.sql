@@ -133,4 +133,53 @@ end $$;
 revoke execute on function public.event_project_booking_v2() from public, anon, authenticated;
 create trigger event_project_booking_v2 before insert or update of booking_id,customer_id on public.event_projects
 for each row execute function public.event_project_booking_v2();
+
+-- Queue lease protocol. Only the server-side service role may mutate or claim jobs.
+alter table public.event_processing_jobs
+ add column priority integer not null default 0 check(priority between -10 and 10),
+ add column max_attempts integer not null default 3 check(max_attempts between 1 and 10),
+ add column lease_token uuid,
+ add column result jsonb,
+ add column finished_at timestamptz,
+ add constraint event_job_lease_consistent check((state='running')=(lease_token is not null and lease_until is not null));
+revoke insert, update on public.event_processing_jobs from authenticated;
+create function public.event_claim_job_v2(p_seconds integer default 120)
+returns setof public.event_processing_jobs language plpgsql security invoker set search_path='' as $$
+begin
+ if p_seconds is null or p_seconds not between 30 and 300 then raise exception 'Invalid lease duration'; end if;
+ -- Bound cleanup so crashed workers cannot create infinite retries.
+ update public.event_processing_jobs set state='failed',lease_token=null,lease_until=null,finished_at=clock_timestamp()
+ where id in(select j.id from public.event_processing_jobs j where j.state='running' and j.lease_until<=clock_timestamp() and j.attempts>=j.max_attempts order by j.lease_until limit 50 for update skip locked);
+ return query
+ with candidate as (
+  select j.id from public.event_processing_jobs j
+  where j.attempts<j.max_attempts and ((j.state='queued' and j.available_at<=clock_timestamp()) or (j.state='running' and j.lease_until<=clock_timestamp()))
+  order by j.priority desc,j.available_at,j.id limit 1 for update skip locked
+ )
+ update public.event_processing_jobs j set state='running',attempts=j.attempts+1,lease_token=gen_random_uuid(),lease_until=clock_timestamp()+make_interval(secs=>p_seconds)
+ from candidate c where j.id=c.id returning j.*;
+end $$;
+create function public.event_heartbeat_job_v2(p_id uuid,p_token uuid,p_seconds integer default 120)
+returns boolean language plpgsql security invoker set search_path='' as $$
+begin
+ if p_seconds is null or p_seconds not between 30 and 300 then raise exception 'Invalid lease duration'; end if;
+ update public.event_processing_jobs set lease_until=clock_timestamp()+make_interval(secs=>p_seconds)
+ where id=p_id and state='running' and lease_token=p_token and lease_until>clock_timestamp();
+ return found;
+end $$;
+create function public.event_finish_job_v2(p_id uuid,p_token uuid,p_ok boolean,p_result jsonb default null)
+returns boolean language plpgsql security invoker set search_path='' as $$
+begin
+ if p_ok is null or (p_result is not null and octet_length(p_result::text)>32768) then raise exception 'Invalid job result'; end if;
+ update public.event_processing_jobs
+ set state=case when p_ok then 'done' when attempts>=max_attempts then 'failed' else 'queued' end,
+ lease_token=null,lease_until=null,
+ result=p_result,
+ available_at=case when not p_ok then clock_timestamp()+make_interval(secs=>least(300,15*attempts)) else available_at end,
+ finished_at=case when p_ok or attempts>=max_attempts then clock_timestamp() else null end
+ where id=p_id and state='running' and lease_token=p_token and lease_until>clock_timestamp();
+ return found;
+end $$;
+revoke all on function public.event_claim_job_v2(integer), public.event_heartbeat_job_v2(uuid,uuid,integer),public.event_finish_job_v2(uuid,uuid,boolean,jsonb) from public,anon,authenticated;
+grant execute on function public.event_claim_job_v2(integer), public.event_heartbeat_job_v2(uuid,uuid,integer),public.event_finish_job_v2(uuid,uuid,boolean,jsonb) to service_role;
 commit;

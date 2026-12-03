@@ -35,4 +35,29 @@ set local role anon;
 do $$begin
  begin perform count(*) from public.event_projects;raise exception 'anonymous access';exception when insufficient_privilege then null;end;
 end$$;
+
+reset role;
+set local role service_role;
+insert into public.event_processing_jobs(event_id,asset_id,kind,recipe_version)
+select event_id,id,'thumbnail','v1' from public.event_media_assets order by id limit 1;
+do $$
+declare first_lease public.event_processing_jobs; second_lease public.event_processing_jobs;
+begin
+ select * into first_lease from public.event_claim_job_v2(30);
+ if first_lease.id is null or first_lease.attempts<>1 or first_lease.lease_token is null then raise exception 'Claim failed'; end if;
+ if exists(select 1 from public.event_claim_job_v2(30)) then raise exception 'Job claimed twice'; end if;
+ if not public.event_heartbeat_job_v2(first_lease.id,first_lease.lease_token,30) then raise exception 'Heartbeat failed'; end if;
+ update public.event_processing_jobs set lease_until=clock_timestamp()-interval '1 second' where id=first_lease.id;
+ select * into second_lease from public.event_claim_job_v2(30);
+ if second_lease.attempts<>2 or second_lease.lease_token=first_lease.lease_token then raise exception 'Lease recovery failed'; end if;
+ if public.event_finish_job_v2(first_lease.id,first_lease.lease_token,true,'{}') then raise exception 'Stale worker accepted'; end if;
+ if not public.event_finish_job_v2(second_lease.id,second_lease.lease_token,true,'{"verified":true}') then raise exception 'Completion failed'; end if;
+ if (select state from public.event_processing_jobs where id=second_lease.id)<>'done' then raise exception 'Completion not persisted'; end if;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+do $$begin
+ begin perform public.event_claim_job_v2(30);raise exception 'browser could claim job';exception when insufficient_privilege then null;end;
+end$$;
 rollback;

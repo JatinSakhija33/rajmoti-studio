@@ -20,6 +20,13 @@ const handle=e=>failure(e?.status?e.message:"Event project request failed",e?.st
 export async function onRequestGet({request,env}){
  try{
   const ctx=await context(request,env),p=projectPage(new URL(request.url).searchParams);
+  const detail=new URL(request.url).searchParams.get("project");
+  if(detail){
+   const project=(await db(ctx,"event_projects",{select:fields,id:"eq."+uuid(detail),limit:"1"}))[0];
+   if(!project)return failure("Event project not found",404);
+   const booking=project.booking_id?(await db(ctx,"bookings",{select:"id,package_name,total_amount,paid_amount,balance_amount",id:"eq."+project.booking_id,deleted_at:"is.null",limit:"1"}))[0]||null:null;
+   return json({project,booking});
+  }
   const rows=await db(ctx,"event_projects",{select:fields,order:"created_at.desc,id.desc",limit:String(p.limit+1),...(p.cursor?{or:"(created_at.lt."+p.cursor.at+",and(created_at.eq."+p.cursor.at+",id.lt."+p.cursor.id+"))"}:{})});
   const items=rows.slice(0,p.limit),last=items.at(-1);
   return json({items,next:rows.length>p.limit&&last?{at:last.created_at,id:last.id}:null});

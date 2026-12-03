@@ -20,3 +20,9 @@ Branch only. Existing R2 pilot remains authoritative; no live data migration, no
 - Explicit same-account Drive reconnect checks permission ID (legacy verified email fallback) and existing root folder access; existing event references preserved. New-account connection remains separate. Picker/import/change-feed sync still pending. Live OAuth test required.
 - Read-only storage review counts catalogued ready originals and identifies expired checksum-verified originals for manual review. No deletion; preview bytes and actual bucket usage not included.
 - Configurable 1–90 day gallery access. No change to collection-scoped authorisation. No biometric processing.
+
+## Wave 3 initial backend components (branch only)
+- SQL worker job leasing with SKIP LOCKED, server-only claims, heartbeat, bounded retries, stale-token fencing and completion. No running Windows/cloud worker or job scheduler yet. Admin browser cannot claim/mutate queue jobs.
+- Collection-scoped selected ZIP, max 20 photographs and 100 MiB per request; no buffered full archive, no temporary objects. Checks current invitation on each photo. Already transferred bytes cannot be recalled. All-event export and live device testing pending.
+- Event project detail returns the linked booking's existing financial fields, not a duplicate payment ledger. UI, selections, expense tracking and analytics pending.
+- No production migration, provider configuration, paid services or automatic retention deletion.

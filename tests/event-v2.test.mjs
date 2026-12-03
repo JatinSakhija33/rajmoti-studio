@@ -63,3 +63,23 @@ test("configurable expiry and non-destructive storage review",()=>{
  assert.equal(r.originalDeliveryBytes,300);assert.equal(r.reviewBytes,100);assert.equal(r.automaticDeletion,false);
  assert.equal(retentionReport({published:false},assets,now).reviewBytes,0);
 });
+
+import {zipStream,validateZip,crcUpdate} from "../functions/_lib/event-zip.js";
+test("bounded streaming ZIP stores accurate names, bytes and checksums",async()=>{
+ const bytes=new TextEncoder().encode("123456789");
+ const photos=[{id:"a",name:"../photo.jpg",bytes:bytes.length},{id:"b",name:"photo.jpg",bytes:bytes.length}];
+ assert.throws(()=>validateZip(Array(21).fill(photos[0])));
+ assert.throws(()=>validateZip([{bytes:101*1024*1024}]));
+ const stream=zipStream(photos,async()=>({size:bytes.length,body:new Response(bytes).body}));
+ const zip=new Uint8Array(await new Response(stream).arrayBuffer()),d=new DataView(zip.buffer);
+ assert.equal(d.getUint32(0,true),0x04034b50);assert.equal(d.getUint32(zip.length-22,true),0x06054b50);
+ assert.equal(d.getUint16(zip.length-12,true),2);
+ const central=d.getUint32(zip.length-6,true);assert.equal(d.getUint32(central,true),0x02014b50);
+ assert.equal(d.getUint32(central+16,true),0xcbf43926);
+ assert.equal((crcUpdate(0xffffffff,bytes)^0xffffffff)>>>0,0xcbf43926);
+ const filename=new TextDecoder().decode(zip.slice(30,30+d.getUint16(26,true)));assert.equal(filename.includes("/"),false);
+});
+test("ZIP stream fails closed if an authorised object disappears",async()=>{
+ const stream=zipStream([{name:"photo.jpg",bytes:1}],async()=>null);
+ await assert.rejects(()=>new Response(stream).arrayBuffer());
+});
