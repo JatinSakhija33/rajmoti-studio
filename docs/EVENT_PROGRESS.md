@@ -26,3 +26,6 @@ Branch only. Existing R2 pilot remains authoritative; no live data migration, no
 - Collection-scoped selected ZIP, max 20 photographs and 100 MiB per request; no buffered full archive, no temporary objects. Checks current invitation on each photo. Already transferred bytes cannot be recalled. All-event export and live device testing pending.
 - Event project detail returns the linked booking's existing financial fields, not a duplicate payment ledger. UI, selections, expense tracking and analytics pending.
 - No production migration, provider configuration, paid services or automatic retention deletion.
+
+### Release gates for this increment
+The existing pilot can still be used only after owner configuration and isolated tests. R2 metadata quota checks are not transactional; concurrent multi-operator uploads remain unsupported. ZIP is limited to selected items on a single page. Revocation prevents subsequent asset reads, not bytes already sent. The Drive reconnect and file recovery code need real provider/browser verification. The local worker is not yet implemented or running; queue RPCs are schema candidates only. No migration or live deployment.

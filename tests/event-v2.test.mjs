@@ -83,3 +83,22 @@ test("ZIP stream fails closed if an authorised object disappears",async()=>{
  const stream=zipStream([{name:"photo.jpg",bytes:1}],async()=>null);
  await assert.rejects(()=>new Response(stream).arrayBuffer());
 });
+
+test("guest ZIP endpoint rejects unauthorised and foreign asset IDs",async()=>{
+ const id=crypto.randomUUID(),asset=crypto.randomUUID(),foreign=crypto.randomUUID(),data=new Uint8Array([1,2,3]);
+ const env={EVENT_GALLERY_SECRET:"test-secret".repeat(4),STUDIO_PRIVATE_FILES:{async get(key){
+  if(key.endsWith("/collections/"+id+".json"))return {json:async()=>collection};
+  if(key.endsWith("/delivery/"+id+"/"+asset+"/original"))return {body:new Response(data).body,size:data.length};
+  throw Error("Unexpected storage access");
+ }}};
+ const collection={id,name:"Test",published:true,expiresAt:new Date(Date.now()+3600000).toISOString(),codeHash:await signature(env,"gallery-code",id+".test"),photos:[{id:asset,name:"photo.jpg",mime:"image/jpeg",bytes:data.length}]};
+ const ticket="rajmoti_gallery="+await session(env,collection),url="https://example.test/event-gallery/"+id;
+ const req=(query,cookie)=>onRequest({request:new Request(url+query,{headers:cookie?{Cookie:cookie}:{}}),env,params:{id}});
+ assert.equal((await req("?zip="+asset)).status,403);
+ assert.equal((await req("?zip="+foreign,ticket)).status,404);
+ assert.equal((await req("?zip="+asset+"&zip="+asset,ticket)).status,400);
+ const response=await req("?zip="+asset,ticket);assert.equal(response.status,200);assert.equal(response.headers.get("Content-Type"),"application/zip");
+ const bytes=new Uint8Array(await response.arrayBuffer());assert.equal(new DataView(bytes.buffer).getUint32(0,true),0x04034b50);
+ collection.published=false;
+ assert.equal((await req("?zip="+asset,ticket)).status,404);
+});

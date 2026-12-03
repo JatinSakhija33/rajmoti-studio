@@ -141,7 +141,7 @@ alter table public.event_processing_jobs
  add column lease_token uuid,
  add column result jsonb,
  add column finished_at timestamptz,
- add constraint event_job_lease_consistent check((state='running')=(lease_token is not null and lease_until is not null));
+ add constraint event_job_lease_consistent check((state='running' and lease_token is not null and lease_until is not null) or (state<>'running' and lease_token is null and lease_until is null));
 revoke insert, update on public.event_processing_jobs from authenticated;
 create function public.event_claim_job_v2(p_seconds integer default 120)
 returns setof public.event_processing_jobs language plpgsql security invoker set search_path='' as $$
