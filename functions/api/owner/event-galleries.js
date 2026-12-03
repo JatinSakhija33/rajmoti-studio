@@ -8,7 +8,8 @@ const handle=error=>failure(error?.status?error.message:"Event gallery operation
 export async function onRequestGet({request,env}){
  try{
   await requireOwner(request,env);
-  if(!g.configured(env))return json({configured:false,connection:null,events:[],collections:[]});
+  const configuration=g.configuration(env);
+  if(!configuration.deliveryReady)return json({configured:false,configuration,connection:null,events:[],collections:[]});
   const active=await g.read(env,activeKey);
   const connection=active?await g.read(env,g.path("connections",active.data.id)):null;
   const id=new URL(request.url).searchParams.get("collection");
@@ -18,7 +19,7 @@ export async function onRequestGet({request,env}){
    return json({collection:g.safeCollection(c),assets:assets.map(a=>({id:a.id,name:a.name,bytes:a.bytes,status:a.status,checksumVerified:a.checksumVerified===true,sha256:a.sha256}))});
   }
   const [events,collections]=await Promise.all([g.records(env,g.PREFIX+"events/"),g.records(env,g.PREFIX+"collections/")]);
-  return json({configured:true,connection:connection?{name:connection.data.name,connectedAt:connection.data.connectedAt}:null,events:events.map(e=>({id:e.id,name:e.name,date:e.date,createdAt:e.createdAt})),collections:collections.map(g.safeCollection)});
+  return json({configured:configuration.archiveReady,configuration,connection:connection?{name:connection.data.name,connectedAt:connection.data.connectedAt}:null,events:events.map(e=>({id:e.id,name:e.name,date:e.date,createdAt:e.createdAt})),collections:collections.map(g.safeCollection)});
  }catch(e){return handle(e);}
 }
 export async function onRequestPost({request,env}){
@@ -46,7 +47,10 @@ export async function onRequestPost({request,env}){
    const active=(await g.required(env,activeKey)).data;
    const token=await g.accessToken(env,active.id);
    const about=await g.drive(token,"https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress),storageQuota(limit,usage)");
-   return json({name:about.user?.emailAddress||about.user?.displayName||"Google Drive",quota:about.storageQuota||null});
+   const connection=(await g.required(env,g.path("connections",active.id))).data;
+   await g.verifyArchiveRoot(token,connection.rootId);
+   await g.verifyPrivateStorage(env);
+   return json({name:about.user?.emailAddress||about.user?.displayName||"Google Drive",quota:about.storageQuota||null,health:{accountAuthorized:true,privateR2Verified:true,archiveWritable:true,checkedAt:new Date().toISOString()}});
   }
   if(body.action==="create"){
    const active=(await g.required(env,activeKey)).data;

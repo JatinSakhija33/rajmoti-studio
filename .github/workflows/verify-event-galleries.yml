@@ -10,6 +10,8 @@ on:
       - 'functions/event-gallery/**'
       - 'src/routes/admin.events.tsx'
       - 'tests/event-galleries.test.mjs'
+      - 'tests/event-drive-activation.test.mjs'
+      - 'src/routes/admin.ai-studio.tsx'
       - '.github/workflows/verify-event-galleries.yml'
 permissions:
   contents: read
@@ -22,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/event-galleries.test.mjs
+      - run: node --import ./tests/json-imports.mjs --test tests/event-galleries.test.mjs tests/event-drive-activation.test.mjs
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
