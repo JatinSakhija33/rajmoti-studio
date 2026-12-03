@@ -121,7 +121,7 @@ for each row execute function public.event_project_revision_v2();
 -- Validate booking association on creation or association changes. Existing booking updates
 -- are not modified by this candidate schema; later reconciliation is required.
 create function public.event_project_booking_v2() returns trigger
-language plpgsql security invoker set search_path='' as $
+language plpgsql security invoker set search_path='' as $$
 declare booking_customer uuid;
 begin
  if new.booking_id is not null then
@@ -129,7 +129,7 @@ begin
   if not found or new.customer_id is distinct from booking_customer then raise exception 'Booking/customer mismatch' using errcode='23514'; end if;
  end if;
  return new;
-end $;
+end $$;
 revoke execute on function public.event_project_booking_v2() from public, anon, authenticated;
 create trigger event_project_booking_v2 before insert or update of booking_id,customer_id on public.event_projects
 for each row execute function public.event_project_booking_v2();
