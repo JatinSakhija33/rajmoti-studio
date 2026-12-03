@@ -1,6 +1,6 @@
 import {requireOwner,assertOrigin,json,failure} from "../../_lib/security.js";
 import * as g from "../../_lib/event-galleries.js";
-import {VISION_VERSION,validateAnalysis,suggestions,validateDecision} from "../../_lib/vision-quality.js";
+import {VISION_VERSION,validateAnalysis,suggestions,validateDecision,highlightIds} from "../../_lib/vision-quality.js";
 import {issueWorker,revokeWorker,workerAccess} from "../../_lib/vision-worker.js";
 const key=id=>g.PREFIX+"vision/"+g.validId(id)+"/"+VISION_VERSION+".json";
 const err=e=>failure(e?.status?e.message:"Media intelligence request failed",e?.status||500);
@@ -30,7 +30,8 @@ export async function onRequestGet({request,env}){
    return new Response(object.body,{headers:{...g.privateHeaders,"Content-Type":"image/jpeg","Content-Length":String(object.size)}});
   }
   const saved=await g.read(env,key(id));
-  return json({version:VISION_VERSION,results:suggestions(saved?.data.results||[])});
+  const results=suggestions(saved?.data.results||[]);
+  return json({version:VISION_VERSION,results,highlightIds:highlightIds(results)});
  }catch(e){return err(e);}
 }
 export async function onRequestPost({request,env}){

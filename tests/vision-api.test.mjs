@@ -36,4 +36,14 @@ test("owner-only report import, preview and persisted decisions",async t=>{
  assert.equal((await get("&preview="+id,"guest")).status,403);
  assert.equal((await get("&preview="+crypto.randomUUID())).status,404);
  assert.equal((await get("&preview="+id)).headers.get("Content-Type"),"image/jpeg");
+ const issued=await (await post({action:"issue_worker",collectionId})).json();
+ assert.ok(issued.token);
+ const workerPost=body=>onRequestPost({request:new Request(url,{method:"POST",headers:{"X-Genesis-Worker":issued.token,"Content-Type":"application/json"},body:JSON.stringify(body)}),env});
+ assert.equal((await workerPost({action:"decision",collectionId,id,decision:"reject"})).status,403);
+ assert.equal((await workerPost({...payload,collectionId:crypto.randomUUID()})).status,401);
+ assert.equal((await workerPost(payload)).status,200);
+ const privatePreview=await onRequestGet({request:new Request(url+"&preview="+id,{headers:{"X-Genesis-Worker":issued.token}}),env});
+ assert.equal(privatePreview.status,403);
+ assert.equal((await post({action:"revoke_worker",collectionId})).status,200);
+ assert.equal((await workerPost(payload)).status,401);
 });

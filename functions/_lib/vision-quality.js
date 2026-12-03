@@ -42,3 +42,11 @@ export function validateDecision(value){
  if(!["pick","review","reject","unreviewed"].includes(value))throw fail("Invalid review decision");
  return value;
 }
+
+export function highlightIds(rows,limit=20){
+ // First include photographer picks, then one technically ranked candidate per similarity group.
+ const sorted=[...rows].filter(r=>r.decision!=="reject").sort((a,b)=>(b.decision==="pick")-(a.decision==="pick")||b.qualityScore-a.qualityScore||a.id.localeCompare(b.id));
+ const groups=new Set(),ids=[];
+ for(const row of sorted){const key=row.groupLeader||row.id;if(groups.has(key))continue;groups.add(key);ids.push(row.id);if(ids.length>=limit)break;}
+ return ids;
+}

@@ -23,3 +23,19 @@ Use an exported manifest with the same explicitly approved event folder:
 & $python genesis\vision\semantic.py --manifest "D:\Vision\manifest.json" --folder "D:\ApprovedEvent" --cache "D:\Vision\semantic.sqlite" --query "yellow floral wedding decoration"
 ```
 Alternative --reference with an authorised scene/composition reference, or --ceremonies for uncalibrated scene candidates. Do not use for person identification. Results and embeddings remain local; no website semantic integration yet. No auto-publication or deletion. Model inference, multilingual performance, and accuracy still need real smoke and evaluation. No model weights or private data committed.
+
+## Experimental editing and video tools
+Editing: provide a JSON array of explicitly verified pairs, each {"approved":true,"type":"global","event":"event-id","original":"relative/original.jpg","xmp":"relative/settings.xmp"}. Only JPEG/PNG/WebP and all eight explicitly recorded global XMP adjustments are supported. No RAW processing or exact JPEG-to-XMP recovery. Use at least 30 pairs from two training events and 10 from a held-out event:
+
+```powershell
+& $python genesis\vision\editing.py --folder "D:\ApprovedPairs" --output "D:\Vision\profile.json" train --pairs "D:\Vision\pairs.json" --holdout-event "event-id"
+& $python genesis\vision\editing.py --folder "D:\ApprovedPairs" --output "D:\Vision\adjustments.json" predict --profile "D:\Vision\profile.json" --image "relative\photo.jpg"
+```
+Compare held-out MAE versus the fixed mean baseline per parameter before applying anything. Suggestions are JSON, not Lightroom sidecars. Real pair validation, rendered previews and Lightroom integration pending.
+Video: install a trusted FFmpeg build (ffmpeg/ffprobe on PATH), then:
+
+```powershell
+& $python genesis\vision\video.py --folder "D:\ApprovedEvent" --video "clip.mp4" --output "D:\Vision\video-report.json" --seconds 120
+```
+Reports codec/duration metadata and scene-change candidates from a bounded sampled segment. No automatic highlight editing or proxy generation yet. No FFmpeg installation performed; licence/codec distribution review required before bundling.
+Highlight candidates in the admin panel prioritize photographer picks, exclude rejected assets and diversify perceptual groups. This is technical ranking, not ceremony-aware artistic selection.
