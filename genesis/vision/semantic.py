@@ -50,7 +50,7 @@ def main():
                 else:
                     import io
                     with Image.open(io.BytesIO(data)) as im:
-                        if im.width*im.height>MAX_PIXELS or getattr(im,"n_frames",1)!=1:continue
+                        if im.format not in ("JPEG","PNG","WEBP") or im.width*im.height>MAX_PIXELS or getattr(im,"n_frames",1)!=1:continue
                         im.draft("RGB",(1024,1024));img=ImageOps.exif_transpose(im).convert("RGB");img.thumbnail((1024,1024))
                     v=encoder.image(img).astype("<f4")
                     db.execute("insert into semantic_cache values(?,?,?)",(sha,MODEL,v.tobytes()));db.commit()
@@ -62,8 +62,9 @@ def main():
         label_vectors=encoder.text(LABELS);scores=matrix@label_vectors.T
         print(json.dumps([{"assetIds":[a["id"] for a in wanted[k]],"candidate":LABELS[int(np.argmax(s))],"score":float(np.max(s)),"reviewRequired":True} for k,s in zip(keys,scores)],indent=2));return
     if args.reference:
+        if not args.reference.is_file() or not 0<args.reference.stat().st_size<=MAX_BYTES:raise ValueError("Reference size unsupported")
         with Image.open(args.reference) as im:
-            if im.width*im.height>MAX_PIXELS:raise ValueError("Reference too large")
+            if im.format not in ("JPEG","PNG","WEBP") or im.width*im.height>MAX_PIXELS or getattr(im,"n_frames",1)!=1:raise ValueError("Reference format or size unsupported")
             im.draft("RGB",(1024,1024));img=ImageOps.exif_transpose(im).convert("RGB");img.thumbnail((1024,1024))
         q=encoder.image(img)
     else:q=encoder.text([args.query[:300]])[0]

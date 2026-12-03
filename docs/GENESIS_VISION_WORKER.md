@@ -39,3 +39,5 @@ Video: install a trusted FFmpeg build (ffmpeg/ffprobe on PATH), then:
 ```
 Reports codec/duration metadata and scene-change candidates from a bounded sampled segment. No automatic highlight editing or proxy generation yet. No FFmpeg installation performed; licence/codec distribution review required before bundling.
 Highlight candidates in the admin panel prioritize photographer picks, exclude rejected assets and diversify perceptual groups. This is technical ranking, not ceremony-aware artistic selection.
+
+A separate bounded GitHub Actions CPU checkpoint smoke downloads public model files and checks real image/text inference and dependency consistency. This is not a studio-computer installation or accuracy benchmark. Video CI creates a synthetic two-scene clip with FFmpeg; no private footage is used.

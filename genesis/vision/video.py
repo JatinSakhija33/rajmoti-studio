@@ -14,9 +14,9 @@ def inspect(path,seconds=120):
     meta=subprocess.run([ffprobe,"-v","error","-protocol_whitelist","file,pipe","-show_entries","format=duration:stream=index,codec_type,codec_name,width,height,r_frame_rate","-of","json",str(path)],capture_output=True,check=True,timeout=30)
     result=json.loads(meta.stdout)
     # Downsample to 2 frames per second; candidates only, first bounded segment.
-    proc=subprocess.run([ffmpeg,"-nostdin","-hide_banner","-loglevel","info","-protocol_whitelist","file,pipe","-threads","2","-i",str(path),"-t",str(seconds),"-an","-vf","fps=2,scale=320:-2,select='gt(scene,0.3)',showinfo","-f","null","-"],capture_output=True,check=True,timeout=300)
+    proc=subprocess.run([ffmpeg,"-nostdin","-hide_banner","-loglevel","info","-protocol_whitelist","file,pipe","-threads","2","-t",str(seconds),"-i",str(path),"-an","-vf","fps=2,scale=320:-2,select='gt(scene,0.3)',showinfo","-f","null","-"],capture_output=True,check=True,timeout=300)
     stamps=sorted(set(float(s) for s in re.findall(rb"pts_time:([0-9]+(?:\.[0-9]+)?)",proc.stderr)))
-    return {"metadata":result,"sampledSeconds":seconds,"sceneCandidates":stamps,"reviewRequired":True,"method":"ffmpeg-sampled-scene-v1"}
+    return {"metadata":result,"sampleLimitSeconds":seconds,"sceneCandidates":stamps,"reviewRequired":True,"method":"ffmpeg-sampled-scene-v1"}
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--folder",required=True,type=Path);p.add_argument("--video",required=True);p.add_argument("--output",required=True,type=Path);p.add_argument("--seconds",type=int,default=120);a=p.parse_args()
     root=a.folder.resolve(strict=True);path=(root/a.video).resolve(strict=True);out=a.output.resolve()

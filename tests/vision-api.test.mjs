@@ -9,7 +9,7 @@ test("owner-only report import, preview and persisted decisions",async t=>{
  const records=new Map();
  const put=(key,data)=>records.set(key,{data,etag:crypto.randomUUID()});
  put(path("collections",collectionId),{id:collectionId});
- put(assetKey(collectionId,id),{id,status:"ready",sha256});
+ put(assetKey(collectionId,id),{id,status:"ready",sha256,bytes:100});
  const originalFetch=globalThis.fetch;
  t.after(()=>{globalThis.fetch=originalFetch;});
  globalThis.fetch=async (url,options)=>{
@@ -19,6 +19,7 @@ test("owner-only report import, preview and persisted decisions",async t=>{
   throw Error("Unexpected auth route");
  };
  const env={SUPABASE_URL:"https://test.invalid",SUPABASE_PUBLISHABLE_KEY:"test",EVENT_GALLERY_SECRET:"test-secret".repeat(4),STUDIO_PRIVATE_FILES:{
+  async list({prefix,limit}){return {objects:[...records.keys()].filter(k=>k.startsWith(prefix)).slice(0,limit).map(key=>({key})),truncated:false};},
   async get(key){if(key===deliveryKey(collectionId,id,"preview"))return {body:new Uint8Array([255,216,255]),size:3};const r=records.get(key);return r?{etag:r.etag,json:async()=>structuredClone(r.data)}:null;},
   async put(key,value,options){const old=records.get(key),cond=options?.onlyIf;if(cond?.etagDoesNotMatch==="*"&&old||cond?.etagMatches&&cond.etagMatches!==old?.etag)return null;put(key,JSON.parse(value));return {etag:records.get(key).etag};}
  }};
@@ -38,6 +39,9 @@ test("owner-only report import, preview and persisted decisions",async t=>{
  assert.equal((await get("&preview="+id)).headers.get("Content-Type"),"image/jpeg");
  const issued=await (await post({action:"issue_worker",collectionId})).json();
  assert.ok(issued.token);
+ const manifest=await (await onRequestGet({request:new Request(url,{headers:{"X-Genesis-Worker":issued.token}}),env})).json();
+ assert.deepEqual(manifest.assets,[{id,sha256,bytes:100}]);
+ assert.equal(manifest.results,undefined);
  const workerPost=body=>onRequestPost({request:new Request(url,{method:"POST",headers:{"X-Genesis-Worker":issued.token,"Content-Type":"application/json"},body:JSON.stringify(body)}),env});
  assert.equal((await workerPost({action:"decision",collectionId,id,decision:"reject"})).status,403);
  assert.equal((await workerPost({...payload,collectionId:crypto.randomUUID()})).status,401);
