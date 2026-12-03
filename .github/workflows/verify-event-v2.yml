@@ -6,6 +6,10 @@ on:
     paths:
       - 'functions/**'
       - 'tests/event-*.mjs'
+      - 'tests/vision-*.mjs'
+      - 'genesis/vision/**'
+      - 'src/routes/admin.ai-studio.tsx'
+      - 'src/components/admin/event-vision.tsx'
       - 'docs/event-v2/**'
       - '.github/workflows/verify-event-v2.yml'
 permissions:
@@ -23,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/vision-quality.test.mjs
+      - run: node --import ./tests/json-imports.mjs --test tests/vision-quality.test.mjs tests/vision-api.test.mjs
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 15

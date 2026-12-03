@@ -25,3 +25,6 @@ Pillow 12.3.0 (MIT-CMU per PyPI release), NumPy 2.3.5 (BSD-3-Clause; bundled com
 
 ### Photographer review
 Private preview retrieval requires existing owner authentication and ready asset membership. Pick, review later, not selected and reset are persisted alongside versioned analysis; importing the same checksum keeps the photographer's decision. Filter technical flags or decisions, export selected asset IDs. This is a first review workspace, not a Lightroom-compatible export or calibrated best-shot model.
+
+### Shared admin entry point
+`/admin/ai-studio` and Events now use the same EventVision review component, existing collection API and persisted result records. No second catalogue or extra authentication. Integration tests use mock auth/storage, not live accounts.
