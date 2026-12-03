@@ -41,3 +41,25 @@ test("new API disabled by default and requires bearer when enabled",async()=>{
  assert.equal((await v2get({request,env:{}})).status,503);
  assert.equal((await v2get({request,env:{EVENT_ENGINE_V2_ENABLED:"true"}})).status,401);
 });
+
+import {recoveryId,planRecovery,sameDriveAccount,expiration,retentionReport} from "../functions/_lib/event-recovery.js";
+test("file restart recovery skips archived content and reuses pending IDs",()=>{
+ const a="a".repeat(64),b="b".repeat(64),c="c".repeat(64);
+ const plan=planRecovery([a,b,b,c],[{id:"old-ready",sha256:a,status:"ready"},{id:"old-pending",sha256:b,status:"pending"}]);
+ assert.equal(plan[0].skip,true);assert.equal(plan[1].id,"old-pending");assert.equal(plan[1].skip,false);assert.equal(plan[2].skip,true);
+ assert.equal(plan[3].id,recoveryId(c));assert.match(plan[3].id,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+ assert.throws(()=>recoveryId("bad"));
+});
+test("Drive reconnect rejects account substitutions and legacy display names",()=>{
+ assert.equal(sameDriveAccount({permissionId:"a"},{permissionId:"b"}),false);
+ assert.equal(sameDriveAccount({permissionId:"a"},{permissionId:"a"}),true);
+ assert.equal(sameDriveAccount({name:"Studio"},{permissionId:"a",displayName:"Studio"}),false);
+ assert.equal(sameDriveAccount({name:"owner@example.test"},{permissionId:"a",emailAddress:"OWNER@example.test"}),true);
+});
+test("configurable expiry and non-destructive storage review",()=>{
+ const now=Date.parse("2026-12-03T00:00:00Z");assert.equal(expiration(1,now),"2026-12-04T00:00:00.000Z");assert.throws(()=>expiration(91,now));
+ const assets=[{status:"ready",bytes:100,checksumVerified:true},{status:"ready",bytes:200,checksumVerified:false},{status:"pending",bytes:300}];
+ const r=retentionReport({published:true,expiresAt:"2026-12-02T00:00:00Z"},assets,now);
+ assert.equal(r.originalDeliveryBytes,300);assert.equal(r.reviewBytes,100);assert.equal(r.automaticDeletion,false);
+ assert.equal(retentionReport({published:false},assets,now).reviewBytes,0);
+});

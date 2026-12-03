@@ -1,5 +1,6 @@
 import { requireOwner, assertOrigin, json, failure } from "../../_lib/security.js";
 import * as g from "../../_lib/event-galleries.js";
+import {expiration,retentionReport} from "../../_lib/event-recovery.js";
 const activeKey=g.PREFIX+"active-connection.json";
 const collectionPath=id=>g.path("collections",id);
 const eventPath=id=>g.path("events",id);
@@ -14,7 +15,7 @@ export async function onRequestGet({request,env}){
   if(id){
    const c=(await g.required(env,collectionPath(id))).data;
    const assets=await g.records(env,g.assetPrefix(c.id),g.MAX_COLLECTION+1);
-   return json({collection:g.safeCollection(c),assets:assets.map(a=>({id:a.id,name:a.name,bytes:a.bytes,status:a.status,checksumVerified:a.checksumVerified===true}))});
+   return json({collection:g.safeCollection(c),assets:assets.map(a=>({id:a.id,name:a.name,bytes:a.bytes,status:a.status,checksumVerified:a.checksumVerified===true,sha256:a.sha256}))});
   }
   const [events,collections]=await Promise.all([g.records(env,g.PREFIX+"events/"),g.records(env,g.PREFIX+"collections/")]);
   return json({configured:true,connection:connection?{name:connection.data.name,connectedAt:connection.data.connectedAt}:null,events:events.map(e=>({id:e.id,name:e.name,date:e.date,createdAt:e.createdAt})),collections:collections.map(g.safeCollection)});
@@ -28,9 +29,15 @@ export async function onRequestPost({request,env}){
   const raw=await request.text();if(raw.length>5000)return failure("Request too large",413);
   const body=JSON.parse(raw);
   const origin=new URL(request.url).origin;
-  if(body.action==="connect"){
+  if(body.action==="storage_review"){
+   const c=(await g.required(env,collectionPath(body.collectionId))).data;
+   const assets=await g.records(env,g.assetPrefix(c.id),g.MAX_COLLECTION+1);
+   return json(retentionReport(c,assets));
+  }
+  if(body.action==="connect"||body.action==="reconnect"){
    const state=g.randomCode();
-   await g.write(env,g.PREFIX+"oauth/"+state+".json",{expires:Date.now()+600000,origin},null);
+   const target=body.action==="reconnect"?(await g.required(env,activeKey)).data.id:null;
+   await g.write(env,g.PREFIX+"oauth/"+state+".json",{expires:Date.now()+600000,origin,target},null);
    const url=new URL("https://accounts.google.com/o/oauth2/v2/auth");
    url.search=new URLSearchParams({client_id:env.EVENT_DRIVE_CLIENT_ID,redirect_uri:g.callbackUrl(origin),response_type:"code",scope:g.SCOPE,access_type:"offline",prompt:"consent",state}).toString();
    return Response.json({url:url.href},{headers:{...g.privateHeaders,"Set-Cookie":"rajmoti_drive_state="+state+"; Path=/api/event-drive-callback; HttpOnly; Secure; SameSite=Lax; Max-Age=600"}});
@@ -69,7 +76,9 @@ export async function onRequestPost({request,env}){
    const assets=await g.records(env,g.assetPrefix(c.id),g.MAX_COLLECTION+1);
    if(assets.length>g.MAX_COLLECTION||assets.some(a=>a.status!=="ready"))throw g.fail("Finish or resolve all uploads before publishing",409);
    if(!assets.length)throw g.fail("Upload photos first");
-   const code=g.randomCode(),expiresAt=new Date(Date.now()+7*86400000).toISOString();
+   const days=body.days??7;
+   if(!Number.isInteger(days)||days<1||days>90)throw g.fail("Choose 1–90 days of gallery access");
+   const code=g.randomCode(),expiresAt=expiration(days);
    const photos=assets.map(a=>({id:a.id,name:a.name,bytes:a.bytes,mime:a.mime})).sort((a,b)=>a.name.localeCompare(b.name));
    await g.write(env,collectionPath(c.id),{...c,published:true,expiresAt,codeHash:await g.signature(env,"gallery-code",c.id+"."+code),photos},etag);
    return json({url:origin+"/event-gallery/"+c.id,code,expiresAt});

@@ -14,3 +14,9 @@ Branch only. Existing R2 pilot remains authoritative; no live data migration, no
 - Upload reservations, durable multipart checkpoints, file validation, Drive Picker/sync, derivatives/retention, lease worker, guest invitations/sessions, selection and activity tables/API, mobile gallery, CRM/finance, actual load testing and deployment all pending.
 - Current pilot still has 200-file/10MB limits. Do not claim real-media capacity based on SQL inserts. No biometric matching enabled.
 - Run CI, resolve failures, then provision isolated preview using owner-approved existing resources. No paid resources authorised or provisioned.
+
+## Wave 2 pilot hardening (branch only)
+- Reselect files after a browser restart: checksum-based identification skips ready originals and reuses pending IDs. No local customer image persistence. Still file-boundary retries, sequential, 200 assets/10 MB; partial-byte multipart transfers and transactional reservations remain pending. Only verified same-session or reselected files are processed.
+- Explicit same-account Drive reconnect checks permission ID (legacy verified email fallback) and existing root folder access; existing event references preserved. New-account connection remains separate. Picker/import/change-feed sync still pending. Live OAuth test required.
+- Read-only storage review counts catalogued ready originals and identifies expired checksum-verified originals for manual review. No deletion; preview bytes and actual bucket usage not included.
+- Configurable 1–90 day gallery access. No change to collection-scoped authorisation. No biometric processing.
