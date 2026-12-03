@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/event-galleries.test.mjs tests/event-v2.test.mjs
+      - run: node --import ./tests/json-imports.mjs --test tests/event-galleries.test.mjs tests/event-v2.test.mjs
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
