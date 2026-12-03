@@ -41,3 +41,5 @@ Reports codec/duration metadata and scene-change candidates from a bounded sampl
 Highlight candidates in the admin panel prioritize photographer picks, exclude rejected assets and diversify perceptual groups. This is technical ranking, not ceremony-aware artistic selection.
 
 A separate bounded GitHub Actions CPU checkpoint smoke downloads public model files and checks real image/text inference and dependency consistency. This is not a studio-computer installation or accuracy benchmark. Video CI creates a synthetic two-scene clip with FFmpeg; no private footage is used.
+
+Admin review supports side-by-side private previews, technical-score/filename sorting and scoped keyboard controls. These still use the existing 480px previews and are not a full-resolution RAW culling interface.
