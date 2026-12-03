@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import {supabase} from "@/integrations/supabase/client";
 type Asset={id:string;name:string;bytes:number;status:string;sha256?:string};
-type Result={id:string;sha256:string;metrics:{laplacian:number;regional:number;tenengrad:number;texture:number;shadow:number;highlight:number;median:number;contrast:number;dhash:string};flags:string[];exactDuplicates:string[];similarCandidates:string[];decision?:"pick"|"review"|"reject"|"unreviewed"};
+type Result={id:string;sha256:string;metrics:{laplacian:number;regional:number;tenengrad:number;texture:number;shadow:number;highlight:number;median:number;contrast:number;dhash:string};flags:string[];exactDuplicates:string[];similarCandidates:string[];decision?:"pick"|"review"|"reject"|"unreviewed";qualityScore?:number;groupSize?:number;groupLeader?:string;recommended?:boolean};
 const VERSION="genesis-quality-v1";
 function saveJson(data:unknown,name:string){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function call(collectionId:string,body?:unknown){
@@ -11,6 +11,7 @@ async function call(collectionId:string,body?:unknown){
 }
 export function EventVision({collectionId,assets,disabled}:{collectionId:string;assets:Asset[];disabled:boolean}){
  const [rows,setRows]=useState<Result[]>([]),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
+ const [worker,setWorker]=useState<{token:string;expiresAt:string}|null>(null);
  const [selected,setSelected]=useState(""),[preview,setPreview]=useState(""),[filter,setFilter]=useState("all");
  const ready=assets.filter(a=>a.status==="ready"&&a.sha256);
  const current=rows.filter(r=>ready.some(a=>a.id===r.id&&a.sha256===r.sha256));
@@ -33,7 +34,7 @@ export function EventVision({collectionId,assets,disabled}:{collectionId:string;
   catch(e){setNotice(e instanceof Error?e.message:"Decision failed");}
   finally{setBusy(false);}
  }
- const shown=current.filter(r=>filter==="all"||(filter==="flagged"?r.flags.length>0:(r.decision||"unreviewed")===filter));
+ const shown=current.filter(r=>filter==="all"||(filter==="flagged"?r.flags.length>0:filter==="recommended"?r.recommended===true:(r.decision||"unreviewed")===filter));
  const picked=current.filter(r=>r.decision==="pick");
  async function importReport(file:File){
   setBusy(true);setNotice("");
@@ -54,15 +55,21 @@ export function EventVision({collectionId,assets,disabled}:{collectionId:string;
    <button className="studio-secondary" disabled={disabled||busy||!ready.length} onClick={()=>saveJson({version:VERSION,collectionId,assets:ready.map(a=>({id:a.id,sha256:a.sha256,bytes:a.bytes}))},"genesis-manifest-"+collectionId+".json")}>Export analysis manifest</button>
    <button className="studio-secondary" disabled={busy||disabled} onClick={()=>{setBusy(true);refresh().catch(e=>setNotice(e.message)).finally(()=>setBusy(false));}}>Refresh results</button>
   </div>
+  <details className="rounded border p-3 space-y-2"><summary className="cursor-pointer font-medium text-sm">Connect local analyzer (optional)</summary><p className="text-xs">Issue a 12-hour credential scoped to this collection. The Windows worker fetches its manifest and submits analysis results directly; it cannot download photos, change selections or access other collections. Rotate or revoke when done.</p>
+   <div className="flex flex-wrap gap-2"><button className="studio-secondary" disabled={busy||disabled||!ready.length} onClick={()=>{setBusy(true);call(collectionId,{action:"issue_worker",collectionId}).then(j=>setWorker(j)).catch(e=>setNotice(e.message)).finally(()=>setBusy(false));}}>Issue / rotate worker code</button><button className="studio-secondary" disabled={busy||disabled} onClick={()=>{setBusy(true);call(collectionId,{action:"revoke_worker",collectionId}).then(()=>{setWorker(null);setNotice("Worker credential revoked.")}).catch(e=>setNotice(e.message)).finally(()=>setBusy(false));}}>Revoke worker code</button></div>
+   {worker&&<div className="space-y-1"><p className="text-xs">Collection ID: {collectionId}</p><label className="block text-xs">Worker code<input readOnly type="password" value={worker.token} className="block w-full border rounded p-1"/></label><button className="studio-secondary" onClick={()=>navigator.clipboard.writeText(worker.token).then(()=>setNotice("Copied worker code. Keep it private.")).catch(()=>setNotice("Clipboard unavailable."))}>Copy code</button><p className="text-xs">Expires {new Date(worker.expiresAt).toLocaleString()}.</p></div>}
+   <a className="underline text-xs" href="https://github.com/JatinSakhija33/rajmoti-studio/blob/main/docs/GENESIS_VISION_WORKER.md" target="_blank" rel="noreferrer">Windows setup instructions</a>
+  </details>
   <label className="block text-sm">Import local analysis report<input className="block max-w-full text-xs mt-1" type="file" accept=".json,application/json" disabled={disabled||busy||!ready.length} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void importReport(f)}}/></label>
   <p role="status" className="text-xs">{notice||"No processing is started automatically."}</p>
   {loaded&&<p className="text-sm font-medium">{current.length} / {ready.length} archived photographs analyzed · {current.filter(r=>r.flags.length).length} technical review candidates</p>}
   {current.length>0&&<div className="space-y-3">
-   <div className="flex flex-wrap items-center gap-2"><label className="text-sm">Review filter <select className="border rounded p-1" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All</option><option value="flagged">Technical warnings</option><option value="unreviewed">Unreviewed</option><option value="pick">Picked</option><option value="review">Review later</option><option value="reject">Not selected</option></select></label><span className="text-xs">{picked.length} picked</span></div>
+   <div className="flex flex-wrap items-center gap-2"><label className="text-sm">Review filter <select className="border rounded p-1" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All</option><option value="flagged">Technical warnings</option><option value="recommended">Suggested group picks</option><option value="unreviewed">Unreviewed</option><option value="pick">Picked</option><option value="review">Review later</option><option value="reject">Not selected</option></select></label><span className="text-xs">{picked.length} picked</span></div>
    {selected&&<div className="rounded-lg bg-stone-100 p-2"><p className="text-xs break-all">{assets.find(a=>a.id===selected)?.name}</p>{preview?<img src={preview} alt="Selected private photograph" className="mx-auto max-h-80 max-w-full object-contain"/>:<p className="text-sm">Loading private preview…</p>}</div>}
    <div className="max-h-96 overflow-auto space-y-2">{shown.map(r=><div key={r.id} className="rounded border p-2 text-sm">
     <button className="font-semibold break-all text-left underline" onClick={()=>setSelected(r.id)}>{assets.find(a=>a.id===r.id)?.name}</button>
-    <p>Regional detail: {r.metrics.regional.toFixed(1)} · shadows {(r.metrics.shadow*100).toFixed(1)}% · highlights {(r.metrics.highlight*100).toFixed(1)}%</p>
+    {r.recommended&&<p className="font-medium text-xs text-[#344b3d]">Suggested best technical shot in group of {r.groupSize} · verify manually</p>}
+    <p>Technical score: {r.qualityScore??"—"} / 100 · Regional detail: {r.metrics.regional.toFixed(1)} · shadows {(r.metrics.shadow*100).toFixed(1)}% · highlights {(r.metrics.highlight*100).toFixed(1)}%</p>
     <p className="text-xs">{r.flags.length?r.flags.join(" · "):"No heuristic warnings"} · {r.exactDuplicates.length} exact matches · {r.similarCandidates.length} possible similar shots (review manually)</p>
     <div className="flex flex-wrap gap-1 mt-1">{(["pick","review","reject","unreviewed"] as const).map(d=><button key={d} disabled={busy||disabled} className={"border rounded px-2 py-1 text-xs "+((r.decision||"unreviewed")===d?"bg-[#e8eee5] border-[#344b3d]":"")} aria-pressed={(r.decision||"unreviewed")===d} onClick={()=>void decide(r.id,d)}>{d==="pick"?"Pick":d==="review"?"Review later":d==="reject"?"Not selected":"Reset"}</button>)}</div>
    </div>)}</div>
