@@ -1,0 +1,49 @@
+name: Verify Event Engine V2 foundation
+on:
+  push:
+    branches: [feature/event-engine-v2-foundation]
+  pull_request:
+    paths:
+      - 'functions/**'
+      - 'tests/event-*.mjs'
+      - 'docs/event-v2/**'
+      - '.github/workflows/verify-event-v2.yml'
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/event-galleries.test.mjs tests/event-v2.test.mjs
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run build
+      - run: bun run test
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable-ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -v ON_ERROR_STOP=1 -f docs/event-v2/test-bootstrap.sql -f docs/event-v2/schema-candidate.sql -f docs/event-v2/test-constraints.sql

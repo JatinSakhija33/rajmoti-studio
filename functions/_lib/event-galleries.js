@@ -12,7 +12,9 @@ const unb64 = value => Uint8Array.from(atob(value.replace(/-/g,"+").replace(/_/g
 export const randomCode = () => b64(crypto.getRandomValues(new Uint8Array(16)));
 export const fail = (message,status=400) => Object.assign(new Error(message),{status});
 export function bucket(env) { if (!env.STUDIO_PRIVATE_FILES) throw fail("Private R2 binding is not configured",503); return env.STUDIO_PRIVATE_FILES; }
-export function configured(env) { return Boolean(env.STUDIO_PRIVATE_FILES && env.EVENT_GALLERY_SECRET?.length>=32 && env.EVENT_DRIVE_CLIENT_ID && env.EVENT_DRIVE_CLIENT_SECRET); }
+export function deliveryConfigured(env) { return Boolean(env.STUDIO_PRIVATE_FILES && env.EVENT_GALLERY_SECRET?.length>=32); }
+export function requireDeliveryConfigured(env) { if(!deliveryConfigured(env)) throw fail("Private gallery delivery is not configured",503); }
+export function configured(env) { return Boolean(deliveryConfigured(env) && env.EVENT_DRIVE_CLIENT_ID && env.EVENT_DRIVE_CLIENT_SECRET); }
 export function requireConfigured(env) { if (!configured(env)) throw fail("Configure private R2, event secret and Google Drive OAuth first",503); }
 export function validId(id) { if (!ID.test(id||"")) throw fail("Invalid identifier"); return id; }
 export function label(value,max=100) { if(typeof value!=="string" || !value.trim() || value.trim().length>max || /[\x00-\x1f]/.test(value)) throw fail("Enter a valid name"); return value.trim(); }

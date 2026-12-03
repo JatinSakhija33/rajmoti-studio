@@ -4,7 +4,7 @@ const login=(error="")=>html("Private gallery","<form method=\"post\"><h1>Find y
 const unavailable=()=>html("Gallery unavailable","<h1>This gallery is unavailable.</h1><p>Contact Rajmoti Studio for a new private link.</p>",404);
 export async function onRequest({request,env,params}){
  try{
-  g.requireConfigured(env);
+  g.requireDeliveryConfigured(env);
   const id=g.validId(params.id),base="/event-gallery/"+id,url=new URL(request.url);
   const record=await g.read(env,g.path("collections",id));if(!record||!g.available(record.data))return unavailable();
   const c=record.data;
