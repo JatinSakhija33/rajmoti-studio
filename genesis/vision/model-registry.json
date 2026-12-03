@@ -1,0 +1,18 @@
+{
+  "id": "google/siglip2-base-patch16-224",
+  "revision": "022b6f71160ffb0169ca4709e2d7e25be659598a",
+  "license": "Apache-2.0",
+  "source": "https://huggingface.co/google/siglip2-base-patch16-224/tree/022b6f71160ffb0169ca4709e2d7e25be659598a",
+  "weights": "model.safetensors",
+  "sha256": "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b",
+  "files": [
+    "model.safetensors",
+    "config.json",
+    "preprocessor_config.json",
+    "special_tokens_map.json",
+    "tokenizer.json",
+    "tokenizer.model",
+    "tokenizer_config.json"
+  ],
+  "status": "candidate; real CPU smoke and studio evaluation required"
+}

@@ -1,7 +1,7 @@
 name: Verify Event Engine V2 foundation
 on:
   push:
-    branches: [feature/event-engine-v2-foundation]
+    branches: [feature/event-engine-v2-foundation, feature/genesis-vision-worker]
   pull_request:
     paths:
       - 'functions/**'
@@ -23,11 +23,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r genesis/vision/requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: python -m unittest discover -s genesis/vision -p 'test_*.py'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --import ./tests/json-imports.mjs --test tests/vision-quality.test.mjs tests/vision-api.test.mjs
+      - run: node --import ./tests/json-imports.mjs --test tests/vision-quality.test.mjs tests/vision-api.test.mjs tests/vision-worker.test.mjs
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -28,3 +28,6 @@ Private preview retrieval requires existing owner authentication and ready asset
 
 ### Shared admin entry point
 `/admin/ai-studio` and Events now use the same EventVision review component, existing collection API and persisted result records. No second catalogue or extra authentication. Integration tests use mock auth/storage, not live accounts.
+
+## Next increment
+Collection-scoped 12h worker codes, direct quality-result synchronisation, heuristic group ranking, optional pinned SigLIP2 CPU setup and local experimental search/scene suggestions. See GENESIS_VISION_WORKER.md. Actual studio PC installation, real checkpoint inference, persistent queue integration and commercial QA pending.
