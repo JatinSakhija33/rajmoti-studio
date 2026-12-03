@@ -15,7 +15,17 @@ export function bucket(env) { if (!env.STUDIO_PRIVATE_FILES) throw fail("Private
 export function deliveryConfigured(env) { return Boolean(env.STUDIO_PRIVATE_FILES && env.EVENT_GALLERY_SECRET?.length>=32); }
 export function requireDeliveryConfigured(env) { if(!deliveryConfigured(env)) throw fail("Private gallery delivery is not configured",503); }
 export function configured(env) { return Boolean(deliveryConfigured(env) && env.EVENT_DRIVE_CLIENT_ID && env.EVENT_DRIVE_CLIENT_SECRET); }
-export function requireConfigured(env) { if (!configured(env)) throw fail("Configure private R2, event secret and Google Drive OAuth first",503); }
+export function configuration(env) {
+ const privateR2Bound=Boolean(env.STUDIO_PRIVATE_FILES),gallerySecretConfigured=Boolean(env.EVENT_GALLERY_SECRET?.length>=32);
+ const oauthClientIdConfigured=Boolean(env.EVENT_DRIVE_CLIENT_ID),oauthClientSecretConfigured=Boolean(env.EVENT_DRIVE_CLIENT_SECRET);
+ const missing=[];
+ if(!oauthClientIdConfigured)missing.push("EVENT_DRIVE_CLIENT_ID");
+ if(!oauthClientSecretConfigured)missing.push("EVENT_DRIVE_CLIENT_SECRET");
+ if(!privateR2Bound)missing.push("STUDIO_PRIVATE_FILES");
+ if(!gallerySecretConfigured)missing.push("EVENT_GALLERY_SECRET (at least 32 characters)");
+ return {oauthConfigured:oauthClientIdConfigured&&oauthClientSecretConfigured,oauthClientIdConfigured,oauthClientSecretConfigured,privateR2Bound,gallerySecretConfigured,deliveryReady:deliveryConfigured(env),archiveReady:configured(env),missing};
+}
+export function requireConfigured(env) { const c=configuration(env);if(!c.archiveReady)throw fail("Owner setup required: "+c.missing.join(", ")+". Update Cloudflare Pages production settings and redeploy.",503); }
 export function validId(id) { if (!ID.test(id||"")) throw fail("Invalid identifier"); return id; }
 export function label(value,max=100) { if(typeof value!=="string" || !value.trim() || value.trim().length>max || /[\x00-\x1f]/.test(value)) throw fail("Enter a valid name"); return value.trim(); }
 export const path = (kind,id) => PREFIX+kind+"/"+validId(id)+".json";
@@ -66,6 +76,30 @@ export async function drive(token,url,init={}){
  return response.json();
 }
 const api="https://www.googleapis.com/drive/v3/";
+export async function verifyArchiveRoot(token,id){
+ const root=await drive(token,api+"files/"+encodeURIComponent(id)+"?fields=id,mimeType,trashed,capabilities(canAddChildren)");
+ if(root.id!==id||root.trashed||root.mimeType!=="application/vnd.google-apps.folder"||!root.capabilities?.canAddChildren)throw fail("Archive folder is unavailable or not writable. Restore its access before reconnecting.",409);
+ return id;
+}
+export async function archiveRoot(token){
+ // drive.file restricts this exact-name lookup to files already authorised for this app.
+ const query=new URLSearchParams({q:"name = 'Rajmoti-Memories-Testing' and mimeType = 'application/vnd.google-apps.folder' and 'root' in parents and trashed = false",pageSize:"2",fields:"nextPageToken,files(id,capabilities(canAddChildren))"});
+ const result=await drive(token,api+"files?"+query);
+ if(!Array.isArray(result.files))throw fail("Could not check the dedicated archive folder",502);
+ if(result.nextPageToken||result.files.length>1)throw fail("Multiple dedicated archive folders exist. Resolve the archive selection before connecting.",409);
+ if(result.files.length){if(!result.files[0].id||!result.files[0].capabilities?.canAddChildren)throw fail("The dedicated archive folder is not writable",409);return result.files[0].id;}
+ return folder(token,"Rajmoti-Memories-Testing");
+}
+export async function verifyPrivateStorage(env){
+ const key=PREFIX+"health/"+crypto.randomUUID()+".txt",value="Rajmoti private storage check";
+ let written=false;
+ try{
+  const saved=await bucket(env).put(key,value,{httpMetadata:{contentType:"text/plain"},onlyIf:{etagDoesNotMatch:"*"}});
+  if(!saved)throw fail("Private R2 write check failed",503);written=true;
+  const object=await bucket(env).get(key);
+  if(!object||await object.text()!==value)throw fail("Private R2 read/write check failed",503);
+ }finally{if(written)await bucket(env).delete(key);}
+}
 export async function folder(token,name,parent){
  const data=await drive(token,api+"files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",...(parent?{parents:[parent]}:{})})});
  if(!data.id)throw fail("Google folder creation failed",502);

@@ -14,7 +14,9 @@ export const Route = createFileRoute("/admin/events")({
 type EventRecord = {id:string;name:string;date:string;createdAt:string};
 type Collection = {id:string;eventId:string;name:string;published:boolean;expiresAt:string|null;photoCount:number};
 type Asset = {id:string;name:string;bytes:number;status:string;checksumVerified:boolean;sha256?:string};
-type Overview = {configured:boolean;connection:{name:string;connectedAt:string}|null;events:EventRecord[];collections:Collection[]};
+type StorageConfiguration = {oauthConfigured:boolean;oauthClientIdConfigured:boolean;oauthClientSecretConfigured:boolean;privateR2Bound:boolean;gallerySecretConfigured:boolean;deliveryReady:boolean;archiveReady:boolean;missing:string[]};
+type Overview = {configured:boolean;configuration?:StorageConfiguration;connection:{name:string;connectedAt:string}|null;events:EventRecord[];collections:Collection[]};
+type ConnectionHealth = {name:string;quota:{usage?:string;limit?:string}|null;health:{accountAuthorized:boolean;privateR2Verified:boolean;archiveWritable:boolean;checkedAt:string}};
 type Invitation = {url:string;code:string;expiresAt:string};
 type QueueItem = {id:string;file:File;status:"waiting"|"uploading"|"done"|"failed";error?:string};
 const endpoint="/api/owner/event-galleries";
@@ -63,7 +65,8 @@ function EventGalleries(){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");const [notice,setNotice]=useState("");
   const [checking,setChecking]=useState(true);
-  const [quota,setQuota]=useState("");
+  const [health,setHealth]=useState<ConnectionHealth|null>(null);
+  const [uploadVerified,setUploadVerified]=useState(false);
   const [days,setDays]=useState(7);
   const [storageReview,setStorageReview]=useState<{assetCount:number;readyCount:number;archiveVerifiedCount:number;originalDeliveryBytes:number;expired:boolean;reviewBytes:number;automaticDeletion:boolean}|null>(null);
   const fileInput=useRef<HTMLInputElement>(null);
@@ -72,7 +75,7 @@ function EventGalleries(){
   const collection=collections.find(c=>c.id===collectionId);
   async function refresh(){const result=await request<Overview>();setOverview(result);return result;}
   async function refreshAssets(id:string){const result=await request<{assets:Asset[]}>(undefined,id);setAssets(result.assets);}
-  useEffect(()=>{let active=true;request<Overview>().then(r=>{if(active)setOverview(r)}).catch(e=>{if(active)setError(errorText(e))}).finally(()=>{if(active)setChecking(false)});const drive=new URLSearchParams(window.location.search).get("drive");if(drive==="failed")setError("Google Drive connection did not complete. Check the OAuth setup and try again.");return()=>{active=false};},[]);
+  useEffect(()=>{let active=true;request<Overview>().then(r=>{if(active)setOverview(r)}).catch(e=>{if(active)setError(errorText(e))}).finally(()=>{if(active)setChecking(false)});const params=new URLSearchParams(window.location.search);if(params.get("drive")==="failed"){const reasons:Record<string,string>={configuration:"Complete the missing Cloudflare production settings and redeploy.",state:"The connection request expired or its browser cookie is missing. Start Connect again in the same browser.",consent:"Google consent was cancelled or denied. Start Connect again and approve only the requested Drive files permission.",token:"Google did not issue usable offline credentials. Verify the OAuth client and exact callback, then reconnect.",account:"Google Drive account information could not be retrieved. Check that the Drive API is enabled.",archive:"The dedicated archive could not be selected or written. Check its access and resolve any duplicate dedicated roots.",storage:"Private R2 could not save the encrypted connection. Check the binding and bucket permissions."};setError("Google Drive connection did not complete. "+(reasons[params.get("reason")||""]||"Check the OAuth setup and try again."));}return()=>{active=false};},[]);
   useEffect(()=>{let active=true;setAssets([]);setQueue([]);setStorageReview(null);setInvitation(null);setQr("");setApproved(false);if(collectionId)request<{assets:Asset[]}>(undefined,collectionId).then(r=>{if(active)setAssets(r.assets)}).catch(e=>{if(active)setError(errorText(e))});return()=>{active=false};},[collectionId]);
   useEffect(()=>{let active=true;setQr("");if(invitation)QRCode.toDataURL(invitation.url,{width:640,margin:4,errorCorrectionLevel:"M"}).then(result=>{if(active)setQr(result)}).catch(()=>{if(active)setError("QR generation failed")});return()=>{active=false};},[invitation]);
   async function perform(action:()=>Promise<void>){setBusy(true);setError("");setNotice("");try{await action()}catch(e){setError(errorText(e))}finally{setBusy(false)}}
@@ -84,7 +87,7 @@ function EventGalleries(){
         setQueue(previous=>previous.map(q=>q.id===item.id?{...q,status:"uploading",error:undefined}:q));
         try{const preview=await makePreview(item.file);const form=new FormData();
           form.set("collectionId",collection.id);form.set("assetId",item.id);form.set("photo",item.file);form.set("preview",preview,"preview.jpg");
-          await request(form);setQueue(previous=>previous.map(q=>q.id===item.id?{...q,status:"done"}:q));
+          await request(form);setUploadVerified(true);setQueue(previous=>previous.map(q=>q.id===item.id?{...q,status:"done"}:q));
         }catch(e){setQueue(previous=>previous.map(q=>q.id===item.id?{...q,status:"failed",error:errorText(e)}:q));}
       }
       await refreshAssets(collection.id);await refresh();
@@ -118,12 +121,22 @@ function EventGalleries(){
     {notice&&<p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
     {checking?<p role="status">Checking event storage…</p>:<section className="studio-panel space-y-3">
       <div className="flex flex-wrap items-center gap-3"><Cloud className="size-7 text-[#344b3d]"/><div className="flex-1"><h2 className="font-display text-xl">Google Drive archive</h2><p className="text-sm text-muted-foreground">{overview?.connection?overview.connection.name:overview?.configured?"Connect your studio Google account":"Storage configuration required"}</p></div>
-      <button className="studio-primary" disabled={busy||!overview?.configured} onClick={()=>void perform(async()=>{const r=await request<{url:string}>({action:"connect"});window.location.assign(r.url)})}>{overview?.connection?"Connect another account":"Connect Google Drive"}</button>
+      <button className="studio-primary" aria-describedby="event-storage-setup" disabled={busy||!overview?.configured} onClick={()=>void perform(async()=>{const r=await request<{url:string}>({action:"connect"});window.location.assign(r.url)})}>{overview?.connection?"Connect another account":"Connect Google Drive"}</button>
       {overview?.connection&&<button className="studio-secondary" disabled={busy||!overview.configured} onClick={()=>void perform(async()=>{const r=await request<{url:string}>({action:"reconnect"});window.location.assign(r.url)})}>Reconnect same account</button>}
-      {overview?.connection&&<button className="studio-secondary" disabled={busy} onClick={()=>void perform(async()=>{const result=await request<{name:string;quota:{usage?:string;limit?:string}|null}>({action:"test"});setQuota(result.quota?.usage? (Number(result.quota.usage)/1e9).toFixed(1)+" GB used"+(result.quota.limit?" of "+(Number(result.quota.limit)/1e9).toFixed(1)+" GB":""):"");setNotice("Drive connection verified: "+result.name)})}>Test connection</button>}</div>
-      {!overview?.configured&&<p className="text-sm text-amber-900">Owner setup needed: Google Drive OAuth credentials, private R2 and the server-only gallery secret. See docs/EVENT_GALLERY_PILOT.md.</p>}
-      {quota&&<p className="text-sm">{quota}</p>}
-      <p className="text-xs text-muted-foreground">Creates a dedicated Rajmoti-Memories-Testing folder. No unrelated Drive files are requested. Private R2 copies serve customer downloads; archive originals are retained.</p>
+      {overview?.connection&&<button className="studio-secondary" disabled={busy||!overview.configured} onClick={()=>void perform(async()=>{setHealth(null);const result=await request<ConnectionHealth>({action:"test"});setHealth(result);setNotice("Drive token refresh, archive access and private R2 verified: "+result.name)})}>Test connection</button>}</div>
+      <p id="event-storage-setup" className="text-sm text-amber-900">{!overview?"Storage status could not load. Use Refresh to retry.":!overview.configured?"Owner setup required: "+(overview.configuration?.missing.join(", ")||"Google Drive OAuth, private R2 and gallery secret")+". Add the missing components in Cloudflare Pages → Settings → Production, then redeploy. Keep R2 private and secrets server-only.":!overview.connection?"Configuration is ready. Connect your studio Google account, then run Test connection.":"Run Test connection to verify offline authorisation, archive access and private R2 read/write permissions."}</p>
+      {overview?.configuration&&<dl className="grid gap-2 text-sm sm:grid-cols-2" aria-label="Integration status">{[
+        ["Google OAuth",overview.configuration.oauthConfigured?"Configured":"Missing "+[!overview.configuration.oauthClientIdConfigured&&"EVENT_DRIVE_CLIENT_ID",!overview.configuration.oauthClientSecretConfigured&&"EVENT_DRIVE_CLIENT_SECRET"].filter(Boolean).join(" and ")],
+        ["Private R2",health?.health.privateR2Verified?"Read/write verified":overview.configuration.privateR2Bound?"Bound · run Test connection":"Missing STUDIO_PRIVATE_FILES binding"],
+        ["Gallery secret",overview.configuration.gallerySecretConfigured?"Configured":"Set EVENT_GALLERY_SECRET to at least 32 random characters"],
+        ["Google Drive",overview.connection?"Connection saved for "+overview.connection.name:"Connect the studio account"],
+        ["Account authorised",health?.health.accountAuthorized?"Token refresh verified":"Run Test connection after connecting"],
+        ["Storage quota",health?.quota?.usage!==undefined?(Number(health.quota.usage)/1e9).toFixed(2)+" GB used"+(health.quota.limit?" of "+(Number(health.quota.limit)/1e9).toFixed(2)+" GB":" (no account limit reported)"):"Not yet retrieved · run Test connection"],
+        ["Upload service",uploadVerified?"Verified by a completed upload in this session":health?"Ready for a test upload":overview.configured&&overview.connection?"Run Test connection, then upload a test photo":"Complete setup and connect Drive"],
+        ["AI Studio",overview.configuration.deliveryReady?"Available for stored event collections":"Requires private R2 and a valid gallery secret"],
+      ].map(([label,status])=><div key={label} className="rounded-lg border border-stone-200 p-3"><dt className="font-medium">{label}</dt><dd className="break-words text-muted-foreground">{status}</dd></div>)}</dl>}
+      {health&&<p className="text-xs text-muted-foreground">Connection checked {new Date(health.health.checkedAt).toLocaleString()}. Quota and authorisation can change; repeat the check before a new upload batch.</p>}
+      <p className="text-xs text-muted-foreground">Uses the dedicated Rajmoti-Memories-Testing folder and reuses it for the same account. No unrelated Drive files are requested. Private R2 copies serve customer downloads; archive originals are retained.</p>
     </section>}
     <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
       <aside className="studio-panel space-y-4">
@@ -131,7 +144,8 @@ function EventGalleries(){
         <form className="space-y-2" onSubmit={e=>{e.preventDefault();void perform(async()=>{const result=await request<{id:string}>({action:"create",name,date});await refresh();openEvent(result.id);setName("");setDate("")})}}>
           <label className="block text-sm">Event name<input className={field} required maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Patel wedding"/></label>
           <label className="block text-sm">Event date<input type="date" className={field} value={date} onChange={e=>setDate(e.target.value)}/></label>
-          <button className="studio-primary w-full" disabled={busy||!overview?.connection||!name.trim()}><Plus className="size-4"/>Create event</button>
+          <button className="studio-primary w-full" aria-describedby="event-create-help" disabled={busy||!overview?.configured||!overview?.connection||!name.trim()}><Plus className="size-4"/>Create event</button>
+          <p id="event-create-help" className="text-xs text-muted-foreground">{!overview?.configured?"Complete the storage setup above to create events.":!overview.connection?"Connect Google Drive to create an event.":!name.trim()?"Enter an event name to continue.":"The event will have its own folder in the dedicated Drive archive."}</p>
         </form>
         <div className="space-y-1">{[...(overview?.events||[])].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(e=><button key={e.id} disabled={busy} aria-pressed={e.id===eventId} className={"w-full rounded-lg border p-3 text-left "+(e.id===eventId?"bg-[#e8eee5] border-[#344b3d]":"border-stone-200 bg-white")} onClick={()=>openEvent(e.id)}><strong className="block text-sm break-words">{e.name}</strong><small>{e.date||"Date not set"}</small></button>)}</div>
       </aside>

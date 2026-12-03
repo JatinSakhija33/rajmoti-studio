@@ -10,7 +10,7 @@ export const Route=createFileRoute("/admin/ai-studio")({
 type Event={id:string;name:string};
 type Collection={id:string;eventId:string;name:string};
 type Asset={id:string;name:string;bytes:number;status:string;sha256?:string};
-type Overview={configured:boolean;events:Event[];collections:Collection[]};
+type Overview={configured:boolean;configuration?:{deliveryReady:boolean;missing:string[]};events:Event[];collections:Collection[]};
 async function load(collection?:string){
  const {data}=await supabase.auth.getSession();
  if(!data.session)throw Error("Sign in again as studio owner.");
@@ -26,8 +26,8 @@ function AIStudio(){
   <header className="flex flex-wrap justify-between gap-3"><div><p className="eyebrow text-gold">Genesis Vision · Studio pilot</p><h1 className="font-display text-4xl">AI Studio</h1><p className="mt-2 text-sm text-muted-foreground">Review quality, similar photographs and your own selections using the existing event catalogue.</p></div><Link to="/admin/events" className="studio-secondary">Manage events and uploads</Link></header>
   {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}
   {!overview&&busy&&<p role="status">Loading event catalogue…</p>}
-  {overview&&!overview.configured&&<section className="studio-panel">Connect archive storage from Event galleries to begin.</section>}
-  {overview?.configured&&<section className="studio-panel space-y-2"><label className="block text-sm">Event collection<select className="block w-full rounded border p-2 mt-1" value={collectionId} onChange={e=>setCollectionId(e.target.value)}><option value="">Choose a collection</option>{overview.collections.map(c=><option key={c.id} value={c.id}>{overview.events.find(e=>e.id===c.eventId)?.name||"Event"} — {c.name}</option>)}</select></label><p className="text-xs text-muted-foreground">The same stored analysis and review decisions appear in both AI Studio and Events.</p></section>}
+  {overview&&!(overview.configuration?.deliveryReady??overview.configured)&&<section className="studio-panel">AI Studio needs private storage. <Link to="/admin/events" className="underline">Open Event galleries for component status and setup actions.</Link></section>}
+  {(overview?.configuration?.deliveryReady??overview?.configured)&&overview&&<section className="studio-panel space-y-2"><label className="block text-sm">Event collection<select className="block w-full rounded border p-2 mt-1" value={collectionId} onChange={e=>setCollectionId(e.target.value)}><option value="">Choose a collection</option>{overview.collections.map(c=><option key={c.id} value={c.id}>{overview.events.find(e=>e.id===c.eventId)?.name||"Event"} — {c.name}</option>)}</select></label><p className="text-xs text-muted-foreground">The same stored analysis and review decisions appear in both AI Studio and Events.{!overview.collections.length&&" Create an event collection and upload approved photos from Event galleries to begin."}</p></section>}
   {collectionId&&!busy&&!error&&<EventVision key={collectionId} collectionId={collectionId} assets={assets} disabled={false}/>}
   <section className="studio-panel"><h2 className="font-display text-xl">Capability status</h2><p className="text-sm mt-2">Available in this pilot: local image quality analysis, exact-hash and perceptual similarity candidates, photographer review and export. Automatic background processing, semantic search, ceremony classification, learned editing and video analysis are not enabled.</p></section>
  </div>;
