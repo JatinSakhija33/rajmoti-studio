@@ -22,3 +22,6 @@ Pillow 12.3.0 (MIT-CMU per PyPI release), NumPy 2.3.5 (BSD-3-Clause; bundled com
 - Secure outbound polling worker with scoped credentials, job lease/fencing, heartbeat, resource budgets and derivative upload; current offline export/import is manual, not connected to queue.
 - V2 asset migration/cutover, persistent photographer decisions, culling workspace with previews and comparison, annotated accuracy tests, benchmark, semantic models/licensing, ceremony classifier, highlights, learned editing, video, and commercial multi-tenancy.
 - No separate web/mobile client until the studio workflow is validated. No live migration or deployment authorised by this increment.
+
+### Photographer review
+Private preview retrieval requires existing owner authentication and ready asset membership. Pick, review later, not selected and reset are persisted alongside versioned analysis; importing the same checksum keeps the photographer's decision. Filter technical flags or decisions, export selected asset IDs. This is a first review workspace, not a Lightroom-compatible export or calibrated best-shot model.

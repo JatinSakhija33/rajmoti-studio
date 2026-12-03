@@ -24,8 +24,9 @@ def analyze(data: bytes) -> dict:
             source.draft("RGB", (1024, 1024))
             image = ImageOps.exif_transpose(source).convert("RGB")
             image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+            if min(image.size) < 3:
+                raise ValueError("Image aspect ratio is too extreme for analysis")
             gray = np.asarray(image.convert("L"), dtype=np.float32)
-            rgb = np.asarray(image, dtype=np.float32)
             lap = gray[:-2,1:-1]+gray[2:,1:-1]+gray[1:-1,:-2]+gray[1:-1,2:]-4*gray[1:-1,1:-1]
             # Generic region maximum, not a subject detector or learned sharpness score.
             h,w=gray.shape

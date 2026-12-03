@@ -1,7 +1,7 @@
 import {ID,fail} from "./event-galleries.js";
 export const VISION_VERSION="genesis-quality-v1";
 const hex=/^[a-f0-9]{64}$/;
-const metricLimits={laplacian:260100,regional:260100,tenengrad:130050,texture:255,shadow:1,highlight:1,median:255,contrast:255};
+const metricLimits={laplacian:1040400,regional:1040400,tenengrad:130050,texture:255,shadow:1,highlight:1,median:255,contrast:255};
 export function validateAnalysis(row,asset){
  if(!row||!asset||asset.status!=="ready"||!ID.test(row.id||"")||row.id!==asset.id||typeof row.sha256!=="string"||!hex.test(row.sha256)||row.sha256!==asset.sha256)throw fail("Analysis does not match an archived asset",409);
  const m=row.metrics;
@@ -22,4 +22,9 @@ export function reviewFlags(m){
 export function hamming(a,b){let v=BigInt("0x"+a)^BigInt("0x"+b),n=0;while(v){v&=v-1n;n++;}return n;}
 export function suggestions(rows){
  return rows.map(r=>({...r,flags:reviewFlags(r.metrics),exactDuplicates:rows.filter(x=>x.id!==r.id&&x.sha256===r.sha256).map(x=>x.id),similarCandidates:rows.filter(x=>x.id!==r.id&&x.sha256!==r.sha256&&hamming(x.metrics.dhash,r.metrics.dhash)<=5).map(x=>x.id)}));
+}
+
+export function validateDecision(value){
+ if(!["pick","review","reject","unreviewed"].includes(value))throw fail("Invalid review decision");
+ return value;
 }

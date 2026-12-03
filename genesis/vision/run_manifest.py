@@ -16,7 +16,7 @@ EXTS={".jpg",".jpeg",".png",".webp"}
 
 def run(manifest,root,cache,output):
     root=Path(root).resolve(strict=True); cache=Path(cache).resolve(); output=Path(output).resolve()
-    if not root.is_dir() or root==root.anchor or root==Path(root.anchor):
+    if not root.is_dir() or root==Path(root.anchor):
         raise ValueError("Select one explicit event directory, not a drive root")
     if cache.is_relative_to(root) or output.is_relative_to(root) or cache==output or output.suffix.lower()!=".json":
         raise ValueError("Cache and report must be separate from the original event directory")
