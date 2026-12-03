@@ -29,3 +29,6 @@ Branch only. Existing R2 pilot remains authoritative; no live data migration, no
 
 ### Release gates for this increment
 The existing pilot can still be used only after owner configuration and isolated tests. R2 metadata quota checks are not transactional; concurrent multi-operator uploads remain unsupported. ZIP is limited to selected items on a single page. Revocation prevents subsequent asset reads, not bytes already sent. The Drive reconnect and file recovery code need real provider/browser verification. The local worker is not yet implemented or running; queue RPCs are schema candidates only. No migration or live deployment.
+
+## Genesis Vision — first local quality increment
+- Explicit collection manifest and local Python analyzer, SHA-256-bound metrics, persistent local cache, owner-only report import and technical review in existing Events panel. No separate media catalogue. R2 pilot metadata remains authoritative pending V2 cutover. No automatic queue polling, no model inference, no production deployment. See docs/GENESIS_VISION_PROGRESS.md.

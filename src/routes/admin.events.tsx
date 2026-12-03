@@ -4,6 +4,7 @@ import { Cloud, FolderOpen, Images, Plus, QrCode, ShieldCheck, Upload, Copy, Ext
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { planRecovery } from "@/lib/event-recovery";
+import { EventVision } from "@/components/admin/event-vision";
 
 export const Route = createFileRoute("/admin/events")({
   head: () => ({ meta: [{ title: "Event galleries — Rajmoti Studio" }, { name: "robots", content: "noindex,nofollow" }] }),
@@ -149,6 +150,7 @@ function EventGalleries(){
             </div>
             {assets.length>0&&<details className="rounded-lg border border-stone-200 p-3"><summary className="cursor-pointer text-sm font-medium">Uploaded files ({assets.length})</summary><div className="max-h-44 overflow-auto text-xs space-y-1 mt-2">{assets.map(a=><p key={a.id} className="break-all">{a.name} · {a.status} · {(a.bytes/1e6).toFixed(2)} MB{a.checksumVerified?" · SHA-256 verified":""}</p>)}</div></details>}
             <div className="rounded-lg border border-stone-200 p-3 space-y-2"><h3 className="font-medium text-sm">Storage review</h3><button className="studio-secondary" disabled={busy} onClick={()=>void perform(async()=>{setStorageReview(await request({action:"storage_review",collectionId}))})}>Check delivery storage</button>{storageReview&&<p className="text-xs">Ready originals: {(storageReview.originalDeliveryBytes/1e6).toFixed(1)} MB (catalogue estimate). Drive checksum verified: {storageReview.archiveVerifiedCount}/{storageReview.readyCount}. Expired, verified bytes for manual review: {(storageReview.reviewBytes/1e6).toFixed(1)} MB. Nothing is deleted.</p>}</div>
+            <EventVision key={collection.id} collectionId={collection.id} assets={assets} disabled={busy}/>
             <div className="rounded-xl border border-stone-200 bg-white p-4 space-y-3"><h3 className="font-display text-xl flex gap-2 items-center"><QrCode className="size-5"/>Private invitation</h3><p className="text-sm text-muted-foreground">Share a collection only with the intended recipients. The QR opens a code entry screen; it does not identify people automatically.</p>
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={approved} disabled={busy} onChange={e=>setApproved(e.target.checked)}/><span>I have approved every photograph in this collection for the intended customer or group.</span></label>
               <label className="block text-sm">Access duration (days)<input type="number" min={1} max={90} step={1} className={field} value={days} disabled={busy} onChange={e=>setDays(Number(e.target.value))}/></label>
