@@ -1,9 +1,9 @@
-import {json,failure,clean,validTracking,assertOrigin} from "../../../_lib/security.js";
+import {json,failure,clean,validTracking,assertOrigin,readLimitedJson} from "../../../_lib/security.js";
 export async function onRequestPost({request,env,params}){
  try{
   assertOrigin(request);
   if(!env.ORDER_DB||!env.ORDER_UPLOAD_SECRET)return failure("Payment recording is unavailable",503);
-  const id=String(params.id||""),raw=await request.json();
+  const id=String(params.id||""),raw=await readLimitedJson(request,4096);
   if(!/^[a-f0-9-]{36}$/i.test(id)||!await validTracking(raw.trackingToken,id,env.ORDER_UPLOAD_SECRET))return failure("Invalid or expired tracking authorization",403);
   const utr=clean(raw.utr,40);
   if(!/^[a-zA-Z0-9-]{6,40}$/.test(utr))return failure("Enter a valid bank transaction reference",400);
@@ -18,5 +18,5 @@ export async function onRequestPost({request,env,params}){
    env.ORDER_DB.prepare("INSERT INTO order_events(order_id,actor,event,detail) VALUES(?,'customer','utr_submitted',?)").bind(id,JSON.stringify({utr}))
   ]);
   return json({ok:true,status:"pending_verification",message:"Reference received. The studio must reconcile it with bank records; this is not a payment confirmation."});
- }catch(error){return failure(error.message||"Could not record the transaction reference",500);}
+ }catch(error){return failure(error?.status ? error.message : "Could not record the transaction reference",error?.status||500);}
 }

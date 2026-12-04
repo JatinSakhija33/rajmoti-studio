@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Google OAuth redirect target. Public by necessity, but it only accepts a
- * single-use `state` value that the admin-authenticated start function issued.
+ * Google OAuth callback.
+ * The callback host, not attacker-controlled OAuth state, determines the redirect target.
+ * The state is atomically consumed by a single DELETE ... RETURNING operation.
  */
 export const Route = createFileRoute("/api/public/google-contacts/callback")({
   server: {
@@ -11,22 +12,27 @@ export const Route = createFileRoute("/api/public/google-contacts/callback")({
         const url = new URL(request.url);
         const code = url.searchParams.get("code");
         const rawState = url.searchParams.get("state") ?? "";
-        const [state, origin] = rawState.split("|");
-        const back = (origin || url.origin).replace(/\/$/, "");
+        // Legacy initiation encoded state|origin. Ignore origin entirely: it
+        // must never control redirects, token exchange or callback destinations.
+        const state = rawState.split("|", 1)[0];
+        const back = url.origin;
         const fail = (reason: string) =>
           Response.redirect(`${back}/admin/contacts?google=error&reason=${encodeURIComponent(reason)}`, 302);
 
         if (url.searchParams.get("error")) return fail("cancelled");
-        if (!code || !state) return fail("missing_code");
+        if (!code || !state || state.length > 200 || !/^[a-zA-Z0-9_-]+$/.test(state)) {
+          return fail("missing_code_or_state");
+        }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: stateRow } = await supabaseAdmin
+        // Atomic consumption: concurrent callback requests cannot both use
+        // the same OAuth state. Never process a state on database errors.
+        const { data: consumed, error: consumeError } = await supabaseAdmin
           .from("google_oauth_states")
-          .select("state")
+          .delete()
           .eq("state", state)
-          .maybeSingle();
-        if (!stateRow) return fail("invalid_state");
-        await supabaseAdmin.from("google_oauth_states").delete().eq("state", state);
+          .select("state");
+        if (consumeError || !consumed || consumed.length !== 1) return fail("invalid_state");
 
         try {
           const { exchangeCode, fetchGoogleProfile, redirectUriFor } = await import(
@@ -34,8 +40,9 @@ export const Route = createFileRoute("/api/public/google-contacts/callback")({
           );
           const tokens = await exchangeCode(code, redirectUriFor(back));
           const profile = await fetchGoogleProfile(tokens.access_token);
+          if (!profile.accountId) return fail("invalid_profile");
 
-          await supabaseAdmin.from("google_contact_accounts").upsert(
+          const { error: saveError } = await supabaseAdmin.from("google_contact_accounts").upsert(
             {
               google_account_id: profile.accountId,
               google_email: profile.email,
@@ -48,8 +55,9 @@ export const Route = createFileRoute("/api/public/google-contacts/callback")({
             } as any,
             { onConflict: "google_account_id" },
           );
-        } catch (err) {
-          console.error("[google-contacts] callback failed", err);
+          if (saveError) throw new Error("Could not persist Google Contacts connection");
+        } catch {
+          // Do not log Google OAuth codes, refresh tokens or provider error bodies.
           return fail("connect_failed");
         }
 

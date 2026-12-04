@@ -1,0 +1,64 @@
+name: Security gates — Rajmoti
+on:
+  pull_request:
+  push:
+    branches: [main, security/hardening-20261203]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Security and authorization regression tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: Block critical production dependency vulnerabilities
+        run: npm audit --omit=dev --audit-level=critical
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
+
+  static-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Semgrep
+        run: python -m pip install semgrep
+      - name: Block high-confidence OWASP security errors
+        run: semgrep scan --config p/owasp-top-ten --severity ERROR --error --metrics=off functions src/routes/api supabase/functions
+
+  osv-dependency-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true # Triage all existing findings before enforcing zero-vulnerability policy.
+    steps:
+      - uses: actions/checkout@v4
+      - name: OSV Scanner source/lockfile audit
+        run: docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:latest scan source -r /src
