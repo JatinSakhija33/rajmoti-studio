@@ -1,4 +1,5 @@
 """Explicit folder + exported event manifest. Cache metrics, not images or local paths."""
+from contextlib import closing
 import argparse
 import json
 import os
@@ -35,7 +36,7 @@ def run(manifest,root,cache,output):
     results=[]; matched=set(); scanned=0; errors=0; hits=0
     t=time.perf_counter()
     cache.parent.mkdir(parents=True,exist_ok=True)
-    with sqlite3.connect(cache) as db:
+    with closing(sqlite3.connect(cache)) as db, db:
         db.execute("create table if not exists quality_cache (hash text, version text, result text not null, primary key(hash,version))")
         for folder,dirs,files in os.walk(root,followlinks=False):
             dirs[:]=[d for d in dirs if not (Path(folder)/d).is_symlink() and not getattr(Path(folder)/d,"is_junction",lambda:False)()]

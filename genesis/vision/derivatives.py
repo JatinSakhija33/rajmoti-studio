@@ -25,7 +25,9 @@ def file_hash(path):
     return digest.hexdigest()
 
 
-def process(original, output):
+def process(original, output, image_format="jpeg"):
+    if image_format not in ("jpeg", "webp"):
+        raise ValueError("Use JPEG or WebP derivatives")
     original, output = Path(original).resolve(), Path(output).resolve()
     if not original.is_file() or not 0 < original.stat().st_size <= MAX_BYTES:
         raise ValueError("Original must be a supported photograph up to 20 MiB")
@@ -57,15 +59,18 @@ def process(original, output):
                 image = image.colourspace("srgb")
             if image.hasalpha():
                 image = image.flatten(background=[255, 255, 255])
-            filename = f"{size}.jpg"
+            filename = f"{size}." + ("webp" if image_format == "webp" else "jpg")
             destination = staging / filename
-            image.jpegsave(str(destination), Q=85, strip=True, optimize_coding=True, interlace=True)
+            if image_format == "webp":
+                image.webpsave(str(destination), Q=82, strip=True)
+            else:
+                image.jpegsave(str(destination), Q=85, strip=True, optimize_coding=True, interlace=True)
             derivatives.append({"file": filename, "width": image.width, "height": image.height,
                                 "bytes": destination.stat().st_size, "sha256": file_hash(destination),
-                                "mime": "image/jpeg"})
+                                "mime": "image/webp" if image_format == "webp" else "image/jpeg"})
         if file_hash(original) != digest:
             raise ValueError("Original changed during processing. Retry from an immutable source")
-        manifest = {"recipe": RECIPE, "source_sha256": digest, "source_bytes": original.stat().st_size,
+        manifest = {"recipe": RECIPE if image_format == "jpeg" else RECIPE+"-webp", "source_sha256": digest, "source_bytes": original.stat().st_size,
                     "libvips": ".".join(str(pyvips.version(i)) for i in range(3)),
                     "derivatives": derivatives}
         (staging / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf8")
@@ -77,8 +82,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--format", choices=["jpeg", "webp"], default="jpeg")
     args = parser.parse_args()
-    print(json.dumps(process(args.original, args.output), indent=2))
+    print(json.dumps(process(args.original, args.output, args.format), indent=2))
 
 
 if __name__ == "__main__":

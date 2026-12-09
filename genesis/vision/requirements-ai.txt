@@ -1,0 +1,4 @@
+-r requirements.txt
+opencv-python-headless==5.1.0.95
+onnxruntime==1.32.0
+onnx==1.23.2

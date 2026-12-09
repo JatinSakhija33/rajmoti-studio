@@ -51,3 +51,18 @@ class DerivativeTests(unittest.TestCase):
             Image.new("RGB", (7000, 6000), "white").save(original)
             with self.assertRaises(ValueError):
                 process(original, root / "large-output")
+
+
+class WebPDerivativeTests(unittest.TestCase):
+    def test_webp_derivatives_are_processed_and_metadata_free(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            original=root/'source.jpg'
+            exif=Image.Exif();exif[315]='Synthetic metadata'
+            Image.new('RGB',(800,400),'coral').save(original,exif=exif)
+            result=process(original,root/'webp',image_format='webp')
+            self.assertTrue(result['recipe'].endswith('-webp'))
+            for size in SIZES:
+                with Image.open(root/'webp'/f'{size}.webp') as image:
+                    self.assertEqual(image.format,'WEBP')
+                    self.assertEqual(len(image.getexif()),0)
