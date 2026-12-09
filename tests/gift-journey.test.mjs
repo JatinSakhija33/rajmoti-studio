@@ -27,7 +27,7 @@ test('gift journey uses real SQL, original image bytes and manually verified rec
  });
  await t.test('real photo maps to saved design; duplicate upload does not duplicate storage',async()=>{
   const bytes=readFileSync(new URL('../public/products/mug-sample-couple.jpg',import.meta.url));
-  const send=async(mime='image/jpeg',content=bytes,slot=0)=>{const data=new FormData();data.set('photo',new File([content],'qa-photo.jpg',{type:mime}));data.set('designId',body.quote[0].design.id);data.set('slotIndex',String(slot));return upload({request:new Request('http://localhost/api/orders/'+order.id+'/photos',{method:'POST',headers:{'X-Rajmoti-Upload-Token':order.uploadToken},body:data}),env,params:{id:order.id}});};
+  const send=async(mime='image/jpeg',content=bytes,slot=0)=>{const data=new FormData();data.set('photo',new File([content],'qa-photo.jpg',{type:mime}));data.set('designId',body.quote[0].design.id);data.set('slotIndex',String(slot));return upload({request:new Request('http://localhost/api/orders/'+order.id+'/photos',{method:'POST',headers:{'X-Rajmoti-Upload-Token':order.uploadToken,Origin:'http://localhost'},body:data}),env,params:{id:order.id}});};
   assert.equal((await send('image/jpeg',new Uint8Array([1,2,3]))).status,415);
   assert.equal((await send('image/jpeg',bytes,99)).status,400);
   assert.equal((await send()).status,201);assert.equal((await send()).status,200);assert.equal(f.objects.size,1);
@@ -69,7 +69,7 @@ test('gift journey uses real SQL, original image bytes and manually verified rec
  await t.test('studio collection can submit UPI later; failed photo writes clean private storage',async()=>{
   const body=giftBody({paymentChoice:'pay_at_studio'});const created=await create({request:request('/api/orders',body),env});const order=await created.json();assert.equal(created.status,201);
   const data=new FormData();data.set('photo',new File([readFileSync(new URL('../public/products/mug-sample-couple.jpg',import.meta.url))],'qa.jpg',{type:'image/jpeg'}));data.set('designId',body.quote[0].design.id);data.set('slotIndex','0');f.db.failPattern=/INSERT INTO order_photos/;
-  const response=await upload({request:new Request('http://localhost/api/orders/'+order.id+'/photos',{method:'POST',headers:{'X-Rajmoti-Upload-Token':order.uploadToken},body:data}),env,params:{id:order.id}});f.db.failPattern=null;assert.equal(response.status,500);assert.equal(f.objects.size,1);
+  const response=await upload({request:new Request('http://localhost/api/orders/'+order.id+'/photos',{method:'POST',headers:{'X-Rajmoti-Upload-Token':order.uploadToken,Origin:'http://localhost'},body:data}),env,params:{id:order.id}});f.db.failPattern=null;assert.equal(response.status,500);assert.equal(f.objects.size,1);
   const result=await submitUtr({request:request('/api/orders/'+order.id+'/payment',{trackingToken:order.trackingToken,utr:'LATE123456789'}),env,params:{id:order.id}});assert.equal(result.status,200);assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM order_payments WHERE order_id=?').get(order.id).n,1);assert.equal(f.sqlite.prepare('SELECT verified_paid_paise n FROM orders WHERE id=?').get(order.id).n,0);
  });
 });

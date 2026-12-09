@@ -40,5 +40,5 @@ export async function onRequestPost({request,env}) {
     const saved=await env.ORDER_DB.prepare("SELECT * FROM orders WHERE request_key=?").bind(order.clientRequestId).first();
     if(!saved)throw Error("Order could not be saved");
     return json(await result(saved,env),201);
-  }catch(error){return failure(error.message||"Could not create the order",error instanceof SyntaxError?400:/Choose|Invalid|requires|unavailable|price|Add at least|supported|confirmation|selected|photo|verification|Spam|origin/i.test(error.message)?400:500);}
+  }catch(error){const status=error?.status||(error instanceof SyntaxError?400:/Choose|Invalid|requires|unavailable|price|Add at least|supported|confirmation|selected|photo|verification|Spam/i.test(error.message||"")?400:500);return failure(status>=500?"Could not create the order":error.message,status);}
 }

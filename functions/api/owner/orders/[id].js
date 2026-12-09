@@ -1,4 +1,4 @@
-import {json,failure,requireOwner,assertOrigin,STAGES,clean} from "../../../_lib/security.js";
+import {json,failure,requireOwner,assertOrigin,STAGES,clean,readLimitedJson} from "../../../_lib/security.js";
 export async function onRequestGet({request,env,params}){
  try{await requireOwner(request,env);if(!env.ORDER_DB)return failure("Order database is not configured",503);const order=await env.ORDER_DB.prepare("SELECT * FROM orders WHERE id=?").bind(params.id).first();if(!order)return failure("Order not found",404);const photos=await env.ORDER_DB.prepare("SELECT id,mime,size_bytes,design_id,slot_index,created_at FROM order_photos WHERE order_id=? AND deleted_at IS NULL").bind(params.id).all();return json({order,photos:photos.results||[]});}catch(error){return failure(error.message,error.status||500);}
 }
@@ -6,7 +6,7 @@ export async function onRequestPatch({request,env,params}){
  try{
   const actor=await requireOwner(request,env);assertOrigin(request);if(!env.ORDER_DB)return failure("Order database is not configured",503);
   const order=await env.ORDER_DB.prepare("SELECT * FROM orders WHERE id=?").bind(params.id).first();if(!order)return failure("Order not found",404);
-  const raw=await request.json();if(raw.paid_amount!==undefined||raw.verified_paid_paise!==undefined||raw.payment_status!==undefined||raw.quoted_total!==undefined)return failure("Use manual payment reconciliation to change payment records",400);
+  const raw=await readLimitedJson(request,8192);if(raw.paid_amount!==undefined||raw.verified_paid_paise!==undefined||raw.payment_status!==undefined||raw.quoted_total!==undefined)return failure("Use manual payment reconciliation to change payment records",400);
   const status=raw.status===undefined?order.status:clean(raw.status,30);if(!STAGES.includes(status))return failure("Invalid production stage",400);
   if(['ready','delivered'].includes(status)){
    const checklist=raw.review||JSON.parse(order.review_json||'{}');
