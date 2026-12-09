@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {imageInfo, photoExtension, safePreview} from '../functions/_lib/image-validation.js';
+import {imageInfo, photoExtension} from '../functions/_lib/image-validation.js';
+import {prepareJpegPreview} from '../functions/_lib/image-preview.js';
 import {fixture, giftBody, request, stubExternalServices} from './helpers/gift-fixture.mjs';
 import {onRequestPost as createOrder} from '../functions/api/orders.js';
 import {readLimitedText} from '../functions/_lib/security.js';
@@ -19,15 +20,19 @@ test('photographs require real bounded image headers and reject executable, SVG 
   }
   assert.equal(photoExtension(bomb,'image/jpeg'),null);
 });
-test('preview goes through a real image decoder and metadata-free JPEG encoder', async () => {
+test('worker preview parser strips metadata and rejects invalid marker boundaries', async () => {
   // APP1 represents metadata that must never survive in the customer derivative.
   const metadata = new TextEncoder().encode('Exif\0\0GPS-SYNTHETIC-TEST');
   const segment = new Uint8Array([255,225,0,metadata.length+2,...metadata]);
   const input = new Uint8Array([...photo.slice(0,2),...segment,...photo.slice(2)]);
-  const output = await safePreview(input,'image/jpeg');
+  const output = prepareJpegPreview(input);
   assert.equal(imageInfo(output,'image/jpeg').width,1);
   assert.equal(Buffer.from(output).includes(Buffer.from('GPS-SYNTHETIC-TEST')),false);
-  await assert.rejects(safePreview(new Uint8Array([255,216,255]),'image/jpeg'));
+  const lateMetadata=new Uint8Array([...photo.slice(0,-2),...segment,...photo.slice(-2)]);
+  assert.deepEqual(prepareJpegPreview(lateMetadata),photo);
+  const corruptSegment=segment.slice();corruptSegment[2]=255;corruptSegment[3]=255;
+  assert.throws(()=>prepareJpegPreview(new Uint8Array([...photo.slice(0,2),...corruptSegment,...photo.slice(2)])));
+  assert.throws(()=>prepareJpegPreview(new Uint8Array([255,216,255])));
 });
 test('streamed text and invalid encoding cannot bypass guest form byte limits', async () => {
   await assert.rejects(readLimitedText(new Request('http://localhost',{method:'POST',body:'x'.repeat(2001)}),2000), e=>e.status===413);

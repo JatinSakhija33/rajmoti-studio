@@ -35,7 +35,7 @@ Reviewed 9 December 2026. Classification applies to the inspected repository and
 | 29 | OTP brute force | Untested | Supabase Auth OTP, CAPTCHA and rate-limit configuration inaccessible. High-entropy gallery codes have expiry/revocation, live edge throttling unverified. |
 | 30 | AI prompt injection | Not applicable | Active vision intake processes bounded structured metrics. No natural-language agent with credentials/tool execution in the deployed application. |
 | 31 | XSS | Protected | React escapes customer strings and server gallery HTML uses escapeHtml. SEO structured data encodes `<`. Local chart style injection uses code-owned config. Semgrep and local ZAP found no exploitable XSS. Medium CSP warnings remain. |
-| 32 | Malicious uploads | Confirmed | Magic-prefix-only acceptance and unbounded intake were present. Structural image/dimension validation, streaming budgets and real preview decode/re-encode are added. Full immutable-original pixel validation remains open. |
+| 32 | Malicious uploads | Confirmed | Magic-prefix-only acceptance and unbounded intake were present. Structural image/dimension validation, streaming budgets, preview metadata filtering and a separate CPU-local full decode/re-encode tool are added. Remote full-pixel validation remains open. |
 | 33 | Environment/Git secrets | Protected | Frontend uses public configuration keys. Full-history scan passes after eight narrowly reviewed fingerprints. Firebase browser-key restrictions, secret-store inventory and rotation state remain unverified. |
 | 34 | SQL injection | Protected | D1 values use bound statements, PostgREST filters are encoded and dynamic SQL identifiers use format `%I`. Source review and scans found no confirmed SQL injection. |
 

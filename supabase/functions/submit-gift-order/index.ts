@@ -34,6 +34,7 @@ function value(form: FormData, key: string, max: number): string {
   return (typeof raw === "string" ? raw : "").trim().slice(0, max);
 }
 async function imageKind(file: File): Promise<{ type: string; ext: string } | null> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return null;
   const extension = photoExtension(await file.arrayBuffer(), file.type);
   return extension ? {type:file.type, ext:extension.slice(1)} : null;
 }

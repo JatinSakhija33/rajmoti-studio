@@ -8,7 +8,7 @@ Baseline main commit is `1853b125fa76eacb7d1ecc63a6c6c162bf10e78c`. Work is isol
 
 Baseline verification passed 68 application tests, TypeScript and Vite production build. A source/configuration archive was captured before changes. The archive contains no production database backup. All active attack exercises used synthetic local data.
 
-The intended Supabase projects were denied by the connected account. Its only listed project was unrelated and inactive. No changes were made to it. Cloudflare account configuration was unavailable. Benign production requests from this executor returned HTTP 403. This prevents verification of deployed schema, credentials, DNS/TLS settings, cache rules, rate limits, origin exposure and production runtime behavior.
+The intended Supabase projects were denied by the connected account. Its only listed project was unrelated and inactive. No changes were made to it. Cloudflare account configuration was unavailable. The browser fallback reached the Cloudflare sign-in screen and had no authenticated account session. Benign production requests from this executor returned HTTP 403. This prevents verification of deployed schema, credentials, DNS/TLS settings, cache rules, rate limits, origin exposure and production runtime behavior.
 
 ## Actual architecture
 
@@ -138,11 +138,13 @@ Public values include the Turnstile site key, Supabase URL/publishable key, `VIT
 
 **Impact.** Unsupported or oversized encodings could reach downstream image processing. Customer-facing derivatives could retain unnecessary metadata.
 
-**Remediation.** A shared structural validator checks MIME/signature, encoded dimensions, size/container constraints and supported formats, including owner TIFF. Original bytes remain private and immutable. Event previews pass through Photon WASM decoding and JPEG encoding with a four-megapixel cap, removing source metadata.
+**Remediation.** A shared structural validator checks MIME/signature, encoded dimensions, size/container constraints and supported formats, including owner TIFF. Original bytes remain private and immutable. Event JPEG previews receive bounded structural checks and removal of EXIF/XMP, ICC/IPTC and comment segments, including metadata between scan segments. The existing local Python tooling now includes a full Pillow decoder/re-encoder with orientation handling, single-frame checks and metadata-free derivatives. It preserves the source file and refuses to overwrite an existing output.
 
-**Regression.** Real synthetic JPEG fixtures replace invalid positive samples. Tests reject SVG, executables, truncation, huge dimensions and invalid encoding. A metadata-bearing input loses its synthetic GPS marker after re-encoding. Original archive bytes remain identical in lifecycle tests.
+**Regression.** Real synthetic JPEG fixtures replace invalid positive samples. Tests reject SVG, executables, truncation, huge dimensions and invalid encoding. A metadata-bearing input loses its synthetic GPS marker after worker metadata filtering and local Python re-encoding. Original archive bytes remain identical in lifecycle tests.
 
-**Remaining.** Structural validation cannot establish full pixel validity for large immutable originals, animated/multipage content or malicious decoder edge cases. A safely isolated full-original processing stage and realistic workerd resource measurements remain required before complete upload-sanitization acceptance.
+**Remaining.** Structural validation cannot establish full pixel validity for large immutable originals, animated/multipage content or malicious decoder edge cases. The local decoder is an explicit preprocessing command. It is not automatically connected to remote uploads. An isolated server-side validation stage remains required before complete upload-sanitization acceptance. A trial worker-side WASM decoder used 143.81 ms of Node CPU for a 1.92-megapixel JPEG on this executor. This exceeds the published free-tier request CPU allowance and provides a portability warning, without measuring actual workerd execution. That dependency was removed.
+
+Cloudflare documents a 10 ms CPU allowance on Workers Free and applies Workers quotas to Pages Functions. The final request path uses structural validation and metadata filtering. Full decoding runs in the existing local Python environment. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [Pages Functions pricing](https://developers.cloudflare.com/pages/functions/pricing/)
 
 ### F08 — Medium — Public enquiries accepted privileged workflow fields
 
@@ -183,9 +185,9 @@ Public values include the Turnstile site key, Supabase URL/publishable key, `VIT
 | Baseline application | 68 passed, typecheck/build passed |
 | Hardened native suite | 86 passed, zero failed/skipped |
 | PostgreSQL role tests | Complete source migration history, reproduction and repaired anonymous/customer/admin checks passed |
-| Python vision | 2 passed with Pillow 13.0.0 |
+| Python vision and sanitization | 4 passed with Pillow 13.0.0 |
 | TypeScript / Vite | Passed, existing bundle-size warnings remain |
-| Cloudflare Functions | Wrangler 4.94.0 compiled actual functions and WASM successfully |
+| Cloudflare Functions | Wrangler 4.94.0 compiled actual functions successfully |
 | Semgrep 1.188.0 | 83 rules, 246 files, zero findings with OWASP and local rules |
 | Gitleaks 8.30.1 | 301 historical commits scanned, zero untriaged findings after exact exceptions |
 | npm audit | Zero vulnerabilities in final audited lock |
@@ -198,12 +200,16 @@ Raw runs were kept outside the source tree. CI recreates reports and retains loc
 
 Gitleaks' eight exact historical exceptions cover four demo queue idempotency strings, one localStorage key, two fixed synthetic test signing fixtures and one Firebase public browser API key. The Firebase key's provider restrictions remain unverified. This is a public-client credential classification, with no claim that its Google API restrictions were verified. No history rewriting was performed.
 
+## Deployment integration observations
+
+The branch's GitHub security aggregate and the three existing verification workflows passed on commit `53aef67fb389df83f27af94e079ff55166b68802`. Cloudflare Pages reported a successful branch-preview build. A separate `Workers Builds: rajmoti-studio` integration reported failure. Its diagnostic link requires an authenticated Cloudflare account, so the cause and that integration's deployment configuration remain unverified. This check is separate from the successful Pages preview. Inspect it before production approval.
+
 ## Unresolved and untested components
 
 - Apply/rehearse the Supabase and D1 changes in the intended staging project after a recoverable backup. Local PostgreSQL execution provides source evidence, with live drift/version differences still possible.
 - Verify Cloudflare DNS, TLS mode, origin exposure, bypass/cache rules, Turnstile hostnames and free-tier rate controls in the actual account. Protect owner/Auth/gallery-code endpoints without blocking portfolio indexing or legitimate crawlers.
 - Configure and verify provider MFA, OTP/password throttling, signup/email confirmation, redirect allowlists and session policies. Existing owner passwords and historical admin role rows require account review.
-- Complete isolated decoding for large immutable originals and measure free-tier workerd CPU/memory use for new preview processing.
+- Connect the local full-decoding tool or another isolated validation stage to the remote upload lifecycle before claiming complete pixel validation. Benchmark the final parsers under realistic workerd concurrency.
 - Public enquiry INSERT remains an anonymous intake surface. Verify spam controls and provider quotas, and plan a server-verified CAPTCHA intake before claiming abuse-rate protection.
 - Complete durable R2 price/event auditing. Review retention/export access for the new audit table.
 - Review medium CSP warnings. The compatibility-preserving policy covers framing, base URI and objects. A strict script/style/source policy requires a browser-verified inventory of Turnstile, maps, Instagram, fonts, media and animations.

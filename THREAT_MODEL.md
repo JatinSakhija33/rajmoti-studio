@@ -24,7 +24,7 @@ flowchart TD
 | Browser to checkout | Price/quantity forgery, retries and stolen receipt | Canonical catalogue pricing, option validation, transactional writes, rechecked idempotency key, expiring order-bound HMAC grants | A stolen unexpired receipt remains a bearer capability |
 | Browser to owner API | Role spoofing, CSRF and IDOR | Verified Supabase user plus server role lookup, or signed Access JWT with issuer/audience/email checks, same-origin mutation checks | Password-only Supabase administrator access remains available |
 | Browser to Postgres | Direct REST bypass of dashboard | RLS with explicit administrator role and immutable audit metadata | Live policy drift cannot be measured without project access |
-| Browser to photo storage | Guessing keys, SVG payloads, excessive pixels | Private storage, authorization, byte/signature/dimension checks, bounded decoded previews | Immutable originals receive structural inspection, complete original pixel decoding remains deferred |
+| Browser to photo storage | Guessing keys, SVG payloads, excessive pixels | Private storage, authorization, byte/signature/dimension checks, bounded metadata-filtered previews and local full decoding | Immutable originals receive structural inspection, complete original pixel decoding remains deferred |
 | Browser to gallery | Code guessing, session theft, stale access | 128-bit random code, HttpOnly/Secure cookie, HMAC session, expiry and revocation checks | Live edge rate-limit rules remain unverified |
 | Worker to Google | OAuth state substitution, token theft and SSRF | Owner initiation, cookie-bound atomically consumed state, encrypted refresh data, fixed Google API hosts | Provider account scopes and production consent require account review |
 | Worker to D1 | Payment spoofing and competing writes | Customer UTR stays pending, owner bank confirmation, unique references and verified-sum triggers, audit events | Human reconciliation errors and privileged database operators |
@@ -34,7 +34,7 @@ flowchart TD
 
 1. A public signup directly calls the customer REST table. The historical source policies permit this. The new migration restores administrator predicates and removes broad staff policies.
 2. Two checkout submissions race with the same request key. Each return path must compare the persisted order before issuing credentials.
-3. A customer uploads a file with a JPEG prefix and malicious or enormous contents. Header inspection rejects truncated and oversized encodings. Customer-facing gallery previews are decoded and re-encoded within a four-megapixel budget. Large immutable originals require further decoder isolation before a full sanitization claim.
+3. A customer uploads a file with a JPEG prefix and malicious or enormous contents. Header inspection rejects truncated and oversized encodings. Customer-facing gallery previews receive structural checks within a four-megapixel budget and recognized metadata filtering. A separate local tool performs full decoding and re-encoding. Large immutable originals require further decoder isolation before a full sanitization claim.
 4. A forged UPI callback claims payment success. Customer payment APIs retain pending status and owner bank reconciliation is required.
 5. An attacker bypasses the React admin screen and calls APIs or PostgREST directly. API authorization and RLS operate independently of the screen.
 

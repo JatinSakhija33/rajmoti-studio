@@ -67,16 +67,3 @@ export function imageInfo(buffer, mime, maxPixels = 60_000_000) {
 export function photoExtension(buffer, mime) {
   try { return imageInfo(buffer,mime).extension; } catch { return null; }
 }
-
-/** Re-encode only bounded derivatives. Never copy EXIF, GPS or trailing payloads. */
-export async function safePreview(buffer, mime) {
-  const info = imageInfo(buffer,mime,4_000_000);
-  const {PhotonImage} = await import('@cf-wasm/photon');
-  let image;
-  try {
-    image = PhotonImage.new_from_byteslice(new Uint8Array(buffer));
-    if (image.get_width() !== info.width || image.get_height() !== info.height) throw invalid();
-    return image.get_bytes_jpeg(85);
-  } catch { throw invalid(); }
-  finally { image?.free(); }
-}

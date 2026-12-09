@@ -1,4 +1,4 @@
-import {safePreview} from "../../_lib/image-validation.js";
+import {prepareJpegPreview} from "../../_lib/image-preview.js";
 import { requireOwner, assertOrigin, json, failure, readLimitedJson, readLimitedFormData } from "../../_lib/security.js";
 import * as g from "../../_lib/event-galleries.js";
 import {expiration,retentionReport} from "../../_lib/event-recovery.js";
@@ -99,7 +99,7 @@ async function upload(request,env){
  if(!(file instanceof File)||!(preview instanceof File)||file.size<1||file.size>g.MAX_PHOTO||preview.size<1||preview.size>g.MAX_PREVIEW)throw g.fail("Choose a photo up to 10 MB and a preview up to 300 KB",413);
  const bytes=await file.arrayBuffer(),thumb=await preview.arrayBuffer();
  if(!g.validImage(bytes,file.type)||preview.type!=="image/jpeg"||!g.validImage(thumb,preview.type))throw g.fail("Invalid JPEG, PNG or WebP image",415);
- const sanitizedPreview=await safePreview(thumb,preview.type);
+ const sanitizedPreview=prepareJpegPreview(thumb);
  const hash=await g.sha256(bytes),key=g.assetKey(id,asset);
  let saved=await g.read(env,key);
  if(saved&&saved.data.sha256!==hash)throw g.fail("Upload ID already belongs to another photo",409);

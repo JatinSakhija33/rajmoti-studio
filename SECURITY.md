@@ -42,3 +42,14 @@ Keep privileged keys in deployment secrets. `VITE_*` values are public build inp
 Use least-privilege owner accounts and provider MFA. Review Supabase signup, email confirmation, OTP/password rate limits, session duration and redirect allowlists in the intended project. The application currently permits password-only administrator sessions. MFA enforcement remains an open deployment risk.
 
 See `SECURITY_AUDIT.md`, `SECURITY_TEST_MATRIX.md`, `THREAT_MODEL.md` and `INCIDENT_RESPONSE.md` for evidence, outstanding work and rollback procedures.
+
+## Local photo sanitization
+
+The existing Python toolchain can create a fully decoded, re-encoded derivative while retaining the original. This preprocessing command is separate from the remote upload lifecycle. Server uploads currently apply structural validation and preview metadata filtering.
+
+```sh
+python3 -m pip install -r genesis/vision/requirements.txt
+python3 genesis/vision/sanitize.py original.jpg sanitized-preview.jpg
+```
+
+The tool rejects multipage/animated content, unsupported formats and excessive bytes/pixels. Its output path must be separate and previously absent.

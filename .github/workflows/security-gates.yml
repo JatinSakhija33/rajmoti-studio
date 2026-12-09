@@ -25,7 +25,7 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
-      - name: Compile actual Cloudflare Functions including WASM
+      - name: Compile actual Cloudflare Functions
         run: npx --yes wrangler@4.94.0 pages functions build functions --outdir security-results/worker
       - name: Local photography and gifting browser regression
         run: |
