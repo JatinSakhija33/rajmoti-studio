@@ -65,7 +65,7 @@ export class OneDriveStorage extends ProviderHttp {
     return (await result.json()).id;
   }
   async findFile(parentId, name) {
-    if (!/^[a-f0-9-]{36}\.(original|preview|health)\.(jpg|png|webp|txt)$/.test(name))
+    if (!/^[a-f0-9-]{36}\.(original|preview|index|health)\.(jpg|png|webp|bin|txt)$/.test(name))
       throw providerError("Invalid generated filename", 400);
     const response = await this.request(
       this.base() +

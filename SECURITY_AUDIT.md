@@ -217,3 +217,20 @@ The branch's GitHub security aggregate and the three existing verification workf
 - Activate required-check protection for `Security gates / deployment-gate` and connect deployment approval to it. A workflow file alone cannot prevent a direct main push from triggering the current Cloudflare deployment integration.
 
 This audit establishes tested source improvements and reproducible security gates. Its results cover the stated scope and limitations.
+
+## Distributed delivery staging extension, 9 December 2026
+
+This extension remains in draft PR 32. Production migration, credentials, model approval and live provider benchmarks are pending. The original 34-check matrix remains the baseline for the commercial website.
+
+| Finding | Severity and evidence | Business impact | Remediation and regression |
+| --- | --- | --- | --- |
+| Native inference telemetry attempted outbound access | Medium privacy concern, automatic review stopped the first local CPU batch after ONNX Runtime attempted Microsoft telemetry | Execution metadata could leave a local-only processing boundary | Explicit telemetry disable before session creation. Linux benchmark additionally denies and verifies IPv4/IPv6 socket creation through seccomp. Offline guard test and complete rerun pass. The interrupted run is excluded from evidence |
+| New distributed uploads require atomic tenant capacity accounting | Preventive control for newly introduced ingestion | Duplicate or concurrent submissions could exceed the purchased photographer allowance | Tenant row locks, stable reservation reference and single-transaction catalogue/quota commit. Negative, duplicate and cross-tenant tests pass locally. True concurrent PostgreSQL regression is added to CI and its result must be checked before approval |
+| Client face embeddings are untrusted | High-impact trust boundary covered by preventive design and negative tests | A forged vector could otherwise discover private event photographs | Trusted matching intersects current existing guest asset grants, validates tenant/event/model/hash and publication, and creates a five-minute session-bound discovery reference. It creates no photo access grant. Tests include no-match, another event, revocation, consent and throttling |
+| Large candidate browser model exceeds experimental download budget | Medium availability/usability constraint, actual 260,694,151-byte AuraFace weight | Budget phones may incur slow downloads or memory pressure | Default 32 MiB budget rejects the model. Only an explicit localhost synthetic lab override permits it. Physical mobile tests, a smaller approved model and guest selfie activation remain pending |
+
+Private indexes, originals and pre-generated previews are private provider objects. Admin index ingestion streams provider verification into a bounded 9 MiB parser, validates all rows and same-event asset IDs, then commits through an audited server-only function. Quota reservation release after expiry requires verified provider cleanup. No automatic customer-object deletion is added.
+
+The private CPU fallback is a prepared artifact. Its production registry rejects unapproved models, and real Cloud Run IAM, model delivery, gateway invocation, deployment, billing and cross-instance replay behavior remain unverified. Face recognition accuracy requires consented labelled data and an independently recorded threshold. Model licences and hashes are preserved under `docs/genesis-models` and the registry. This work establishes no claim of complete application security.
+
+OSV also identified vulnerable older transitive AnyIO, certifi and idna versions allowed by the initial optional Python service requirements. The installed evaluation environment already used patched releases. Explicit pins now require AnyIO 4.16.0, certifi 2026.11.20 and idna 3.21 for reproducible service dependency selection. Native ZIP browser regression exposed Origin-null form behavior under no-referrer. A purpose-scoped, expiring HMAC form permit now preserves CSRF validation, private referrer handling and native streaming downloads.

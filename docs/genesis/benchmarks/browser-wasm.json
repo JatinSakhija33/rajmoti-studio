@@ -1,0 +1,46 @@
+{
+  "classification": "REAL_BROWSER_WASM_SYNTHETIC_INPUT",
+  "device": "Headless Chromium on execution host",
+  "physical_mobile_device": false,
+  "recognition_accuracy": null,
+  "externalRequests": [],
+  "results": [
+    {
+      "check": "consent",
+      "message": "Face-search consent is required"
+    },
+    {
+      "check": "default-model-budget",
+      "message": "This model exceeds the mobile download budget. Use a validated smaller model or an authorized fallback."
+    },
+    {
+      "check": "cold-inference",
+      "metrics": {
+        "runtime": "onnxruntime-web-1.31.1",
+        "provider": "wasm",
+        "detectorMs": 0,
+        "embeddingMs": 1405.7000000001863,
+        "totalMs": 8171.700000000186,
+        "webgpuDetected": true
+      },
+      "dimension": 512
+    },
+    {
+      "check": "warm-inference",
+      "metrics": {
+        "runtime": "onnxruntime-web-1.31.1",
+        "provider": "wasm",
+        "detectorMs": 0,
+        "embeddingMs": 1257.2999999998137,
+        "totalMs": 1260.2000000001863,
+        "webgpuDetected": true
+      },
+      "dimension": 512
+    }
+  ],
+  "cpu_wasm_parity": {
+    "cosine": 1.0,
+    "max_absolute_difference": 1.541338860988617e-07,
+    "input": "synthetic zero RGB crop"
+  }
+}

@@ -313,6 +313,7 @@ create table if not exists public.upload_sessions (
  filename text not null, mime text not null, created_by uuid,
  preview_sha256 text not null check(preview_sha256 ~ '^[a-f0-9]{64}$'),
  preview_bytes bigint not null check(preview_bytes between 1 and 307200),
+ preview_mime text not null default 'image/jpeg' check(preview_mime in ('image/jpeg','image/webp')),
  state text not null default 'prepared' check(state in ('prepared','transferring','verified','committed','failed')),
  provider_state jsonb, lease_token uuid, lease_until timestamptz,
  canonical_asset_id uuid,
@@ -351,7 +352,7 @@ begin
  on conflict(event_id,sha256) do nothing;
  select id into asset from public.event_media_assets where event_id=upload.event_id and sha256=upload.expected_sha256;
  insert into public.event_media_derivatives(id,event_id,asset_id,kind,recipe_version,private_object_key,bytes,mime)
- values(derivative,upload.event_id,asset,'thumbnail','guest-preview-v1:'||upload.preview_sha256,selected_provider||':'||upload.connection_id||':'||(p_preview->>'file_id'),(p_preview->>'bytes')::bigint,'image/jpeg')
+ values(derivative,upload.event_id,asset,'thumbnail','guest-preview-v1:'||upload.preview_mime||':'||upload.preview_sha256,selected_provider||':'||upload.connection_id||':'||(p_preview->>'file_id'),(p_preview->>'bytes')::bigint,upload.preview_mime)
  on conflict(event_id,asset_id,kind,recipe_version) do update set bytes=excluded.bytes returning id into derivative;
  insert into public.event_asset_locations(event_id,asset_id,provider,object_id,connection_id,provider_version,verified_at,verification_method,availability)
  values(upload.event_id,asset,selected_provider,p_original->>'file_id',upload.connection_id,p_original->>'version',now(),'readback_sha256','verified')
@@ -383,17 +384,17 @@ end $$;
 revoke all on function public.event_claim_upload_v2(uuid),public.event_release_upload_v2(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.event_claim_upload_v2(uuid),public.event_release_upload_v2(uuid,uuid) to service_role;
 -- Action RPCs keep each administrator change and its audit record atomic.
-create or replace function public.event_prepare_upload_v2(p_id uuid,p_event uuid,p_connection uuid,p_hash text,p_bytes bigint,p_filename text,p_mime text,p_preview_hash text,p_preview_bytes bigint)
+create or replace function public.event_prepare_upload_v2(p_id uuid,p_event uuid,p_connection uuid,p_hash text,p_bytes bigint,p_filename text,p_mime text,p_preview_hash text,p_preview_bytes bigint,p_preview_mime text default 'image/jpeg')
 returns boolean language plpgsql security definer set search_path='' as $$
 declare upload public.upload_sessions;
 begin
  if not public.has_role(auth.uid(),'admin') then raise exception 'Administrator required' using errcode='42501'; end if;
  if not exists(select 1 from public.event_projects where id=p_event and original_connection_id=p_connection and archive_folder_state='ready') then raise exception 'Storage setup is not ready'; end if;
  if p_id is null or p_filename is null or length(p_filename) not between 1 and 255 or p_mime not in ('image/jpeg','image/png','image/webp') then raise exception 'Invalid upload'; end if;
- insert into public.upload_sessions(id,event_id,connection_id,expected_sha256,expected_bytes,filename,mime,created_by,preview_sha256,preview_bytes)
- values(p_id,p_event,p_connection,p_hash,p_bytes,p_filename,p_mime,auth.uid(),p_preview_hash,p_preview_bytes) on conflict(id) do nothing;
+ insert into public.upload_sessions(id,event_id,connection_id,expected_sha256,expected_bytes,filename,mime,created_by,preview_sha256,preview_bytes,preview_mime)
+ values(p_id,p_event,p_connection,p_hash,p_bytes,p_filename,p_mime,auth.uid(),p_preview_hash,p_preview_bytes,p_preview_mime) on conflict(id) do nothing;
  select * into upload from public.upload_sessions where id=p_id;
- if (upload.event_id,upload.connection_id,upload.expected_sha256,upload.expected_bytes,upload.mime,upload.preview_sha256,upload.preview_bytes) is distinct from (p_event,p_connection,p_hash,p_bytes,p_mime,p_preview_hash,p_preview_bytes) then raise exception 'Request reference already used' using errcode='23505'; end if;
+ if (upload.event_id,upload.connection_id,upload.expected_sha256,upload.expected_bytes,upload.mime,upload.preview_sha256,upload.preview_bytes,upload.preview_mime) is distinct from (p_event,p_connection,p_hash,p_bytes,p_mime,p_preview_hash,p_preview_bytes,p_preview_mime) then raise exception 'Request reference already used' using errcode='23505'; end if;
  return true;
 end $$;
 create or replace function public.event_review_assets_v2(p_event uuid,p_assets uuid[],p_state text)
@@ -419,8 +420,8 @@ begin
  insert into public.event_delivery_audit(event_id,actor_id,action,detail) values(p_event,auth.uid(),'publication_state',jsonb_build_object('state',p_state));
  return jsonb_build_object('id',project.id,'public_code',project.public_code,'publication_state',project.publication_state,'version',project.version);
 end $$;
-revoke all on function public.event_prepare_upload_v2(uuid,uuid,uuid,text,bigint,text,text,text,bigint),public.event_review_assets_v2(uuid,uuid[],text),public.event_set_publication_v2(uuid,bigint,text) from public,anon;
-grant execute on function public.event_prepare_upload_v2(uuid,uuid,uuid,text,bigint,text,text,text,bigint),public.event_review_assets_v2(uuid,uuid[],text),public.event_set_publication_v2(uuid,bigint,text) to authenticated;
+revoke all on function public.event_prepare_upload_v2(uuid,uuid,uuid,text,bigint,text,text,text,bigint,text),public.event_review_assets_v2(uuid,uuid[],text),public.event_set_publication_v2(uuid,bigint,text) from public,anon;
+grant execute on function public.event_prepare_upload_v2(uuid,uuid,uuid,text,bigint,text,text,text,bigint,text),public.event_review_assets_v2(uuid,uuid[],text),public.event_set_publication_v2(uuid,bigint,text) to authenticated;
 create or replace function public.event_throttle_connection_v2(p_connection uuid,p_seconds bigint)
 returns boolean language plpgsql security invoker set search_path='' as $$ begin
  if p_seconds is null or p_seconds<1 then raise exception 'Invalid cooldown'; end if;

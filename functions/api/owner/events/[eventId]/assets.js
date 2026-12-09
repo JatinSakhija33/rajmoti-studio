@@ -44,6 +44,8 @@ export async function onRequestPost({ request, env, params }) {
       throw deliveryError(
         "Use a supported original up to 10 MB and a processed JPEG preview up to 300 KB.",
       );
+    if (body.previewMime && !["image/jpeg", "image/webp"].includes(body.previewMime))
+      throw deliveryError("Use a processed JPEG or WebP preview.");
     const project = (
       await owner.request(
         "event_projects?id=eq." +
@@ -53,17 +55,21 @@ export async function onRequestPost({ request, env, params }) {
     )[0];
     if (!project?.original_connection_id || project.archive_folder_state !== "ready")
       throw deliveryError("Choose private storage and finish its folder setup first.", 409);
-    await owner.rpc("event_prepare_upload_v2", {
-      p_id: operationId,
-      p_event: id,
-      p_connection: project.original_connection_id,
-      p_hash: body.sha256,
-      p_bytes: body.bytes,
-      p_filename: body.filename,
-      p_mime: body.mime,
-      p_preview_hash: body.previewSha256,
-      p_preview_bytes: body.previewBytes,
-    });
+    await owner.rpc(
+      env.GENESIS_QUOTAS_ENABLED === "true" ? "event_prepare_upload_v3" : "event_prepare_upload_v2",
+      {
+        p_id: operationId,
+        p_event: id,
+        p_connection: project.original_connection_id,
+        p_hash: body.sha256,
+        p_bytes: body.bytes,
+        p_filename: body.filename,
+        p_mime: body.mime,
+        p_preview_hash: body.previewSha256,
+        p_preview_bytes: body.previewBytes,
+        p_preview_mime: body.previewMime || "image/jpeg",
+      },
+    );
     return json(
       { uploadId: operationId, statusUrl: "/api/owner/events/" + id + "/uploads/" + operationId },
       201,

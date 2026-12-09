@@ -119,7 +119,7 @@ export function checkedMetadata(item) {
     mime: item.mimeType || item.file?.mimeType || "application/octet-stream",
     version: String(item.version || item.eTag || ""),
     etag: item.eTag || null,
-    parents: item.parents || [],
+    parents: item.parents || (item.parentReference?.id ? [item.parentReference.id] : []),
     folder: !!item.folder || item.mimeType === "application/vnd.google-apps.folder",
     trashed: !!item.trashed,
   };

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Rajmoti private guest delivery",
-    "version": "0.1.0",
-    "description": "Gated guest and empty-event slice. Staging access and live provider benchmarks pending. Full owner upload/client and Flutter contract coverage remains a later slice."
+    "version": "0.3.0",
+    "description": "Gated private event and guest delivery contract. Schema rehearsal, provider benchmarks and real mobile recognition acceptance pending."
   },
   "servers": [
     {
@@ -304,6 +304,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Optional five-minute face-discovery reference bound to this guest session. Cursor is bound to the same reference."
           }
         ],
         "responses": {
@@ -803,6 +813,353 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/guest/search": {
+      "post": {
+        "summary": "Filter already authorized photographs by a face query",
+        "description": "Explicit consent and approved calibrated model required. Returns a five-minute session-bound search reference and count. Returns no scores, vectors or provider metadata. Browser embeddings create no grants.",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "consent",
+                  "consentVersion",
+                  "modelId",
+                  "modelSha256",
+                  "preprocessing",
+                  "embedding"
+                ],
+                "properties": {
+                  "consent": {
+                    "const": true
+                  },
+                  "consentVersion": {
+                    "const": "face-search-v1"
+                  },
+                  "modelId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "modelSha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "preprocessing": {
+                    "type": "string"
+                  },
+                  "embedding": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1024,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/guest/downloads": {
+      "post": {
+        "summary": "Prepare or stream a bounded selected-photo ZIP",
+        "description": "Same-origin JSON {assetIds,prepare:true} returns a 60-second CSRF permit. Native multipart form supplies assetIds JSON and permit, binding session/event/publication/selection. Ordinary JSON {assetIds} streams the ZIP with strict Origin validation. Every asset is authorized before provider reads. Native form preserves no-referrer and avoids whole-archive browser buffering.",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized binary response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["assetIds"],
+                "properties": {
+                  "assetIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "prepare": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["assetIds", "permit"],
+                "properties": {
+                  "assetIds": {
+                    "type": "string",
+                    "description": "JSON-encoded UUID array, maximum five unique assets"
+                  },
+                  "permit": {
+                    "type": "string",
+                    "maxLength": 160
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/owner/events/{eventId}/index-uploads": {
+      "post": {
+        "summary": "Prepare a bounded private index upload and quota reservation",
+        "description": "Administrator authentication, exact Origin, private event/tenant binding and approved model required. Index maximum 9 MiB and 4096 float32 face rows. Server checks provider bytes, integrity and canonical same-event asset IDs. Gates default off.",
+        "security": [
+          {
+            "ownerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "eventId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/api/owner/events/{eventId}/indexes": {
+      "post": {
+        "summary": "Register an existing verified private index object",
+        "description": "Administrator authentication, exact Origin, private event/tenant binding and approved model required. Index maximum 9 MiB and 4096 float32 face rows. Server checks provider bytes, integrity and canonical same-event asset IDs. Gates default off.",
+        "security": [
+          {
+            "ownerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "eventId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/api/owner/genesis": {
+      "get": {
+        "summary": "Read infrastructure diagnostics",
+        "description": "Gated real schema records plus explicit disconnected states. No credentials or simulated health.",
+        "security": [
+          {
+            "ownerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        }
+      },
+      "post": {
+        "summary": "Configure photographer quota and processing preferences",
+        "description": "Administrator, same-origin and schema gate required. Audited changes. Spending and cloud fields record intent and activate no cloud infrastructure.",
+        "security": [
+          {
+            "ownerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
           }
         }
       }

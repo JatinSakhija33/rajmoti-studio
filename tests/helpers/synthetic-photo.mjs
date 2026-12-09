@@ -5,3 +5,10 @@ export const syntheticJpeg = new Uint8Array(
     "base64",
   ),
 );
+
+export const syntheticWebP = new Uint8Array(
+  Buffer.from(
+    "UklGRjAAAABXRUJQVlA4ICQAAABQAQCdASoIAAYAAUAiJZgABYwAAP7xTS//+LQ/t5/wa0RAAAA=",
+    "base64",
+  ),
+);

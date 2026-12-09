@@ -12,6 +12,36 @@ let cursor = null,
   retryUntil = 0,
   prepared = null;
 const seen = new Set();
+const selected = new Set();
+const selectionForm = document.querySelector("#selection-download");
+selectionForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!selected.size) return;
+  const ids = [...selected];
+  const button = selectionForm.querySelector("button");
+  button.disabled = true;
+  try {
+    const response = await api("/api/guest/downloads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assetIds: ids, prepare: true }),
+    });
+    const body = await response.json();
+    selectionForm.elements.assetIds.value = JSON.stringify(ids);
+    selectionForm.elements.permit.value = body.permit;
+    HTMLFormElement.prototype.submit.call(selectionForm);
+  } catch (error) {
+    showError(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+function updateSelection() {
+  if (!selectionForm) return;
+  selectionForm.hidden = !selected.size;
+  document.querySelector("#selection-count").textContent = selected.size + " selected (up to five)";
+}
+
 async function api(url, options) {
   if (Date.now() < retryUntil)
     throw Error("The provider is busy. Retry after the indicated delay.");
@@ -105,6 +135,23 @@ function card(item, downloadsEnabled) {
   label.textContent = item.name;
   article.append(image, label);
   if (downloadsEnabled && item.downloadUrl) {
+    const select = document.createElement("label"),
+      checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.setAttribute("aria-label", "Select " + item.name);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) {
+        if (selected.size >= 5) {
+          checkbox.checked = false;
+          showError(Error("Choose up to five photographs per ZIP."));
+          return;
+        }
+        selected.add(item.assetId);
+      } else selected.delete(item.assetId);
+      updateSelection();
+    });
+    select.append(checkbox, document.createTextNode(" Select"));
+    article.append(select);
     const actions = document.createElement("div");
     actions.className = "actions";
     const download = document.createElement("a");
@@ -134,6 +181,8 @@ async function loadPage(reset = false) {
     if (reset) {
       photos.replaceChildren();
       seen.clear();
+      selected.clear();
+      updateSelection();
     }
     invitation.hidden = true;
     gallery.hidden = false;

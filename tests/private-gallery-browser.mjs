@@ -56,6 +56,16 @@ try {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/admin");
   await page.goto(base + "/admin/events");
+  await page.getByRole("button", { name: "Infrastructure & processing" }).click();
+  await page
+    .getByText("Infrastructure configuration awaits schema and staging validation.", {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(await page.getByRole("button", { name: "Add photographer quota" }).count(), 0);
+  report.push(
+    "Admin diagnostics show deferred configuration without simulated health or enabled controls",
+  );
   const workspace = page.getByRole("region", { name: "Private provider event workspace" });
   await workspace.getByLabel("Event name", { exact: true }).fill("Synthetic private family event");
   await workspace.getByRole("button", { name: "Create event & permanent QR" }).click();
@@ -148,6 +158,9 @@ try {
   assert.equal(download.suggestedFilename(), "synthetic.jpg");
   await download.saveAs(resolve(out, "synthetic-download.jpg"));
   report.push("On-demand download returns attachment through the authorized backend");
+  await guestPage.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: undefined });
+  });
   await guestPage.getByRole("button", { name: "Share", exact: true }).first().click();
   await guestPage.getByText(/File sharing is unavailable/).waitFor();
   assert.equal(await guestPage.getByRole("link", { name: "Download", exact: true }).count(), 24);
@@ -165,6 +178,24 @@ try {
   await guestPage.getByRole("button", { name: "Share file", exact: true }).click();
   assert.equal((await guestPage.evaluate(() => window.__sharedFile)).size, syntheticJpeg.length);
   report.push("Supported file sharing uses a fresh second tap and the authorized file");
+  const selection = guestPage.locator('.photo input[type="checkbox"]');
+  await selection.nth(0).check();
+  await selection.nth(1).check();
+  const zipResponse = guestPage.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/guest/downloads") &&
+      response.request().headers()["content-type"]?.startsWith("multipart/form-data"),
+  );
+  const zipPromise = guestPage.waitForEvent("download").catch(() => null);
+  await guestPage.getByRole("button", { name: "Download selected ZIP" }).click();
+  const archiveResponse = await zipResponse;
+  if (archiveResponse.status() !== 200)
+    throw Error("ZIP response " + archiveResponse.status() + " " + (await archiveResponse.text()));
+  const zip = await zipPromise;
+  assert.ok(zip, "The selected archive must trigger a browser download");
+  assert.match(zip.suggestedFilename(), /\.zip$/);
+  await zip.saveAs(resolve(out, "synthetic-selection.zip"));
+  report.push("Multi-select streams an authorized ZIP through a native form download");
   await guestPage.getByRole("button", { name: "Load more photographs" }).click();
   await guestPage.waitForFunction(() => document.querySelectorAll(".photo").length === 27);
   report.push("Second cursor page adds the final three authorized assets without duplicates");

@@ -20,7 +20,9 @@ export async function putAndVerify(
       });
       await saveSession(session);
     }
-    const step = storage.getCapabilities().chunkMultiple * 5;
+    const step =
+      storage.getCapabilities().chunkMultiple *
+      (storage.getCapabilities().chunkRequestMultiple || 5);
     let start = 0;
     // Retrying from zero is an idempotent range overwrite in a still-open upload session.
     let current = await storage.inspectUpload(session);

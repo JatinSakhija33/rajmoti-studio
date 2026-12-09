@@ -41,3 +41,11 @@ flowchart TD
 ## Availability and operating limits
 
 The free Cloudflare edge, Supabase Auth, Google OAuth, browser and advisory feeds are independent dependencies. HTTP/2 handling, HTTP parsing, origin exposure, account quotas, bot controls and OTP protections require provider configuration evidence. No production stress testing was performed.
+
+## Distributed face discovery extension
+
+Browser tensors and vectors are attacker-controlled inputs. Private face indexes and photo authorization stay server-side. A face score filters only previously authorized asset grants. Event publication, tenant/model binding, current guest access, rate budgets and integrity checks are revalidated on the server. Expiring search references bind subsequent pagination to the same guest session. No browser query grants access to photographs.
+
+Private provider IDs are mapped to canonical asset IDs and remain in trusted storage. Stable QR codes contain a public event code only. The optional B2 adapter is restricted to an official HTTPS endpoint, existing private bucket and tenant namespace. No provider key or upload capability is returned to clients.
+
+Compromise of a service-role binding, encryption key or approved inference service is a privileged boundary risk. Keep cloud IAM private and separate from guest authentication. A single-instance replay cache cannot provide cross-instance replay guarantees. The prepared fallback has no active gateway invocation or production deployment. Model weight distribution, physical-device performance, labelled recognition accuracy and real provider capacity require separate acceptance evidence.

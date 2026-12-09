@@ -1,4 +1,5 @@
 import { deliveryError, uuid } from "./event-catalogue.js";
+import { B2Storage } from "./providers/b2.js";
 import { DriveStorage } from "./providers/drive.js";
 import { OneDriveStorage } from "./providers/onedrive.js";
 import { providerError, retrySeconds } from "./providers/common.js";
@@ -132,6 +133,29 @@ export async function connectionToken(env, catalogue, connection) {
 }
 export async function storageForLocation(env, catalogue, location) {
   // R2 never activates because a binding happens to be present, or as an error fallback.
+  if (location.provider === "b2") {
+    if (env.MANAGED_B2_ENABLED !== "true")
+      throw deliveryError(
+        "Managed Backblaze storage awaits account validation and cost approval.",
+        503,
+      );
+    const connection = await catalogue.connection(location.connection_id);
+    if (connection.provider !== "b2")
+      throw deliveryError("Storage location does not match its account.", 503);
+    const credentials = await openTokens(
+      env,
+      "b2:" + uuid(connection.id),
+      connection.encrypted_tokens,
+    );
+    return new B2Storage({
+      endpoint: connection.capabilities.endpoint,
+      bucket: connection.drive_id,
+      tenantId: connection.root_id,
+      accessKeyId: credentials.accessKeyId,
+      secretAccessKey: credentials.secretAccessKey,
+      onThrottle: (seconds) => catalogue.throttle(connection.id, seconds),
+    });
+  }
   if (!["drive", "onedrive"].includes(location.provider))
     throw deliveryError("This delivery location needs an explicit measured storage decision.", 503);
   const connection = await catalogue.connection(location.connection_id);

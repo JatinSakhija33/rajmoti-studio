@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { resolve, extname, sep } from "node:path";
 import { privateDeliveryFixture } from "./private-delivery-fixture.mjs";
 import { privateDriveHttp } from "./private-drive-http.mjs";
+import * as genesis from "../../functions/api/owner/genesis.js";
 import * as ownerEvents from "../../functions/api/owner/events.js";
 import * as connections from "../../functions/api/owner/storage-connections.js";
 import * as assets from "../../functions/api/owner/events/[eventId]/assets.js";
@@ -15,6 +16,7 @@ import * as publicEvent from "../../functions/e/[publicCode].js";
 import * as matches from "../../functions/api/guest/matches.js";
 import * as session from "../../functions/api/guest/session.js";
 import * as preview from "../../functions/api/guest/assets/[assetId]/preview.js";
+import * as downloads from "../../functions/api/guest/downloads.js";
 import * as download from "../../functions/api/guest/assets/[assetId]/download.js";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 export async function privateGalleryServer() {
@@ -24,6 +26,8 @@ export async function privateGalleryServer() {
   globalThis.fetch = provider.fetcher;
   const dist = resolve(root, process.env.SECURITY_DIST_DIR || "security-results/browser-dist");
   const routes = [
+    [/^\/api\/owner\/genesis$/, genesis, []],
+    [/^\/api\/guest\/downloads$/, downloads, []],
     [/^\/api\/owner\/events$/, ownerEvents, []],
     [/^\/api\/owner\/storage-connections$/, connections, []],
     [/^\/api\/owner\/events\/([^/]+)\/assets$/, assets, ["eventId"]],

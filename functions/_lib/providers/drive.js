@@ -105,7 +105,7 @@ export class DriveStorage extends ProviderHttp {
   }
   async findFile(parentId, name) {
     fileId(parentId);
-    if (!/^[a-f0-9-]{36}\.(original|preview|health)\.(jpg|png|webp|txt)$/.test(name))
+    if (!/^[a-f0-9-]{36}\.(original|preview|index|health)\.(jpg|png|webp|bin|txt)$/.test(name))
       throw providerError("Invalid generated filename", 400);
     const query = new URLSearchParams({
       q: "'" + parentId + "' in parents and name='" + name + "' and trashed=false",

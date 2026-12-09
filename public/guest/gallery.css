@@ -119,3 +119,15 @@ input:focus-visible {
     flex-direction: column;
   }
 }
+
+.photo input[type="checkbox"] {
+  width: auto;
+  margin: 8px;
+}
+#selection-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  max-width: none;
+}

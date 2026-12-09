@@ -63,3 +63,19 @@ Reviewed 9 December 2026. Classification applies to the inspected repository and
 - `tests/gift-browser.mjs` drives the normal customer and owner screens. Authentication and external database services are synthetic. Real Cloudflare Pages/D1/R2 deployment behavior requires staging confirmation.
 
 The CI aggregate job blocks when any required suite fails. Repository branch-rule enforcement and Cloudflare's relationship to that check remain deployment prerequisites.
+
+## Distributed delivery additions
+
+| Boundary | Regression coverage | Environment |
+| --- | --- | --- |
+| Tenant reservation, duplicate completion and capacity | `tests/genesis-search.test.mjs`, `scripts/genesis/test_quota_concurrency.py` | Real SQL in local disposable PGlite, true PostgreSQL concurrency scheduled in CI |
+| Private shard registration and native chunk upload | Same-event asset set, private root, actual checksum, model binding, actor role, quota commit | Actual handlers and SQL with mocked Drive HTTP |
+| Face discovery and result pagination | Consent, calibration gates, scoped sessions, no match, foreign asset, revoked access, per-guest and tenant budgets | Actual trusted matcher and SQL with synthetic vectors |
+| B2 optional adapter | SigV4 signing, private ACL, namespace traversal rejection and multipart recovery | Mocked official HTTP boundary, no live account |
+| Browser inference | Consent rejection, budget rejection, verified weights, CPU/WASM parity, no external request | Actual localhost WASM on headless Chromium, synthetic input |
+| Python image processing | Metadata-free WebP, existing JPEG derivatives and cache recovery | Python 3.13 locally, 3.12/3.13 CI matrix |
+| Local-only inference boundary | Native ORT telemetry disable and seccomp socket denial | Completed offline CPU benchmark and subprocess regression |
+| Multi-photo downloads | Entire selection authorized before provider reads, stream errors, safe ZIP names, native download | Native tests plus browser checks |
+| Existing portfolio and gifting | Existing 13 browser checks, authoritative UPI/checkout/admin regressions | Local browser with synthetic external services |
+
+Live Drive and OneDrive concurrency, physical phones, actual Asus i5, consented recognition precision/recall, cloud IAM deployment, production schema drift, existing tenant usage backfill and automated retention cleanup remain untested. See `docs/genesis/ENGINEERING_LEDGER.md` for verified run results.

@@ -2,6 +2,7 @@ import { ownerCatalogue, EventCatalogue, uuid, deliveryError } from "./event-cat
 import { storageForLocation, openTokens, sealTokens } from "./storage-connections.js";
 import { verifyReadback } from "./provider-ingest.js";
 import { imageInfo } from "./image-validation.js";
+import { assertPrivateWebPPreview } from "./webp-preview.js";
 import { prepareJpegPreview } from "./image-preview.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 const digest = (bytes) =>
@@ -63,6 +64,11 @@ export async function withUploadLease(upload, env, action) {
   }
 }
 function variantDetails(session, variant) {
+  if(session.upload_kind==='index'){
+    if(variant!=='index')throw deliveryError('Use the index upload variant');
+    return {bytes:Number(session.expected_bytes),mime:'application/octet-stream',hash:session.expected_sha256,extension:'.bin'};
+  }
+
   if (variant === "original")
     return {
       bytes: Number(session.expected_bytes),
@@ -73,9 +79,9 @@ function variantDetails(session, variant) {
   if (variant === "preview")
     return {
       bytes: Number(session.preview_bytes),
-      mime: "image/jpeg",
+      mime: session.preview_mime || "image/jpeg",
       hash: session.preview_sha256,
-      extension: ".jpg",
+      extension: session.preview_mime === "image/webp" ? ".webp" : ".jpg",
     };
   throw deliveryError("Invalid upload variant");
 }
@@ -137,6 +143,14 @@ export async function inspectVariant(upload, variant, state, save, initialize = 
       : 0;
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > details.bytes)
     throw deliveryError("Invalid provider progress.", 502);
+  if (
+    initialize &&
+    offset === details.bytes &&
+    storage.getCapabilities().requiresExplicitComplete
+  ) {
+    const metadata = await storage.finishUpload(transfer);
+    return { complete: true, offset, metadata, details };
+  }
   return { complete: false, offset, transfer, details };
 }
 export async function readChunk(request, length, max) {
@@ -184,7 +198,13 @@ export async function verifyUploadedVariant(upload, result, variant) {
     size: verified.bytes,
     tail: verified.tail,
   });
-  if (variant === "preview" && digest(prepareJpegPreview(verified.head)) !== verified.sha256)
+  if (variant === "preview" && details.mime === "image/webp")
+    assertPrivateWebPPreview(verified.head);
+  if (
+    variant === "preview" &&
+    details.mime === "image/jpeg" &&
+    digest(prepareJpegPreview(verified.head)) !== verified.sha256
+  )
     throw deliveryError("Regenerate this preview without sensitive metadata.", 415);
   return { file_id: metadata.id, bytes: details.bytes, version: metadata.version };
 }

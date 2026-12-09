@@ -26,7 +26,12 @@ export async function guestContext(request, env, catalogue = new EventCatalogue(
 }
 export async function listGuestMatches(request, env, catalogue = new EventCatalogue(env)) {
   const { hash, context } = await guestContext(request, env, catalogue);
-  const raw = new URL(request.url).searchParams.get("cursor");
+  const parameters = new URL(request.url).searchParams;
+  const raw = parameters.get("cursor");
+  const search = parameters.get("search");
+  if (search && !/^[a-f0-9]{64}$/.test(search)) throw deliveryError("Invalid search reference");
+  const searchHash = search ? await hashSecret(search) : null;
+  const cursorBinding = searchHash ? "." + searchHash : "";
   let after = null;
   if (raw) {
     if (raw.length > 240) throw deliveryError("Invalid gallery cursor");
@@ -38,19 +43,22 @@ export async function listGuestMatches(request, env, catalogue = new EventCatalo
       !(await verify(
         env,
         "guest-cursor",
-        hash + "." + context.event_id + "." + parts[0] + "." + parts[1],
+        hash + "." + context.event_id + "." + parts[0] + "." + parts[1] + cursorBinding,
         parts[2],
       ))
     )
       throw deliveryError("Gallery changed. Start again.", 409);
     after = uuid(parts[0]);
   }
-  const result = await catalogue.rpc("event_guest_matches_v2", {
-    p_hash: hash,
-    p_after: after,
-    p_limit: 25,
-    p_version: context.access_version,
-  });
+  const result = await catalogue.rpc(
+    searchHash ? "event_face_search_matches_v3" : "event_guest_matches_v2",
+    {
+      p_hash: hash,
+      p_after: after,
+      p_limit: 25,
+      ...(searchHash ? { p_token: searchHash } : { p_version: context.access_version }),
+    },
+  );
   if (!result) throw deliveryError("This guest session ended.", 403);
   const items = result.items.slice(0, 24).map((a) => ({
     assetId: a.id,
@@ -73,7 +81,7 @@ export async function listGuestMatches(request, env, catalogue = new EventCatalo
       (await signature(
         env,
         "guest-cursor",
-        hash + "." + context.event_id + "." + last + "." + version,
+        hash + "." + context.event_id + "." + last + "." + version + cursorBinding,
       ));
   }
   return {

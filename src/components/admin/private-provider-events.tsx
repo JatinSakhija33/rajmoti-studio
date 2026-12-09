@@ -1,3 +1,5 @@
+import { PrivateIndexUpload } from "./private-index-upload";
+import { GenesisDiagnostics } from "./genesis-diagnostics";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -52,6 +54,7 @@ async function uploadChunks(
     bytes: original.size,
     sha256: queued.sha256,
     previewBytes: thumbnail.size,
+    previewMime: thumbnail.type,
     previewSha256: await hashEventFile(thumbnail),
   });
   const status = await api<{
@@ -65,7 +68,7 @@ async function uploadChunks(
   if (
     !Number.isSafeInteger(status.chunkBytes) ||
     status.chunkBytes < 262144 ||
-    status.chunkBytes > 2 * 1024 * 1024
+    status.chunkBytes > 8 * 1024 * 1024
   )
     throw Error("Invalid upload chunk configuration.");
   const { data } = await supabase.auth.getSession();
@@ -101,7 +104,7 @@ async function uploadChunks(
   }
   return api<{ assetId: string }>(prepared.statusUrl, {});
 }
-async function preview(file: File) {
+async function preview(file: File, mime = "image/webp") {
   const image = await createImageBitmap(file);
   try {
     const ratio = Math.min(1, 480 / Math.max(image.width, image.height)),
@@ -115,8 +118,22 @@ async function preview(file: File) {
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(
-        (value) => (value ? resolve(value) : reject(Error("Preview failed."))),
-        "image/jpeg",
+        (value) => {
+          if (!value) {
+            reject(Error("Preview failed."));
+            return;
+          }
+          if (value.type === mime) {
+            resolve(value);
+            return;
+          }
+          canvas.toBlob(
+            (jpeg) => (jpeg ? resolve(jpeg) : reject(Error("Preview failed."))),
+            "image/jpeg",
+            0.8,
+          );
+        },
+        mime,
         0.8,
       ),
     );
@@ -263,6 +280,7 @@ export function PrivateProviderEvents() {
   if (!enabled) return null;
   return (
     <section className="studio-panel space-y-4" aria-label="Private provider event workspace">
+      <GenesisDiagnostics />
       <header>
         <h2 className="font-display text-2xl">Private provider delivery</h2>
         <p className="text-sm text-muted-foreground">
@@ -438,10 +456,22 @@ export function PrivateProviderEvents() {
                           "This browser pilot accepts files up to 10 MB. Larger-file ingestion is awaiting staging validation.",
                         );
                       setNotice("Processing " + file.name);
-                      const queued = await prepareQueuedUpload(event.id, file);
-                      const thumbnail = new File([await preview(file)], "preview.jpg", {
-                        type: "image/jpeg",
-                      });
+                      let queued = await prepareQueuedUpload(event.id, file);
+                      if (queued.state === "verified" && queued.assetId) continue;
+                      const encodedPreview = await preview(
+                        file,
+                        queued.previewMime || "image/jpeg",
+                      );
+                      queued = {
+                        ...queued,
+                        previewMime: encodedPreview.type as "image/jpeg" | "image/webp",
+                      };
+                      await updateQueuedUpload(queued, queued.state);
+                      const thumbnail = new File(
+                        [encodedPreview],
+                        encodedPreview.type === "image/webp" ? "preview.webp" : "preview.jpg",
+                        { type: encodedPreview.type },
+                      );
                       try {
                         const result = await uploadChunks(event.id, queued, file, thumbnail);
                         await updateQueuedUpload(queued, "verified", result.assetId);
@@ -469,6 +499,10 @@ export function PrivateProviderEvents() {
                     );
                   });
                 }}
+              />
+              <PrivateIndexUpload
+                eventId={event.id}
+                ready={event.archive_folder_state === "ready"}
               />
             </div>
           )}

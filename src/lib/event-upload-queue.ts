@@ -7,6 +7,7 @@ export type QueuedEventUpload = {
   bytes: number;
   state: "waiting" | "verified" | "failed" | "expired";
   createdAt: number;
+  previewMime?: "image/jpeg" | "image/webp";
   assetId?: string;
 };
 function openQueue(): Promise<IDBDatabase> {
@@ -81,6 +82,7 @@ export async function prepareQueuedUpload(eventId: string, file: File): Promise<
     eventId,
     requestId: crypto.randomUUID(),
     createdAt: Date.now(),
+    previewMime: "image/webp",
     sha256,
     name: file.name,
     bytes: file.size,
