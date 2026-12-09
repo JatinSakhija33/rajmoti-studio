@@ -11,6 +11,7 @@ on:
       - 'src/routes/admin.ai-studio.tsx'
       - 'src/components/admin/event-vision.tsx'
       - 'docs/event-v2/**'
+      - 'docs/private-delivery/**'
       - '.github/workflows/verify-event-v2.yml'
 permissions:
   contents: read
@@ -63,4 +64,4 @@ jobs:
       PGPASSWORD: disposable-ci-only
     steps:
       - uses: actions/checkout@v4
-      - run: psql -v ON_ERROR_STOP=1 -f docs/event-v2/test-bootstrap.sql -f docs/event-v2/schema-candidate.sql -f docs/event-v2/test-constraints.sql
+      - run: psql -v ON_ERROR_STOP=1 -f docs/event-v2/test-bootstrap.sql -f docs/event-v2/schema-candidate.sql -f docs/event-v2/test-constraints.sql -f docs/private-delivery/schema-rehearsal.sql -f docs/private-delivery/schema-rehearsal.sql

@@ -1,0 +1,199 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { privateGalleryServer } from "./helpers/private-gallery-server.mjs";
+import { role } from "./helpers/private-delivery-fixture.mjs";
+import { sealTokens } from "../functions/_lib/storage-connections.js";
+import { hashSecret } from "../functions/_lib/event-catalogue.js";
+import { syntheticJpeg } from "./helpers/synthetic-photo.mjs";
+const fixture = await privateGalleryServer(),
+  { f, base, out } = fixture;
+const browser = await chromium.launch({
+  ...(process.env.EDGE_PATH ? { executablePath: process.env.EDGE_PATH } : {}),
+  headless: true,
+});
+const report = [],
+  errors = [];
+try {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("https://qa-auth.invalid/**", async (route) => {
+    const url = new URL(route.request().url()),
+      headers = {
+        "Access-Control-Allow-Origin": base,
+        "Access-Control-Allow-Headers": "*",
+        "Content-Type": "application/json",
+      };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    let data = [];
+    if (url.pathname === "/auth/v1/token")
+      data = {
+        access_token: "qa-admin",
+        token_type: "bearer",
+        expires_in: 3600,
+        refresh_token: "synthetic-refresh",
+        user: {
+          id: "00000000-0000-4000-8000-000000000001",
+          email: "owner@example.invalid",
+          aud: "authenticated",
+          role: "authenticated",
+        },
+      };
+    else if (url.pathname === "/auth/v1/user")
+      data = { id: "00000000-0000-4000-8000-000000000001", email: "owner@example.invalid" };
+    else if (url.pathname === "/rest/v1/rpc/has_role") data = true;
+    else if (url.pathname.includes("/rpc/")) data = 0;
+    return route.fulfill({ status: 200, headers, body: JSON.stringify(data) });
+  });
+  await page.goto(base + "/auth");
+  await page.getByLabel("Email", { exact: true }).fill("owner@example.invalid");
+  await page.getByLabel("Password", { exact: true }).fill("synthetic-browser-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL("**/admin");
+  await page.goto(base + "/admin/events");
+  const workspace = page.getByRole("region", { name: "Private provider event workspace" });
+  await workspace.getByLabel("Event name", { exact: true }).fill("Synthetic private family event");
+  await workspace.getByRole("button", { name: "Create event & permanent QR" }).click();
+  await workspace.getByLabel("Permanent event URL").waitFor();
+  const publicUrl = await workspace.getByLabel("Permanent event URL").inputValue(),
+    code = publicUrl.split("/").at(-1);
+  assert.match(publicUrl, new RegExp("^" + base + "/e/[a-f0-9]{32}$"));
+  const event = (
+    await f.db.query("select * from public.event_projects where public_code=$1", [code])
+  ).rows[0];
+  await page.screenshot({ path: resolve(out, "admin-permanent-qr.png"), fullPage: false });
+  const vectorPromise = page.waitForEvent("download");
+  await workspace.getByRole("button", { name: "Download vector SVG" }).click();
+  const vector = await vectorPromise;
+  await vector.saveAs(resolve(out, "event-qr.svg"));
+  const popupPromise = page.waitForEvent("popup");
+  await workspace.getByRole("button", { name: "Print / Save vector PDF" }).click();
+  const popup = await popupPromise;
+  await popup.waitForLoadState();
+  await popup.pdf({ path: resolve(out, "event-qr.pdf"), format: "A4" });
+  await popup.close();
+  report.push(
+    "Existing admin page creates an empty event and permanent QR without storage, exports SVG and browser vector PDF",
+  );
+  const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 } }),
+    guestPage = await guestContext.newPage();
+  guestPage.on("pageerror", (error) => errors.push(error.message));
+  await guestPage.goto(publicUrl);
+  await guestPage.getByText(/photographs are on their way/).waitFor();
+  assert.equal(await guestPage.locator("img").count(), 0);
+  report.push("Printed URL opens holding page with no media or storage");
+  const { assets, connection } = await f.approvedAssets(event.id, 27);
+  await role(f.db, "postgres");
+  const tokens = await sealTokens(f.env, "drive:" + connection, {
+    access_token: "synthetic-provider-token",
+    refresh_token: "synthetic-refresh",
+  });
+  await f.db.query(
+    "update public.storage_connections set encrypted_tokens=$1,token_expires_at=now()+interval '1 hour' where id=$2",
+    [JSON.stringify(tokens), connection],
+  );
+  await f.db.query("update public.event_media_assets set bytes=$1 where event_id=$2", [
+    syntheticJpeg.length,
+    event.id,
+  ]);
+  await f.db.query("update public.event_media_derivatives set bytes=$1 where event_id=$2", [
+    syntheticJpeg.length,
+    event.id,
+  ]);
+  for (const id of assets)
+    for (const variant of ["original", "preview"])
+      fixture.provider.files.set(variant + "-" + id, {
+        id: variant + "-" + id,
+        name: "synthetic.jpg",
+        size: syntheticJpeg.length,
+        mimeType: "image/jpeg",
+        version: "1",
+        content: syntheticJpeg,
+      });
+  await f.publish(event.id, assets, true);
+  const invite = "c".repeat(64);
+  await f.ownerRpc("event_issue_invitation_v2", {
+    p_event: event.id,
+    p_assets: assets,
+    p_invite_hash: await hashSecret(invite),
+    p_expires: new Date(Date.now() + 3600000).toISOString(),
+  });
+  await guestPage.reload();
+  await guestPage.getByLabel("Organizer invitation code").fill(invite);
+  await guestPage.getByRole("button", { name: "Open my photographs" }).click();
+  await guestPage.locator(".photo").first().waitFor();
+  await guestPage
+    .locator(".photo img")
+    .first()
+    .evaluate((image) => image.decode());
+  assert.equal(await guestPage.locator(".photo").count(), 24);
+  assert.equal(await guestPage.locator("img[loading=lazy]").count(), 24);
+  assert.equal(fixture.requests.filter((r) => r.path.endsWith("/download")).length, 0);
+  assert.equal(
+    await guestPage.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+    false,
+  );
+  await guestPage.screenshot({ path: resolve(out, "mobile-preview-gallery.png"), fullPage: false });
+  report.push(
+    "390 px gallery uses paginated lazy previews and makes zero original download requests before user intent",
+  );
+  const downloadPromise = guestPage.waitForEvent("download");
+  await guestPage.getByRole("link", { name: "Download", exact: true }).first().click();
+  const download = await downloadPromise;
+  assert.equal(download.suggestedFilename(), "synthetic.jpg");
+  await download.saveAs(resolve(out, "synthetic-download.jpg"));
+  report.push("On-demand download returns attachment through the authorized backend");
+  await guestPage.getByRole("button", { name: "Share", exact: true }).first().click();
+  await guestPage.getByText(/File sharing is unavailable/).waitFor();
+  assert.equal(await guestPage.getByRole("link", { name: "Download", exact: true }).count(), 24);
+  report.push("Unsupported Web Share keeps ordinary Download available");
+  await guestPage.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (value) => {
+        window.__sharedFile = { name: value.files[0].name, size: value.files[0].size };
+      },
+    });
+  });
+  await guestPage.getByRole("button", { name: "Share", exact: true }).first().click();
+  await guestPage.getByRole("button", { name: "Share file", exact: true }).click();
+  assert.equal((await guestPage.evaluate(() => window.__sharedFile)).size, syntheticJpeg.length);
+  report.push("Supported file sharing uses a fresh second tap and the authorized file");
+  await guestPage.getByRole("button", { name: "Load more photographs" }).click();
+  await guestPage.waitForFunction(() => document.querySelectorAll(".photo").length === 27);
+  report.push("Second cursor page adds the final three authorized assets without duplicates");
+  for (const width of [320, 768]) {
+    await guestPage.setViewportSize({ width, height: 900 });
+    assert.equal(
+      await guestPage.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
+  }
+  report.push("Guest layout fits 320, 390 and 768 px");
+  await f.ownerRpc("event_set_publication_v2", {
+    p_event: event.id,
+    p_version: (
+      await f.db.query("select version from public.event_projects where id=$1", [event.id])
+    ).rows[0].version,
+    p_state: "paused",
+  });
+  await guestPage.reload();
+  await guestPage.getByText(/paused this gallery/).waitFor();
+  assert.equal(await guestPage.locator("img").count(), 0);
+  report.push("Same QR shows paused state and denies media");
+  assert.deepEqual(errors, []);
+  await writeFile(
+    resolve(out, "report.json"),
+    JSON.stringify({ classification: "MOCKED_EXTERNAL_SERVICES", report, errors }, null, 2),
+  );
+  console.log(JSON.stringify({ report, errors }, null, 2));
+} finally {
+  await browser.close();
+  await fixture.close();
+}

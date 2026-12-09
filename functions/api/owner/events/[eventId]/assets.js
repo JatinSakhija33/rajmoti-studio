@@ -1,0 +1,74 @@
+import { assertOrigin, json, readLimitedJson } from "../../../../_lib/security.js";
+import {
+  ownerCatalogue,
+  uuid,
+  deliveryError,
+  privateFailure,
+} from "../../../../_lib/event-catalogue.js";
+export async function onRequestGet({ request, env, params }) {
+  try {
+    const owner = await ownerCatalogue(request, env),
+      id = uuid(params.eventId);
+    return json({
+      assets: await owner.request(
+        "event_media_assets?event_id=eq." +
+          id +
+          "&select=id,filename,bytes,mime,review_state&order=created_at,id&limit=5000",
+      ),
+    });
+  } catch (error) {
+    return privateFailure(error);
+  }
+}
+export async function onRequestPost({ request, env, params }) {
+  try {
+    const owner = await ownerCatalogue(request, env);
+    assertOrigin(request);
+    const id = uuid(params.eventId),
+      body = await readLimitedJson(request, 2048),
+      operationId = uuid(body.requestId);
+    if (
+      typeof body.filename !== "string" ||
+      !body.filename.trim() ||
+      body.filename.length > 255 ||
+      !["image/jpeg", "image/png", "image/webp"].includes(body.mime) ||
+      !Number.isSafeInteger(body.bytes) ||
+      body.bytes < 1 ||
+      body.bytes > 10 * 1024 * 1024 ||
+      !Number.isSafeInteger(body.previewBytes) ||
+      body.previewBytes < 1 ||
+      body.previewBytes > 307200 ||
+      !/^([a-f0-9]{64})$/.test(body.sha256) ||
+      !/^([a-f0-9]{64})$/.test(body.previewSha256)
+    )
+      throw deliveryError(
+        "Use a supported original up to 10 MB and a processed JPEG preview up to 300 KB.",
+      );
+    const project = (
+      await owner.request(
+        "event_projects?id=eq." +
+          id +
+          "&select=id,original_connection_id,archive_folder_state&limit=1",
+      )
+    )[0];
+    if (!project?.original_connection_id || project.archive_folder_state !== "ready")
+      throw deliveryError("Choose private storage and finish its folder setup first.", 409);
+    await owner.rpc("event_prepare_upload_v2", {
+      p_id: operationId,
+      p_event: id,
+      p_connection: project.original_connection_id,
+      p_hash: body.sha256,
+      p_bytes: body.bytes,
+      p_filename: body.filename,
+      p_mime: body.mime,
+      p_preview_hash: body.previewSha256,
+      p_preview_bytes: body.previewBytes,
+    });
+    return json(
+      { uploadId: operationId, statusUrl: "/api/owner/events/" + id + "/uploads/" + operationId },
+      201,
+    );
+  } catch (error) {
+    return privateFailure(error);
+  }
+}

@@ -1,0 +1,100 @@
+import { assertOrigin, json } from "../../../../../_lib/security.js";
+import { privateFailure, deliveryError } from "../../../../../_lib/event-catalogue.js";
+import {
+  ownerUpload,
+  withUploadLease,
+  inspectVariant,
+  readChunk,
+  verifyUploadedVariant,
+} from "../../../../../_lib/event-uploads.js";
+export async function onRequestGet({ request, env, params }) {
+  try {
+    const upload = await ownerUpload(request, env, params.eventId, params.uploadId);
+    if (upload.session.state === "committed")
+      return json({ state: "verified", assetId: upload.session.canonical_asset_id });
+    return await withUploadLease(upload, env, async ({ transfer, save }) => {
+      const original = await inspectVariant(upload, "original", transfer, save, false),
+        preview = await inspectVariant(upload, "preview", transfer, save, false);
+      return json({
+        state: "transferring",
+        originalOffset: original.offset,
+        previewOffset: preview.offset,
+        chunkBytes: upload.storage.getCapabilities().chunkMultiple * 5,
+      });
+    });
+  } catch (error) {
+    return privateFailure(error);
+  }
+}
+export async function onRequestPut({ request, env, params }) {
+  try {
+    assertOrigin(request);
+    const upload = await ownerUpload(request, env, params.eventId, params.uploadId),
+      url = new URL(request.url),
+      variant = url.searchParams.get("variant"),
+      offset = Number(url.searchParams.get("offset"));
+    if (
+      !["original", "preview"].includes(variant) ||
+      !/^\d+$/.test(url.searchParams.get("offset") || "") ||
+      !Number.isSafeInteger(offset)
+    )
+      throw deliveryError("Invalid upload chunk");
+    if (upload.session.state === "committed") {
+      await request.body?.cancel();
+      return json({ state: "verified", assetId: upload.session.canonical_asset_id });
+    }
+    return await withUploadLease(upload, env, async ({ transfer, save }) => {
+      const current = await inspectVariant(upload, variant, transfer, save);
+      if (current.complete || offset < current.offset) {
+        await request.body?.cancel();
+        return json({ offset: current.offset, complete: current.complete });
+      }
+      if (offset !== current.offset)
+        throw deliveryError("Refresh confirmed upload progress before retrying.", 409);
+      const length = Number(request.headers.get("Content-Length")),
+        max = upload.storage.getCapabilities().chunkMultiple * 5;
+      if (offset + length > current.details.bytes)
+        throw deliveryError("Upload exceeds the expected size", 413);
+      const bytes = await readChunk(request, length, max),
+        result = await upload.storage.uploadChunk(current.transfer, bytes, offset, length);
+      await save();
+      const acknowledged = /^bytes=0-(\d+)$/.exec(result.received || "");
+      const next = result.complete
+        ? current.details.bytes
+        : acknowledged
+          ? Number(acknowledged[1]) + 1
+          : Number(result.nextExpectedRanges?.[0]?.split("-")[0]);
+      if (!Number.isSafeInteger(next) || next <= offset || next > offset + length)
+        throw deliveryError("Provider did not acknowledge this chunk. Refresh its progress.", 409);
+      return json({ offset: next, complete: result.complete });
+    });
+  } catch (error) {
+    return privateFailure(error);
+  }
+}
+export async function onRequestPost({ request, env, params }) {
+  try {
+    assertOrigin(request);
+    const upload = await ownerUpload(request, env, params.eventId, params.uploadId);
+    if (upload.session.state === "committed")
+      return json({ state: "verified", assetId: upload.session.canonical_asset_id, reused: true });
+    return await withUploadLease(upload, env, async ({ transfer, save, checkpoint, lease }) => {
+      const original = await inspectVariant(upload, "original", transfer, save),
+        preview = await inspectVariant(upload, "preview", transfer, save);
+      if (!original.complete || !preview.complete)
+        throw deliveryError("Upload every confirmed chunk before verification.", 409);
+      const archived = await verifyUploadedVariant(upload, original, "original"),
+        thumbnail = await verifyUploadedVariant(upload, preview, "preview");
+      await checkpoint({ state: "verified" });
+      const assetId = await upload.catalogue.rpc("event_commit_processed_asset_v2", {
+        p_session: upload.session.id,
+        p_original: archived,
+        p_preview: thumbnail,
+        p_lease: lease,
+      });
+      return json({ assetId, state: "verified", publication: "unreviewed" }, 201);
+    });
+  } catch (error) {
+    return privateFailure(error);
+  }
+}

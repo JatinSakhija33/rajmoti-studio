@@ -60,7 +60,7 @@ export async function onRequest(context) {
   headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   if (!headers.has("Content-Security-Policy"))
     headers.set("Content-Security-Policy", "base-uri 'self'; frame-ancestors 'none'; object-src 'none'");
-  const privatePath = /^\/(api(?:\/|$)|admin(?:[/.]|$)|auth(?:\/|$)|reset-password(?:\/|$)|track(?:\/|$)|event-gallery(?:\/|$))/.test(new URL(request.url).pathname);
+  const privatePath = /^\/(api(?:\/|$)|admin(?:[/.]|$)|auth(?:\/|$)|reset-password(?:\/|$)|track(?:\/|$)|event-gallery(?:\/|$)|e(?:\/|$))/.test(new URL(request.url).pathname);
   headers.set("Referrer-Policy", privatePath ? "no-referrer" : "strict-origin-when-cross-origin");
   if (privatePath) {
     headers.set("Cache-Control", "private, no-store, max-age=0");
