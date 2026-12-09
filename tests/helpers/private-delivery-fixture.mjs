@@ -166,6 +166,7 @@ export async function privateDeliveryFixture() {
     try {
       return Response.json((await db.query(statement, parameters)).rows);
     } catch (error) {
+      diagnostics.push({ table, message: error.message });
       return Response.json({ message: error.message }, { status: 400 });
     }
   };

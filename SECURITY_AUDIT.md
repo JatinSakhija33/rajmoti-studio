@@ -8,7 +8,7 @@ The original security audit began at main commit `1853b125fa76eacb7d1ecc63a6c6c1
 
 Baseline verification passed 68 application tests, TypeScript and Vite production build. A source/configuration archive was captured before changes. The archive contains no production database backup. All active attack exercises used synthetic local data.
 
-The intended Supabase projects were denied by the connected account. Its only listed project was unrelated and inactive. No changes were made to it. Cloudflare account configuration was unavailable. The browser fallback reached the Cloudflare sign-in screen and had no authenticated account session. Benign production requests from this executor returned HTTP 403. This prevents verification of deployed schema, credentials, DNS/TLS settings, cache rules, rate limits, origin exposure and production runtime behavior.
+The user selected Supabase project `clxtxzeqzckgplwsotgh`. Connector calls remained denied, while the authenticated official dashboard provided access. Its live PostgreSQL 17.12 schema was inventoried, backed up as restricted metadata and repaired through an explicitly approved guarded transaction. Existing row counts and the administrator role were preserved. The live result has 43 RLS-enabled public tables, two invoker-security views, 18 audit triggers and zero broad signed-in policies or client TRUNCATE grants. Details, rehearsal limits and deployment/rollback steps are recorded in `docs/SUPABASE_PROJECT.md`. Cloudflare account configuration and runtime bindings remain unavailable. Earlier benign production requests returned HTTP 403. DNS/TLS, caching, rate controls, origin exposure and production cutover remain unverified.
 
 ## Actual architecture
 
@@ -38,14 +38,14 @@ Cloudflare D1 stores checkout orders and payment/audit ledgers. Private R2 store
 | `/api/event-drive-callback` | GET | Cookie-bound state, expiry and atomic consumption |
 | `/event-gallery/:id` | GET, POST | Private code exchange, expiring/revocable cookie, asset membership |
 | Supabase `submit-gift-order` | POST, OPTIONS | Explicit origins and Turnstile, private request intake, service key stays server-side |
-| Supabase Auth/REST/Storage/RPC | Provider endpoints | Independent RLS and provider authorization, deployed configuration unverified |
+| Supabase Auth/REST/Storage/RPC | Provider endpoints | Independent RLS, approved live access repair verified, managed Auth/Storage behavior partly untested |
 | Public HTML/assets | GET, HEAD | Portfolio, products, SEO and public CMS media |
 
 The global Pages middleware now secures Function responses as well as static HTML. Private routes receive no-store/noindex and restrictive referrer policy. Public search-shell behavior retains its indexing and structured-data tests.
 
 ### Database and storage inventory
 
-The full source migration history plus this branch creates 41 public tables and 74 public/storage policies in the local PostgreSQL fixture. PGlite executes PostgreSQL 19 internally. A matching live Supabase/PostgreSQL-version rehearsal remains necessary.
+The full source migration history plus this branch creates 41 public tables and 74 public/storage policies in the local PostgreSQL fixture. PGlite executes PostgreSQL 19 internally. The selected live project has 43 public tables after repair, including note/contact import and decision tables. Its two views use invoker security. A separate reconstruction of its pre-repair metadata exercises synthetic role-policy tests. See `docs/SUPABASE_PROJECT.md` for version and service limitations.
 
 | Domain | Public-schema tables |
 |---|---|
@@ -56,11 +56,11 @@ The full source migration history plus this branch creates 41 public tables and 
 | CRM and work | customers, customer_dates, milestone_configs, reminder_offers, message_templates, reminders, calendar_events, studio_notes, contact_notes, contact_tasks, studio_jobs |
 | Integrations and gifting | google_contact_accounts, google_oauth_states, gift_orders |
 
-D1 source tables are `orders`, `order_photos`, `order_events` and `order_payments`. `event_projects`, `event_ceremonies`, `event_media_assets`, `event_asset_locations`, `event_media_derivatives`, `event_collections`, `event_collection_assets` and `event_processing_jobs` belong to `docs/event-v2/schema-candidate.sql`, with live presence unverified.
+D1 source tables are `orders`, `order_photos`, `order_events` and `order_payments`. `event_projects`, `event_ceremonies`, `event_media_assets`, `event_asset_locations`, `event_media_derivatives`, `event_collections`, `event_collection_assets` and `event_processing_jobs` belong to `docs/event-v2/schema-candidate.sql`, and are absent from the selected live baseline. Their activation remains gated.
 
-Source Supabase buckets are `gallery`, `gift-order-photos` and `studio-job-files`, each with public=false. The `gallery` policy intentionally permits site assets and image-linked visible objects. The two customer/work buckets require an administrator. A `reels` storage policy exists, but its bucket provisioning is absent from source and must be inventoried live. R2 binding names are `ORDER_PHOTOS`, `STUDIO_PRIVATE_FILES` and optional `CATALOGUE_STORE`. Actual bucket names, public domains and lifecycle settings require Cloudflare account access.
+Source Supabase buckets are `gallery`, `gift-order-photos` and `studio-job-files`, each with public=false in source. The selected live project currently has zero buckets, so upload readiness is pending provisioning and policy validation. The `gallery` policy intentionally permits site assets and image-linked visible objects. The two customer/work buckets require an administrator. A `reels` storage policy exists, but its bucket provisioning is absent from source and must be inventoried live. R2 binding names are `ORDER_PHOTOS`, `STUDIO_PRIVATE_FILES` and optional `CATALOGUE_STORE`. Actual bucket names, public domains and lifecycle settings require Cloudflare account access.
 
-All source functions and policies were inventoried through the executing fixture. SECURITY DEFINER functions include `has_role`, `handle_new_user`, `gallery_object_public`, `get_taken_slots`, `generate_upcoming_reminders`, `reels_enforce_short_id` and the new audit trigger. `generate_upcoming_reminders` already had EXECUTE revoked by a later historical migration. That revocation is preserved. Trigger functions are restricted as in source. `get_taken_slots` intentionally exposes slot strings. No source views were found. Live functions/views may differ. `scripts/security/inspect-schema.sql` supplies the required read-only inventory queries.
+All source functions and policies were inventoried through the executing fixture. SECURITY DEFINER functions include `has_role`, `handle_new_user`, `gallery_object_public`, `get_taken_slots`, `generate_upcoming_reminders`, `reels_enforce_short_id` and the new audit trigger. `generate_upcoming_reminders` already had EXECUTE revoked by a later historical migration. That revocation is preserved. Trigger functions are restricted as in source. `get_taken_slots` intentionally exposes slot strings. No historical source views were found. The inspected live project has two invoker-security phone/contact views, with phone-linked profiling preserved by synthetic regression tests. `scripts/security/inspect-schema.sql` supplies the required read-only inventory queries.
 
 ### Bindings, secrets and public values
 
@@ -76,7 +76,7 @@ Public values include the Turnstile site key, Supabase URL/publishable key, `VIT
 
 **Evidence and affected code.** `supabase/migrations/20260826152147_e11666bd-5634-4369-940c-ad4dc709ec4e.sql` rewrites administrator policy predicates into `auth.uid() IS NOT NULL`. `20260826141001_f9e46413-11fc-45ef-8fad-d2ec3f8118c8.sql` adds permissive staff policies. Public signup is available.
 
-**Impact.** A normal signup could directly read customer records and alter privileged records through PostgREST while bypassing dashboard checks. Storage administration was also weakened. Production exploitation is unverified because deployed policies were inaccessible.
+**Impact.** A normal signup could directly read customer records and alter privileged records through PostgREST while bypassing dashboard checks. Storage administration was also weakened. The same broad policy pattern was confirmed in the selected live project and repaired with approval. Historical exploitation was not investigated.
 
 **Remediation.** The additive `20261209075123_production_security_controls.sql` removes the broad staff policies and reverses the exact historical predicate rewrite while retaining object predicates, commands and role lists.
 
@@ -198,7 +198,7 @@ Cloudflare documents a 10 ms CPU allowance on Workers Free and applies Workers q
 
 Raw runs were kept outside the source tree. CI recreates reports and retains local ZAP results for seven days. No real customer records were included in fixtures or screenshots.
 
-Gitleaks' eight exact historical exceptions cover four demo queue idempotency strings, one localStorage key, two fixed synthetic test signing fixtures and one Firebase public browser API key. The Firebase key's provider restrictions remain unverified. This is a public-client credential classification, with no claim that its Google API restrictions were verified. No history rewriting was performed.
+Gitleaks' eight exact historical exceptions cover four demo queue idempotency strings, one localStorage key, two fixed synthetic test signing fixtures and one Firebase public browser API key. The Firebase key's provider restrictions remain unverified. This is a public-client credential classification, with no claim that its Google API restrictions were verified. The selected project's intentionally public publishable key also has an exact-value, exact-path Gitleaks allowlist. Default detection remains enabled and a synthetic secret in the same file path is still detected. No history rewriting was performed.
 
 ## Deployment integration observations
 
@@ -206,14 +206,14 @@ The branch's GitHub security aggregate and the three existing verification workf
 
 ## Unresolved and untested components
 
-- Apply/rehearse the Supabase and D1 changes in the intended staging project after a recoverable backup. Local PostgreSQL execution provides source evidence, with live drift/version differences still possible.
+- The approved Supabase access repair is live. Reconcile its missing migration-history ledger, provision private buckets and validate remaining D1/private-gallery changes in staging with a recoverable backup.
 - Verify Cloudflare DNS, TLS mode, origin exposure, bypass/cache rules, Turnstile hostnames and free-tier rate controls in the actual account. Protect owner/Auth/gallery-code endpoints without blocking portfolio indexing or legitimate crawlers.
 - Configure and verify provider MFA, OTP/password throttling, signup/email confirmation, redirect allowlists and session policies. Existing owner passwords and historical admin role rows require account review.
 - Connect the local full-decoding tool or another isolated validation stage to the remote upload lifecycle before claiming complete pixel validation. Benchmark the final parsers under realistic workerd concurrency.
 - Public enquiry INSERT remains an anonymous intake surface. Verify spam controls and provider quotas, and plan a server-verified CAPTCHA intake before claiming abuse-rate protection.
 - Complete durable R2 price/event auditing. Review retention/export access for the new audit table.
 - Review medium CSP warnings. The compatibility-preserving policy covers framing, base URI and objects. A strict script/style/source policy requires a browser-verified inventory of Turnstile, maps, Instagram, fonts, media and animations.
-- Inventory live views, GraphQL, Realtime publications, Storage buckets and secrets. The supplied read-only SQL supports that review.
+- The live views, functions, policies and bucket count were inventoried. GraphQL limits, Realtime publications, deployed secrets and Auth controls still need provider verification.
 - Activate required-check protection for `Security gates / deployment-gate` and connect deployment approval to it. A workflow file alone cannot prevent a direct main push from triggering the current Cloudflare deployment integration.
 
 This audit establishes tested source improvements and reproducible security gates. Its results cover the stated scope and limitations.
@@ -234,3 +234,23 @@ Private indexes, originals and pre-generated previews are private provider objec
 The private CPU fallback is a prepared artifact. Its production registry rejects unapproved models, and real Cloud Run IAM, model delivery, gateway invocation, deployment, billing and cross-instance replay behavior remain unverified. Face recognition accuracy requires consented labelled data and an independently recorded threshold. Model licences and hashes are preserved under `docs/genesis-models` and the registry. This work establishes no claim of complete application security.
 
 OSV also identified vulnerable older transitive AnyIO, certifi and idna versions allowed by the initial optional Python service requirements. The installed evaluation environment already used patched releases. Explicit pins now require AnyIO 4.16.0, certifi 2026.11.20 and idna 3.21 for reproducible service dependency selection. Native ZIP browser regression exposed Origin-null form behavior under no-referrer. A purpose-scoped, expiring HMAC form permit now preserves CSRF validation, private referrer handling and native streaming downloads.
+
+## Selected-project access repair and admin connection portal
+
+### F13 — Critical — Client TRUNCATE and auxiliary table privileges
+
+**Evidence.** Live grants gave anonymous/authenticated roles TRUNCATE, TRIGGER and REFERENCES on public tables. RLS does not govern TRUNCATE. This was verified through metadata and a synthetic reconstruction. Production destructive operations were excluded.
+
+**Impact.** A SQL-capable client path could bypass row-level protection for destructive table operations. PostgREST exposure alone does not establish a working TRUNCATE exploit.
+
+**Remediation and verification.** `20261209152841_least_privilege_project_access.sql` revokes these privileges on current tables and postgres-owned future defaults. The approved live receipt shows zero client TRUNCATE grants. Synthetic tests preserve ordinary owner operations and reject customer privileges.
+
+### F14 — High — Email-derived registration roles and broad profile/settings reads
+
+**Evidence.** The inspected `handle_new_user` assigned an admin role from a matching email string. Authenticated profile/settings reads exceeded the intended customer boundary.
+
+**Impact.** Email/provider identity assumptions could confer administrator privileges, and ordinary accounts could read internal profile/configuration records. Actual account takeover was not attempted.
+
+**Remediation and verification.** The new migration restricts registration to profile creation, removes client trigger-function EXECUTE, permits own-profile/admin reads and allowlists public settings. The existing administrator remains present. Live function metadata confirms email-derived admin assignment is removed. Synthetic tests cover role injection, profile/settings boundaries, replay and phone-linked notes.
+
+The admin connection portal adds owner-only sanitized configuration diagnostics, project alignment checks, per-table results, setup dialogs and actual PKCE Connect entry points. `docs/SUPABASE_PROJECT.md` records the receipt and remaining provider/deployment validation. The CLI telemetry interruption and guarded-preflight corrections are recorded there.

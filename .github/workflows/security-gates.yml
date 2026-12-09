@@ -33,6 +33,7 @@ jobs:
           VITE_DATA_MODE=supabase VITE_SUPABASE_URL=https://qa-auth.invalid VITE_SUPABASE_PUBLISHABLE_KEY=synthetic-browser-anon-key npm run build -- --outDir security-results/browser-dist
           SECURITY_DIST_DIR=security-results/browser-dist node --import ./tests/json-imports.mjs tests/gift-browser.mjs
           SECURITY_DIST_DIR=security-results/browser-dist node --import ./tests/json-imports.mjs tests/private-gallery-browser.mjs
+          SECURITY_DIST_DIR=security-results/browser-dist node --import ./tests/json-imports.mjs tests/admin-connections-browser.mjs
       - name: Synthetic gateway benchmark
         run: node --import ./tests/json-imports.mjs scripts/benchmarks/local-gallery.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

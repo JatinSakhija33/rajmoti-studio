@@ -1,6 +1,6 @@
 # Security test matrix
 
-Reviewed 9 December 2026. Classification applies to the inspected repository and synthetic local runtime. Live infrastructure and deployed schema remain unverified. **Confirmed** describes an observed source weakness, including one repaired on this branch. **Protected** describes the stated control and its tested boundary. **Not applicable** means the inspected application lacks that mechanism. **Untested** requires provider evidence or a separate staging environment.
+Reviewed 9 December 2026. Classification applies to the inspected repository and synthetic local runtime. The selected live Supabase schema and approved access repair were verified. Cloudflare infrastructure and real provider integration remain partly untested. **Confirmed** describes an observed source weakness, including one repaired on this branch. **Protected** describes the stated control and its tested boundary. **Not applicable** means the inspected application lacks that mechanism. **Untested** requires provider evidence or a separate staging environment.
 
 | # | Check | Classification | Evidence, outcome and limitation |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Reviewed 9 December 2026. Classification applies to the inspected repository and
 | 9 | Request smuggling | Untested | Cloudflare controls HTTP parsing and upstream transport. No raw framing attack against production. |
 | 10 | Cache poisoning | Confirmed | Static `_headers` alone omitted Function responses. Middleware now enforces private no-store on API/auth/admin/tracking/gallery paths. SEO/public HTML behavior has regression coverage. Live cache rules untested. |
 | 11 | Spoofed IP headers | Protected | Identity decisions use verified tokens and roles. IP hints are used only for Turnstile. Live proxy sanitation remains unverified. |
-| 12 | Views bypassing RLS | Untested | All migration history executed locally and contains zero public views. Live custom views require the supplied inspection SQL. |
+| 12 | Views bypassing RLS | Protected | Both live phone/contact views use security_invoker=true. Synthetic reconstructed-schema tests retain admin profiling and deny ordinary customer access. Managed-service execution remains outside local rehearsal. |
 | 13 | Math.random security tokens | Protected | Active grants/codes use Web Crypto. Unused preview bridge request IDs were changed to randomUUID and parent-source checking. UI random widths/template selection have no authorization role. |
 | 14 | Timing attacks | Protected | HMAC verification uses Web Crypto. Auth credential validation is delegated to providers. No live statistical timing study. |
 | 15 | Padding oracle | Not applicable | App encryption uses authenticated AES-GCM and HMAC. No CBC/custom padding decryption endpoint found. |
@@ -31,7 +31,7 @@ Reviewed 9 December 2026. Classification applies to the inspected repository and
 | 25 | Negative/invalid orders | Protected | Integer quantities 1–50, supported options, positive bounded totals and D1 constraints. Regression tests reject zero, negative, fractional and oversized quantities. |
 | 26 | Fake payment confirmation | Protected | Customer reference submissions remain pending. Owner must confirm bank review. Verified-sum constraints reject overpayment and duplicate references, with atomic ledger/audit writes. |
 | 27 | Coupons/races | Confirmed | No redeemable coupon subsystem in active checkout. The checkout idempotency race and verified-payment aggregate race are repaired and tested independently. |
-| 28 | Registration escalation | Confirmed | Public signup combined with signed-in-only RLS effectively conferred staff access. Repaired policies require admin. Metadata role injection grants no role in full migration tests. Existing production role assignments need review. |
+| 28 | Registration escalation | Confirmed | Public signup combined with signed-in-only RLS effectively conferred staff access. Repaired policies require admin. Metadata role injection grants no role in full migration tests. The selected live project retained its one admin role. Email-derived admin registration was removed with approval. |
 | 29 | OTP brute force | Untested | Supabase Auth OTP, CAPTCHA and rate-limit configuration inaccessible. High-entropy gallery codes have expiry/revocation, live edge throttling unverified. |
 | 30 | AI prompt injection | Not applicable | Active vision intake processes bounded structured metrics. No natural-language agent with credentials/tool execution in the deployed application. |
 | 31 | XSS | Protected | React escapes customer strings and server gallery HTML uses escapeHtml. SEO structured data encodes `<`. Local chart style injection uses code-owned config. Semgrep and local ZAP found no exploitable XSS. Medium CSP warnings remain. |
@@ -52,7 +52,7 @@ Reviewed 9 December 2026. Classification applies to the inspected repository and
 | Path traversal | Protected | Generated UUID keys, strict owner R2 key regex and gallery asset membership. Existing private-storage tests reject traversal and cross-order reads. |
 | Direct storage access | Confirmed | The global policy rewrite weakened storage administration. Migration restores role checks. Public CMS gallery objects retain their explicit visibility predicate. Customer buckets remain private in source. |
 | Administrative auditing | Confirmed | New append-only Supabase audit metadata captures mutations on 18 business tables. D1 payment audit remains transactional. R2 price/event operations need additional durable audit coverage. |
-| Infrastructure/configuration | Untested | Production requests returned HTTP 403 to this executor. No authenticated Cloudflare inventory, deployed D1/R2 inventory or intended Supabase access was available. |
+| Infrastructure/configuration | Untested | Production requests returned HTTP 403 to this executor. Cloudflare/D1/R2 deployment inventory remains unavailable. The selected Supabase schema, 0 buckets and approved access repair were inspected through its authenticated dashboard. |
 
 ## Regression entry points
 
@@ -79,3 +79,5 @@ The CI aggregate job blocks when any required suite fails. Repository branch-rul
 | Existing portfolio and gifting | Existing 13 browser checks, authoritative UPI/checkout/admin regressions | Local browser with synthetic external services |
 
 Live Drive and OneDrive concurrency, physical phones, actual Asus i5, consented recognition precision/recall, cloud IAM deployment, production schema drift, existing tenant usage backfill and automated retention cleanup remain untested. See `docs/genesis/ENGINEERING_LEDGER.md` for verified run results.
+
+Selected-project verification and current limitations are recorded in `docs/SUPABASE_PROJECT.md`. Native regressions additionally reject client TRUNCATE, profile/settings over-read and email-based registration escalation. The synthetic admin browser check exercises both actual OAuth initiation handlers while intercepting provider navigation locally.

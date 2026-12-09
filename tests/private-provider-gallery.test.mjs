@@ -363,3 +363,34 @@ test("permanent event paths retain private headers through production middleware
   assert.match(response.headers.get("Cache-Control"), /private, no-store/);
   assert.equal(response.headers.has("CDN-Cache-Control"), false);
 });
+
+test("owner connection listing uses granted metadata columns and withholds encrypted tokens", async () => {
+  const { onRequestGet } = await import("../functions/api/owner/storage-connections.js");
+  const f = await privateDeliveryFixture();
+  try {
+    await role(f.db, "postgres");
+    await f.db.query(
+      "insert into public.storage_connections(provider,account_id,display_name,root_id,encrypted_tokens,created_by) values('drive','synthetic-account','Studio Drive','private-root',$1,$2)",
+      [JSON.stringify({ cipher: "synthetic-private-cipher" }), OWNER],
+    );
+    const request = (token) =>
+      new Request("https://gallery.test/api/owner/storage-connections", {
+        headers: token ? { Authorization: "Bearer " + token } : {},
+      });
+    for (const token of [null, "qa-customer"]) {
+      const denied = await onRequestGet({ request: request(token), env: f.env });
+      assert.equal(denied.status, 403);
+    }
+    const response = await onRequestGet({ request: request("qa-admin"), env: f.env });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.connections.length, 1);
+    assert.equal(data.connections[0].display_name, "Studio Drive");
+    assert.equal("encrypted_tokens" in data.connections[0], false);
+    assert.equal(JSON.stringify(data).includes("synthetic-private-cipher"), false);
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
+    assert.deepEqual(f.diagnostics, []);
+  } finally {
+    await f.close();
+  }
+});

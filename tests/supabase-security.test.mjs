@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {supabaseFixture} from './helpers/supabase-fixture.mjs';
 const admin = '10000000-0000-4000-8000-000000000001';
 const customer = '10000000-0000-4000-8000-000000000002';
@@ -71,4 +72,65 @@ test('all source migrations plus hardening enforce anon, customer and admin boun
     const policies = (await db.query("SELECT * FROM pg_policies WHERE qual LIKE '%(auth.uid() IS NOT NULL)%' OR with_check LIKE '%(auth.uid() IS NOT NULL)%'")).rows;
     assert.equal(policies.length, 0);
   } finally { await db.close(); }
+});
+
+test("client grants exclude truncate and profiles/settings preserve owner-scoped public boundaries", async () => {
+  const db = await supabaseFixture();
+  try {
+    await seed(db);
+    await db.exec(
+      "INSERT INTO public.settings(key,value) VALUES ('maps_embed_url','\"public-map\"'),('private-admin-setting','{}') ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+    );
+    const visibleKeys = (
+      await db.query(
+        "SELECT key FROM public.settings WHERE key IN ('maps_embed_url','google_profile_share_url') ORDER BY key",
+      )
+    ).rows.map((r) => r.key);
+    await db.exec("GRANT TRUNCATE,TRIGGER,REFERENCES ON public.customers TO anon,authenticated");
+    await db.exec(
+      await readFile(
+        new URL(
+          "../supabase/migrations/20261209152841_least_privilege_project_access.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    await asRole(db, "authenticated", customer);
+    assert.equal((await db.query("SELECT * FROM public.profiles")).rows.length, 1);
+    assert.equal((await db.query("SELECT id FROM public.profiles")).rows[0].id, customer);
+    assert.deepEqual(
+      (await db.query("SELECT key FROM public.settings ORDER BY key")).rows.map((r) => r.key),
+      visibleKeys,
+    );
+    for (const role of ["anon", "authenticated"])
+      for (const table of ["customers", "studio_notes", "user_roles", "admin_audit_events"]) {
+        const result = (
+          await db.query("SELECT has_table_privilege($1,$2,'TRUNCATE') AS allowed", [
+            role,
+            "public." + table,
+          ])
+        ).rows[0];
+        assert.equal(result.allowed, false, role + " " + table);
+      }
+    await asRole(db, "anon");
+    assert.deepEqual(
+      (await db.query("SELECT key FROM public.settings ORDER BY key")).rows.map((r) => r.key),
+      visibleKeys,
+    );
+    await asRole(db, "authenticated", admin);
+    assert.equal((await db.query("SELECT * FROM public.profiles")).rows.length, 2);
+    assert.equal(
+      (await db.query("SELECT key FROM public.settings WHERE key='private-admin-setting'")).rows
+        .length,
+      1,
+    );
+    assert.equal(
+      (await db.query("SELECT count(*)::int AS count FROM public.user_roles WHERE role='admin'"))
+        .rows[0].count,
+      1,
+    );
+  } finally {
+    await db.close();
+  }
 });

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { resolve, extname, sep } from "node:path";
 import { privateDeliveryFixture } from "./private-delivery-fixture.mjs";
 import { privateDriveHttp } from "./private-drive-http.mjs";
+import * as coreConnections from "../../functions/api/owner/connections.js";
 import * as genesis from "../../functions/api/owner/genesis.js";
 import * as ownerEvents from "../../functions/api/owner/events.js";
 import * as connections from "../../functions/api/owner/storage-connections.js";
@@ -26,6 +27,7 @@ export async function privateGalleryServer() {
   globalThis.fetch = provider.fetcher;
   const dist = resolve(root, process.env.SECURITY_DIST_DIR || "security-results/browser-dist");
   const routes = [
+    [/^\/api\/owner\/connections$/, coreConnections, []],
     [/^\/api\/owner\/genesis$/, genesis, []],
     [/^\/api\/guest\/downloads$/, downloads, []],
     [/^\/api\/owner\/events$/, ownerEvents, []],

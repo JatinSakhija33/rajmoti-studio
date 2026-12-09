@@ -12,7 +12,7 @@ export async function onRequestGet({ request, env }) {
   try {
     const catalogue = await ownerCatalogue(request, env);
     const connections = await catalogue.request(
-      "storage_connections?select=id,provider,account_id,display_name,capabilities,status,last_checked_at,last_success_at&order=created_at.desc",
+      "storage_connections?select=id,provider,account_id,display_name,capabilities,status,last_checked_at,last_success_at&order=display_name.asc,id.asc",
     );
     return json({ connections, r2Optional: true });
   } catch (error) {

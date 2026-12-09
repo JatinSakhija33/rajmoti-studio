@@ -42,9 +42,9 @@ function AdminSettings() {
     <div className="max-w-5xl">
       <header className="mb-6">
         <p className="eyebrow text-gold mb-2">Settings</p>
-        <h1 className="font-display text-4xl">Studio configuration</h1>
+        <h1 className="font-display text-4xl">{tab === "connections" ? "Connect your studio" : "Studio configuration"}</h1>
         <p className="text-sm text-muted-foreground mt-2 max-w-xl">
-          Everything the studio says and shares lives here — identity, channels, links and the messages you send on WhatsApp.
+          {tab === "connections" ? "Manage your database, private photo accounts and order services." : "Manage studio details, communication, website links and customer messages."}
         </p>
       </header>
 
