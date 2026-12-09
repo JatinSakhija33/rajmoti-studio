@@ -1,5 +1,5 @@
+import {photoExtension} from "./image-validation.js";
 import { catalogueProducts } from "./catalogue-prices.js";
-const MIME = {"image/jpeg":".jpg","image/png":".png","image/webp":".webp"};
 export const STAGES = ["received","editing","review","printing","framing","ready","delivered","cancelled"];
 
 export const UPI_CONFIG = {
@@ -185,6 +185,43 @@ export function assertOrigin(request) {
  }
 }
 
+/** Compare every persisted checkout input before returning a signed order receipt. */
+export function sameOrderRequest(saved, order) {
+ const fields = {
+  customer_name: order.name, phone: order.phone, service_type: order.kind,
+  preferred_date: order.date, baby_age: order.age, package_slug: order.collection,
+  styles_json: JSON.stringify(order.styles), items_json: JSON.stringify(order.quote),
+  notes: order.notes, fulfillment_type: order.fulfillment,
+  payment_method: order.paymentChoice === 'pay_online' ? 'upi_online' : 'pay_at_studio',
+  delivery_address_json: JSON.stringify(order.address || {}), total_amount_paise: order.totalAmountPaise,
+ };
+ return Object.entries(fields).every(([key, value]) => (saved[key] ?? '') === value);
+}
+
+/** Bound actual bytes even for chunked requests without Content-Length. */
+export async function readLimitedText(request, maxBytes) {
+ if (Number(request.headers.get("Content-Length") || 0) > maxBytes)
+   throw Object.assign(Error("Request exceeds size limit"), {status:413});
+ const reader = request.body?.getReader();
+ if (!reader) return "";
+ const chunks = [];
+ let size = 0;
+ for (;;) {
+   const {done, value} = await reader.read();
+   if (done) break;
+   size += value.byteLength;
+   if (size > maxBytes) {
+     await reader.cancel();
+     throw Object.assign(Error("Request exceeds size limit"), {status:413});
+   }
+   chunks.push(value);
+ }
+ const bytes = new Uint8Array(size);
+ let offset = 0;
+ for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+ return new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+}
+
 /** Parse bounded JSON before processing authentication claims or mutations.
  * Content-Length is only a hint; enforce the real streamed-byte limit too.
  */
@@ -326,12 +363,8 @@ async function requireAccessOwner(request,env) {
  return String(payload.email);
 }
 export function sniffMedia(buf,mime) {
- const b=new Uint8Array(buf.slice(0,16));
- if(mime==="image/jpeg" && b[0]===255 && b[1]===216 && b[2]===255)return MIME[mime];
- if(mime==="image/png" && [137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v))return MIME[mime];
- const ascii=String.fromCharCode(...b);
- if(mime==="image/webp" && ascii.startsWith("RIFF") && ascii.slice(8,12)==="WEBP")return MIME[mime];
- return null;
+ if (!["image/jpeg","image/png","image/webp"].includes(mime)) return null;
+ return photoExtension(buf,mime);
 }
 
 export async function signTracking(orderId,secret) {

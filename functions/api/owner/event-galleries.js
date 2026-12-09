@@ -1,4 +1,5 @@
-import { requireOwner, assertOrigin, json, failure } from "../../_lib/security.js";
+import {safePreview} from "../../_lib/image-validation.js";
+import { requireOwner, assertOrigin, json, failure, readLimitedJson, readLimitedFormData } from "../../_lib/security.js";
 import * as g from "../../_lib/event-galleries.js";
 import {expiration,retentionReport} from "../../_lib/event-recovery.js";
 const activeKey=g.PREFIX+"active-connection.json";
@@ -27,8 +28,7 @@ export async function onRequestPost({request,env}){
   await requireOwner(request,env);assertOrigin(request);g.requireConfigured(env);
   if(Number(request.headers.get("Content-Length")||0)>g.MAX_PHOTO+g.MAX_PREVIEW+200000)return failure("Upload exceeds pilot limit",413);
   if(request.headers.get("Content-Type")?.startsWith("multipart/form-data"))return await upload(request,env);
-  const raw=await request.text();if(raw.length>5000)return failure("Request too large",413);
-  const body=JSON.parse(raw);
+  const body=await readLimitedJson(request,5000);
   const origin=new URL(request.url).origin;
   if(body.action==="storage_review"){
    const c=(await g.required(env,collectionPath(body.collectionId))).data;
@@ -91,7 +91,7 @@ export async function onRequestPost({request,env}){
  }catch(e){return handle(e);}
 }
 async function upload(request,env){
- const form=await request.formData();
+ const form=await readLimitedFormData(request,g.MAX_PHOTO+g.MAX_PREVIEW+200000);
  const id=g.validId(String(form.get("collectionId")||"")),asset=g.validId(String(form.get("assetId")||""));
  const c=(await g.required(env,collectionPath(id))).data;
  if(c.published)throw g.fail("Revoke this link before adding more photos",409);
@@ -99,6 +99,7 @@ async function upload(request,env){
  if(!(file instanceof File)||!(preview instanceof File)||file.size<1||file.size>g.MAX_PHOTO||preview.size<1||preview.size>g.MAX_PREVIEW)throw g.fail("Choose a photo up to 10 MB and a preview up to 300 KB",413);
  const bytes=await file.arrayBuffer(),thumb=await preview.arrayBuffer();
  if(!g.validImage(bytes,file.type)||preview.type!=="image/jpeg"||!g.validImage(thumb,preview.type))throw g.fail("Invalid JPEG, PNG or WebP image",415);
+ const sanitizedPreview=await safePreview(thumb,preview.type);
  const hash=await g.sha256(bytes),key=g.assetKey(id,asset);
  let saved=await g.read(env,key);
  if(saved&&saved.data.sha256!==hash)throw g.fail("Upload ID already belongs to another photo",409);
@@ -113,7 +114,7 @@ async function upload(request,env){
  // Deterministic keys and pre-generated Drive ID make a retry safe.
  const checksumVerified=await g.archivePhoto(token,saved.data,bytes);
  await g.bucket(env).put(g.deliveryKey(id,asset,"original"),bytes,{httpMetadata:{contentType:file.type}});
- await g.bucket(env).put(g.deliveryKey(id,asset,"preview"),thumb,{httpMetadata:{contentType:"image/jpeg"}});
+ await g.bucket(env).put(g.deliveryKey(id,asset,"preview"),sanitizedPreview,{httpMetadata:{contentType:"image/jpeg"}});
  await g.write(env,key,{...saved.data,status:"ready",checksumVerified},saved.etag);
  return json({id:asset,status:"ready",checksumVerified},201);
 }

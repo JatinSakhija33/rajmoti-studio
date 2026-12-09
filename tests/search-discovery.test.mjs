@@ -35,5 +35,8 @@ test("production HTML HEAD is eligible while API and other assets pass through",
   const result = await onRequest({ request: request("/gifts", { method: "HEAD" }), next: () => next(null) });
   assert.match(result.headers.get("X-Robots-Tag"), /^index,follow/);
   const api = next('{"enabled":false}', "application/json");
-  assert.equal(await onRequest({ request: request("/api/gifts/config"), next: () => api }), api);
+  const secured = await onRequest({ request: request("/api/gifts/config"), next: () => api });
+  assert.equal(await secured.text(), '{"enabled":false}');
+  assert.match(secured.headers.get("Cache-Control"), /no-store/);
+  assert.equal(secured.headers.get("X-Content-Type-Options"), "nosniff");
 });

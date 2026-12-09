@@ -11,9 +11,13 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "test": "node --import ./tests/json-imports.mjs --test tests/*.test.mjs tests/*.test.cjs"
+    "test": "node --import ./tests/json-imports.mjs --test tests/*.test.mjs tests/*.test.cjs",
+    "test:security": "node --import ./tests/json-imports.mjs --test tests/security-hardening.test.mjs tests/production-security.test.mjs tests/supabase-security.test.mjs",
+    "test:browser": "node --import ./tests/json-imports.mjs tests/gift-browser.mjs",
+    "security:scan": "bash scripts/security/scan.sh all"
   },
   "dependencies": {
+    "@cf-wasm/photon": "0.4.0",
     "@fontsource/montserrat": "^5.2.8",
     "@fontsource/playfair-display": "^5.2.8",
     "@hookform/resolvers": "^5.2.2",
@@ -74,6 +78,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "^9.32.0",
     "@types/node": "^22.16.5",
     "@types/qrcode": "^1.5.6",
@@ -96,7 +101,11 @@
   },
   "overrides": {
     "seroval": "1.6.12",
-    "seroval-plugins": "1.6.12"
+    "seroval-plugins": "1.6.12",
+    "cross-spawn": "7.1.1",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.12"
+    }
   },
   "engines": {
     "node": ">=22.12.0"

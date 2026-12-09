@@ -1,106 +1,213 @@
-# SECURITY_AUDIT.md — Rajmoti Studio production hardening
+# Production security audit
 
-**Review date:** 2026-12-03 (IST)  
-**Source:** `JatinSakhija33/rajmoti-studio`, branch `security/hardening-20261203`, based on `main` at `f47e013`.  
-**Scope:** Repository-side review of Cloudflare Pages Functions, the public TanStack Start OAuth callback, D1 migrations, Supabase client/RLS structure, private R2 media access, published frontend/admin boundaries, package configuration, and CI. This is a **targeted security hardening pass, not a complete penetration test**.
+## Review scope and deployment status
 
-## Architecture and trust boundaries
+Reviewed on 9 December 2026 for `JatinSakhija33/rajmoti-studio` and `https://rajmotistudio.in`.
 
-| Boundary | Endpoints/data | Enforcement and assessment |
+Baseline main commit is `1853b125fa76eacb7d1ecc63a6c6c162bf10e78c`. Work is isolated on `security/production-audit-20261209`. The existing `security/hardening-20261203` branch was integrated through a normal merge to reuse its Origin, payment-cap, bounded-parser, dependency and legacy OAuth fixes. Main and production were not updated during this audit.
+
+Baseline verification passed 68 application tests, TypeScript and Vite production build. A source/configuration archive was captured before changes. The archive contains no production database backup. All active attack exercises used synthetic local data.
+
+The intended Supabase projects were denied by the connected account. Its only listed project was unrelated and inactive. No changes were made to it. Cloudflare account configuration was unavailable. Benign production requests from this executor returned HTTP 403. This prevents verification of deployed schema, credentials, DNS/TLS settings, cache rules, rate limits, origin exposure and production runtime behavior.
+
+## Actual architecture
+
+The deployed source is a Vite 7, React 19, TypeScript 5, Tailwind 4 and TanStack Router SPA, with Cloudflare Pages Functions. The package name includes TanStack Start, while the active build uses Vite. `src/routes/api` and `legacy-server-routes` contain inactive server-route implementations.
+
+Cloudflare D1 stores checkout orders and payment/audit ledgers. Private R2 stores customer originals, studio work and gallery records. R2 optionally stores merchant catalogue prices with ETag concurrency control. Supabase provides Auth, PostgREST, PostgreSQL RLS and Storage. Google Drive OAuth supports the owner-operated event archive. Local Python/Pillow/NumPy performs CPU image metrics and exports structured results. Optional event-v2 database definitions remain in a schema candidate document.
+
+### Endpoint inventory
+
+| Surface | Methods | Boundary |
 |---|---|---|
-| Anonymous website → public gift ordering | `POST /api/orders`, `GET /api/gifts/config`, `GET /api/catalogue-prices` | Turnstile required for creating orders, server-side SKU pricing, D1 prepared statements, origin validation; strict multipart/JSON budget added |
-| Guest with signed grant → existing order | `POST /api/orders/:id/photos`, `POST /api/orders/:id/payment`, `GET /api/track/:id` | Separate HMAC upload and tracking tokens, per-order verification, private R2, UTR is *pending* not proof of payment |
-| Studio admin → privileged Cloudflare APIs | `/api/owner/*` | Supabase bearer authenticated user + admin role check or verified Cloudflare Access JWT; owner-only endpoints should not rely on frontend guards |
-| Browser admin → Supabase | `src/routes/admin*`, database and Storage | Frontend role gate exists. Actual project RLS/Storage authorization policies **not live-tested**; verify on the correct Rajmoti project before deploy |
-| Server → Google People OAuth | `/api/public/google-contacts/callback` | Service-role upsert, OAuth state; redirect/state vulnerabilities corrected; initiation is currently disabled in a demo wrapper |
-| Studio admin → private originals | `/api/owner/studio-files` | Authenticated owner, immutable R2 object keys, MIME magic checks, bounded upload body and no-store response |
-| Code → CI/deploy | GitHub Actions, lockfiles, Cloudflare Pages | New CI jobs for tests, Gitleaks, Semgrep, OSV and npm production critical audit. Live Cloudflare deploy secrets and controls not accessible |
+| `/api/gifts/config` | GET | Public checkout configuration and public merchant identifier |
+| `/api/catalogue-prices` | GET, POST | Public filtered prices, owner-authorized same-origin edits |
+| `/api/orders` | POST | Same-origin, Turnstile, backend-priced transactional checkout |
+| `/api/orders/:id/photos` | POST | Expiring order-bound upload grant, open-order check |
+| `/api/orders/:id/payment` | POST | Order capability, customer reference submission remains pending |
+| `/api/track/:id` | GET | Expiring order-bound tracking grant |
+| `/api/owner/orders` | GET | Verified owner |
+| `/api/owner/orders/:id` | GET, PATCH | Verified owner, mutation Origin check |
+| `/api/owner/orders/:id/payments` | GET, POST | Verified owner, manual bank check, transactional audit |
+| `/api/owner/orders/:id/photos/:photoId` | GET | Verified owner, order/photo association |
+| `/api/owner/studio-files` | GET, POST | Verified owner, generated immutable private keys |
+| `/api/owner/connections` | GET | Verified owner, sanitized health information |
+| `/api/owner/event-galleries` | GET, POST | Verified owner, OAuth initiation, private uploads and publication |
+| `/api/owner/event-projects-v2` | GET, POST | Owner bearer and feature flag, Supabase RLS, candidate schema dependency |
+| `/api/owner/event-vision` | GET, POST | Verified owner, bounded structured metrics and private preview access |
+| `/api/event-drive-callback` | GET | Cookie-bound state, expiry and atomic consumption |
+| `/event-gallery/:id` | GET, POST | Private code exchange, expiring/revocable cookie, asset membership |
+| Supabase `submit-gift-order` | POST, OPTIONS | Explicit origins and Turnstile, private request intake, service key stays server-side |
+| Supabase Auth/REST/Storage/RPC | Provider endpoints | Independent RLS and provider authorization, deployed configuration unverified |
+| Public HTML/assets | GET, HEAD | Portfolio, products, SEO and public CMS media |
 
-**Trust model:** Client price/quantity/payment claims, browser cookie/session state, uploaded bytes, OAuth query strings, UTR values and public IDs are untrusted; privileged actions require server-side enforcement. Do not mix Google OAuth client tokens, Cloudflare Access assertions, and Supabase service-role credentials.
+The global Pages middleware now secures Function responses as well as static HTML. Private routes receive no-store/noindex and restrictive referrer policy. Public search-shell behavior retains its indexing and structured-data tests.
 
-## Vulnerability register and implemented changes
+### Database and storage inventory
 
-| ID | Severity | File/endpoint | Root cause | Implemented fix | Verification |
-|---|---|---|---|---|---|
-| SEC-01 | High | `src/routes/api/public/google-contacts/callback.ts` and legacy copy | OAuth `state` appended a caller-controlled origin, used for redirect and token exchange: open redirect and authorization-flow confusion | Ignore embedded origin; bind callback and final return to actual request origin, validate state format, atomically consume with DELETE RETURNING | Static regression check in `tests/security-hardening.test.mjs`; live OAuth integration not tested |
-| SEC-02 | High | `functions/_lib/security.js`; all mutating order/payment/catalogue APIs | Absent `Origin` header was accepted, reducing browser CSRF-origin assurance | `assertOrigin` rejects absent, null or mismatched Origin with 403 | Dynamic negative-origin regression; checkout fixture updated to include real browser Origin |
-| SEC-03 | High | `functions/api/owner/orders/[id]/payments.js`, `db/migrations/0006_verified_payment_caps.sql` | Server allowed manual receipt amounts larger than remaining balance, and direct/concurrent DB inserts lacked an aggregate cap | Server-side outstanding-balance check; DB triggers prevent verified payments exceeding total on INSERT and UPDATE, including competing writers | Dynamic overpayment and direct SQLite trigger tests; production migration **not applied** |
-| SEC-04 | Medium | `functions/_lib/security.js`; order UTR/payment and owner mutation endpoints | `request.json()` parsed unbounded bodies; Content-Length not sufficient for real resource protection | Stream-limited JSON parsing with strict object/type checks and 4–8 KB caps; replace unbounded JSON mutation reads | Parser regression tests (invalid type/oversize) |
-| SEC-05 | High | `functions/api/orders/[id]/photos.js`, `functions/api/owner/studio-files.js` | `request.formData()` read the whole request before checking actual uploaded file size | Stream-enforced multipart budget; Content-Length checked only as early optimization; existing per-file MIME signature/size limits retained | Missing Content-Length oversize rejection regression; full malicious media scanning pending |
-| SEC-06 | Medium | `functions/api/owner/studio-files.js` | Owner file POST was authenticated but lacked same-origin check | Enforce `assertOrigin` after `requireOwner` | Role/private-object tests; cross-origin negative test to be expanded |
-| SEC-07 | Medium | Public/owner mutation exception handlers | Some database/service exception messages could reach clients | Generic 5xx responses, preserve useful 4xx validation and auth errors | Build/regression tests; manual fuzzing pending |
-| SEC-08 | Medium | `public/_headers` and `functions/_lib/security.js` | Missing explicit CSP protection against framing and embedded objects; HSTS absent; JSON API responses lacked referrer/noindex restrictions | Added `frame-ancestors 'none'; base-uri 'self'; object-src 'none'`, HSTS, and JSON privacy/noindex/frame headers | Automated secure JSON-header test; live response/header verification pending |
-| SEC-09 | High / partially remediated | `package.json`, `package-lock.json`, `bun.lock` | Seroval 1.6.2 had six high advisories; Zod 3 had one high advisory; separate vulnerable developer tools remained | Patched Seroval/Plugins to **1.6.12**, upgraded Zod to **4.6.7**, regenerated both lockfiles and passed isolated test/build/typecheck. Zod 4 needs authenticated staging runtime testing | Combined run 46970120700: OSV reports **no Seroval or Zod** advisories, only developer `cross-spawn` and `minimatch`. npm audit production gate passed |
+The full source migration history plus this branch creates 41 public tables and 74 public/storage policies in the local PostgreSQL fixture. PGlite executes PostgreSQL 19 internally. A matching live Supabase/PostgreSQL-version rehearsal remains necessary.
 
-## Control review against requested areas
-
-| Requested area | Current assessment |
+| Domain | Public-schema tables |
 |---|---|
-| Unauthorized admin API | Owner API uses independently verified bearer + admin or signed Cloudflare Access JWT; no live account/role matrix tested |
-| Privilege escalation / IDOR | Order media uses order-bound IDs/tokens and owner-only private endpoints; tenant-level resources/RLS still need authenticated staging tests |
-| Credential leakage | Gitleaks v3 scan on this branch passed; historic exposure and runtime environment secrets not independently audited; rotate any leaked credentials |
-| Negative quantity / price | `cleanOrder` rejects non-integer, negative, zero and extreme quantities; server recalculates SKU prices; regression exists |
-| Coupons | No verified production coupon redemption endpoint in the inspected gift checkout; test any future coupon implementation separately |
-| OTP / dev authentication | Admin use-auth role gating reviewed; real password reset/OTP flows and demo-mode deployment configuration not verified |
-| SQL injection | Inspected D1 order/payments queries use bound parameters; full codebase static scan configured; no live SQLi fuzzing |
-| Environment exposure | No secret .env uploaded here; `.env.example` contains placeholders; origin-hosted asset exposure untested |
-| JWT | Cloudflare Access owner JWT verifies RS256 signature, issuer, audience, expiry/nbf and email allowlist; Supabase bearer verified with Auth server + role query |
-| Rate limits | Turnstile on new order intake; **no verified distributed WAF/edge rate-limit policy** for all guest/owner endpoints. Still required |
-| Password reset | No authenticated staging negative tests; manual test matrix required |
-| XSS / CSRF / CORS | Origin enforcement hardened for mutating Pages Functions; multipart and JSON validation strengthened; dynamic XSS/CORS testing not done |
-| Uploads | MIME signature and file-size verification exist; file re-encoding, content disarm and antivirus scanning not implemented |
-| Payment/order tampering | Server prices, manual bank reconciliation, ledger idempotency and new overpayment DB triggers; no real bank webhook configured |
-| Races / duplicate requests | D1 request_key unique, signed grants, versioned catalogue storage and payment aggregate triggers; Cloudflare WAF rate limits still open |
-| Mass assignment | Order payload maps explicit approved fields; owner PATCH rejects financial fields; other admin modules require broader audit |
-| SSRF | Google provider endpoints are fixed; callback redirect origin now local. No global SSRF sink scan/fuzz validation |
-| Third-party components | OSV found vulnerable dependencies; fix safely before release |
-| Private downloads | Owner-only private R2, per-order HMAC tracking/upload; validate signed link scope/expiry with staging and a revoke drill |
-| AI prompt injection / tool execution | No authorized AI tool-execution backend in inspected production main; unmerged prototype feature branches are not audited here |
-| AI credit/resource abuse | Turnstile only applies to order submit; any real AI event face-search backend needs quota limits and event-level authentication |
-| Sensitive data logging | Public error leakage reduced; external logs/Supabase service-role behavior not reviewed end-to-end |
-| Denial of service | Body budgets added; distributed rate limiting, upload CPU decode budgets and per-account quotas remain |
-| Webhooks/replay | Gift checkout currently relies on manual UPI verification; no payment webhook replay test applicable until a verified gateway is integrated |
+| Identity and audit | profiles, user_roles, admin_audit_events |
+| Portfolio/CMS | categories, subcategories, images, packages, package_features, testimonials, settings, site_content, slug_redirects, reels |
+| Media intelligence/favorites | image_favorites, image_faces, image_similar_groups, image_similar_members |
+| Enquiries and booking | inquiries, booking_slots, booking_services, booking_packages, booking_themes, booking_poses, booking_hours, booking_blocked_dates, booking_offers, bookings |
+| CRM and work | customers, customer_dates, milestone_configs, reminder_offers, message_templates, reminders, calendar_events, studio_notes, contact_notes, contact_tasks, studio_jobs |
+| Integrations and gifting | google_contact_accounts, google_oauth_states, gift_orders |
 
-## CI evidence / command record
+D1 source tables are `orders`, `order_photos`, `order_events` and `order_payments`. `event_projects`, `event_ceremonies`, `event_media_assets`, `event_asset_locations`, `event_media_derivatives`, `event_collections`, `event_collection_assets` and `event_processing_jobs` belong to `docs/event-v2/schema-candidate.sql`, with live presence unverified.
 
-Workflow: `.github/workflows/security-gates.yml`:
+Source Supabase buckets are `gallery`, `gift-order-photos` and `studio-job-files`, each with public=false. The `gallery` policy intentionally permits site assets and image-linked visible objects. The two customer/work buckets require an administrator. A `reels` storage policy exists, but its bucket provisioning is absent from source and must be inventoried live. R2 binding names are `ORDER_PHOTOS`, `STUDIO_PRIVATE_FILES` and optional `CATALOGUE_STORE`. Actual bucket names, public domains and lifecycle settings require Cloudflare account access.
 
-- `npm ci`
-- `npm test`
-- `npm run build`
-- `npm run typecheck`
-- `npm audit --omit=dev --audit-level=critical`
-- Gitleaks v3 full history scan
-- Semgrep OWASP high-severity scan
-- OSV scanner (initially advisory until known baseline can be triaged)
+All source functions and policies were inventoried through the executing fixture. SECURITY DEFINER functions include `has_role`, `handle_new_user`, `gallery_object_public`, `get_taken_slots`, `generate_upcoming_reminders`, `reels_enforce_short_id` and the new audit trigger. `generate_upcoming_reminders` already had EXECUTE revoked by a later historical migration. That revocation is preserved. Trigger functions are restricted as in source. `get_taken_slots` intentionally exposes slot strings. No source views were found. Live functions/views may differ. `scripts/security/inspect-schema.sql` supplies the required read-only inventory queries.
 
-GitHub Actions [46967816823](https://github.com/JatinSakhija33/rajmoti-studio/actions/runs/46967816823) initially failed the test suite because older fixtures omitted mandatory browser Origin headers. Fixtures were corrected, not the CSRF rule.
+### Bindings, secrets and public values
 
-**Latest combined run [46970120700](https://github.com/JatinSakhija33/rajmoti-studio/actions/runs/46970120700)** after both dependency patches (head `8f6da569`):
+Secret-bearing server configuration includes `ORDER_UPLOAD_SECRET`, `EVENT_GALLERY_SECRET`, `EVENT_DRIVE_CLIENT_SECRET`, `TURNSTILE_SECRET_KEY` and the Supabase Edge Function's `SUPABASE_SERVICE_ROLE_KEY`. None is needed in a frontend bundle.
 
-- `npm ci`: **PASS**
-- `npm test`: **PASS**
-- `npm run build`: **PASS**
-- `npm run typecheck`: **PASS**
-- `npm audit --omit=dev --audit-level=critical`: **PASS** (full npm audit log should be consulted for lower severity)
-- Gitleaks v3: **PASS**
-- Semgrep OWASP rules: **PASS**
-- OSV: **FAIL / non-blocking**, reporting development `cross-spawn@7.0.6` (GHSA-ghv9-86vm-4v8m), `minimatch@10.2.6` (GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249); no reported Seroval or Zod advisories in this run. The same advisory appears in both lockfiles: do not double-count.
+Other server bindings/configuration include `ORDER_DB`, `ORDER_PHOTOS`, `STUDIO_PRIVATE_FILES`, `CATALOGUE_STORE`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CF_ACCESS_ISSUER`, `CF_ACCESS_AUD`, `OWNER_EMAILS`, `EVENT_DRIVE_CLIENT_ID`, `ALLOWED_SITE_ORIGINS`, `ACTIVE_MEDIA_BYTES_LIMIT`, `GIFT_CHECKOUT_ENABLED`, `GIFT_PRODUCTION_APPROVED` and `EVENT_ENGINE_V2_ENABLED`.
 
-Patch provenance: [PR #24](https://github.com/JatinSakhija33/rajmoti-studio/pull/24) Seroval 1.6.12 and [PR #25](https://github.com/JatinSakhija33/rajmoti-studio/pull/25) Zod 4.6.7 both merged **into the security feature branch, not production**. Both used temporary write-enabled GitHub workflow files that were deleted after lockfile regeneration. Major-version Zod 4 still requires authenticated staging and validation of forms and runtime parsing.
+Public values include the Turnstile site key, Supabase URL/publishable key, `VITE_DATA_MODE`, corresponding public `VITE_*` build values and the merchant UPI payee details. Privileged credential values and customer data are excluded from this report.
 
-## Remaining blockers to production approval
+## Confirmed findings and remediation
 
-1. **Resolve remaining development-tool dependency advisories** for cross-spawn/minimatch, and run authenticated staging forms/validation checks for the **Zod 4 major-version upgrade**. Both package lockfiles and the build have passed static/CI verification, but runtime compatibility is not proven.
-2. **Apply and validate D1 migration `0006_verified_payment_caps.sql`** to the correct production/staging database after a backup, inspect pre-existing verified payment overages, and test payment workflows on a copied staging database.
-3. **Staging authenticated user-role matrix:** anonymous, user, studio admin, expired/revoked user, cross-user/cross-order token and concurrent payment retries.
-4. **Confirm actual Supabase project identity and RLS policy behavior** for all `admin` routes, storage buckets and server functions. Current connected Supabase may not represent Rajmoti; never run migrations on the wrong project.
-5. **Configure edge-side rate limits** on order, tracking, UTR and upload endpoints; limit IPs/accounts/tenants, origin validation alone does not stop scripted abuse.
-6. **Run ZAP against an explicitly authorized staging deployment**, not real customer data, with synthetic users and non-destructive rules.
-7. **Validate real Cloudflare headers, cookies, routes, storage binding permissions, upload decoder, and admin session revocation** after staged deployment.
-8. Consider a strict script/style `Content-Security-Policy` in report-only mode and then enforce after reviewing inline scripts and LightWidget.
-9. Establish encrypted recovery backups and a restoration rehearsal for D1/R2/Supabase (retention and least-privilege keys).
+### F01 — Critical — Signed-in accounts inherited database and storage administration
 
-## Production readiness
+**Evidence and affected code.** `supabase/migrations/20260826152147_e11666bd-5634-4369-940c-ad4dc709ec4e.sql` rewrites administrator policy predicates into `auth.uid() IS NOT NULL`. `20260826141001_f9e46413-11fc-45ef-8fad-d2ec3f8118c8.sql` adds permissive staff policies. Public signup is available.
 
-**NOT APPROVED FOR PRODUCTION DEPLOYMENT.** This branch contains security fixes and test gates, but dependency vulnerabilities remain and live/staging verification is incomplete. No customer data, live secrets, D1 database or production Cloudflare deployment was modified during this audit. Security scanner success is not a guarantee of complete security.
+**Impact.** A normal signup could directly read customer records and alter privileged records through PostgREST while bypassing dashboard checks. Storage administration was also weakened. Production exploitation is unverified because deployed policies were inaccessible.
+
+**Remediation.** The additive `20261209075123_production_security_controls.sql` removes the broad staff policies and reverses the exact historical predicate rewrite while retaining object predicates, commands and role lists.
+
+**Regression.** Full-history PostgreSQL tests reproduce unauthorized customer reads, updates and settings insertion before the repair. After it, ordinary users cannot read customer/work records, mutate settings, insert gallery objects or assign roles. Anonymous and known administrator paths are tested separately. New audit metadata is readable only to administrators.
+
+### F02 — High — Checkout idempotency conflict could return another payload's credentials
+
+**Evidence and affected code.** `functions/api/orders.js` performed an initial key lookup, an INSERT ON CONFLICT, and a final lookup followed by credential issuance. A competing writer could win between the first read and insert.
+
+**Impact.** A reused request reference with a conflicting payload could receive order-bound upload/tracking credentials for the winning order.
+
+**Remediation.** `sameOrderRequest` compares the persisted canonical customer/order/fulfilment fields on both return paths before issuing any grant.
+
+**Regression.** A deterministic interleaving hides the initial row, forces the conflict and checks HTTP 409, absent credentials and a single retained order.
+
+### F03 — High — Concurrent verified receipts could exceed an order total
+
+**Evidence and affected code.** An application-only balance check cannot enforce the aggregate across competing writers. This was addressed on the incorporated security branch through `db/migrations/0006_verified_payment_caps.sql` and the owner payment endpoint.
+
+**Impact.** Incorrect paid totals could release goods or corrupt reconciliation.
+
+**Remediation.** Database INSERT/UPDATE triggers cap verified receipt sums. Explicit bank review, unique references, idempotent receipts and transactional payment/audit writes remain in place.
+
+**Regression.** Tests attempt direct competing-writer inserts and status changes exceeding the total, test rollback on injected failures, partial payments, duplicate UTR and repeated verification.
+
+### F04 — Medium — Request limits depended on buffering or declared length
+
+**Evidence and affected code.** Active owner event APIs and guest gallery intake used unbounded text/form parsing before checking size. The Supabase gifting intake trusted Content-Length before multipart parsing. Earlier owner/order parsers were repaired by the incorporated branch.
+
+**Impact.** Chunked or forged-length input could consume worker memory and processing capacity.
+
+**Remediation.** Stream-enforced JSON, multipart and guest-form budgets now stop reading at actual-byte limits. Owner event limits preserve the existing supported file and metrics budgets.
+
+**Regression.** Missing-length oversized multipart, streamed text, invalid encoding and non-object/non-JSON payloads are rejected. Existing normal handler tests pass.
+
+### F05 — Medium — Incomplete CSRF coverage
+
+**Evidence and affected code.** The guest gallery accepted missing Origin. The incorporated branch repaired permissive Origin checks and owner private-file mutations.
+
+**Impact.** Cross-origin submissions could misuse an ambient session or force a gallery session exchange.
+
+**Remediation.** Exact same-origin checks fail closed for missing, foreign and null Origin on relevant mutations.
+
+**Regression.** Shared authorization regressions cover missing/foreign/null origins and valid same-origin requests. Normal browser order and owner receipt flows are exercised separately.
+
+### F06 — Medium — Function responses missed static security/cache headers
+
+**Evidence and affected code.** Cloudflare Pages `_headers` applies to static assets. Function response headers require explicit implementation. Some existing private handlers already set no-store, while coverage was incomplete.
+
+**Impact.** Private API/receipt responses could be cached by an unsafe intermediary configuration and lose framing/referrer protections.
+
+**Remediation.** Global middleware adds security headers and no-store/noindex on private paths, removes conflicting CDN-cache instructions and preserves public SEO behavior.
+
+**Regression.** Search discovery and API response tests verify payload preservation, no-store, nosniff and indexing rules. Live account cache rules remain untested.
+
+### F07 — Medium — Image-prefix validation accepted malformed content
+
+**Evidence and affected code.** Customer/owner/event uploads and Edge gifting intake accepted a small JPEG/PNG/WebP prefix. Previous tests used truncated fake JPEG bytes as positive fixtures.
+
+**Impact.** Unsupported or oversized encodings could reach downstream image processing. Customer-facing derivatives could retain unnecessary metadata.
+
+**Remediation.** A shared structural validator checks MIME/signature, encoded dimensions, size/container constraints and supported formats, including owner TIFF. Original bytes remain private and immutable. Event previews pass through Photon WASM decoding and JPEG encoding with a four-megapixel cap, removing source metadata.
+
+**Regression.** Real synthetic JPEG fixtures replace invalid positive samples. Tests reject SVG, executables, truncation, huge dimensions and invalid encoding. A metadata-bearing input loses its synthetic GPS marker after re-encoding. Original archive bytes remain identical in lifecycle tests.
+
+**Remaining.** Structural validation cannot establish full pixel validity for large immutable originals, animated/multipage content or malicious decoder edge cases. A safely isolated full-original processing stage and realistic workerd resource measurements remain required before complete upload-sanitization acceptance.
+
+### F08 — Medium — Public enquiries accepted privileged workflow fields
+
+**Evidence and affected code.** The public INSERT policy bounded string lengths but permitted caller-selected `status`, `admin_notes` and `customer_id`.
+
+**Impact.** A public submission could appear booked or carry forged internal context.
+
+**Remediation.** Public submissions require new status, no internal note and no existing customer association. Existing length bounds and authorized admin operations remain intact. Submitted quote/advance amounts are advisory enquiry data and cannot confirm a D1 payment.
+
+**Regression.** PostgreSQL tests allow a normal enquiry and reject forged status/admin metadata.
+
+### F09 — High — Dependency advisories
+
+**Evidence and affected code.** The incorporated branch updates Seroval/Seroval Plugins and Zod. npm subsequently identified development-tool advisories in cross-spawn/minimatch. Trivy identified 43 Pillow advisories for local vision's Pillow 12.3.0.
+
+**Impact.** Dependency attack surfaces include browser serialization, developer tooling and hostile image processing in the local vision pipeline.
+
+**Remediation.** Targeted overrides use cross-spawn 7.1.1 and minimatch 11.0.12 for the affected dependency path. Pillow is pinned to 13.0.0. Both npm and Bun locks are synchronized.
+
+**Regression.** Final npm audit reports zero advisories across development and production dependencies. OSV scans all three source lock/requirements files with zero findings. Trivy's final full-severity local run reports zero dependency findings. Python vision tests pass with the updated Pillow. Future advisory coverage can change.
+
+### F10 — Medium — Incomplete durable administrator audit
+
+**Evidence and affected code.** D1 order/payment audit existed. Supabase business-table edits lacked a shared append-only administrator trail.
+
+**Impact.** Privileged customer, product and workflow changes were harder to attribute.
+
+**Remediation.** A restricted audit table and SECURITY DEFINER trigger record actor, time, table, action, record identifier, changed field names and status transitions on 18 business tables. Full customer values, photographs and private note text are omitted. Authenticated users cannot modify audit rows.
+
+**Regression.** Administrator mutation creates attributed metadata, ordinary users cannot read it and administrators cannot delete it through the application role.
+
+**Remaining.** Some R2 catalogue-price/event mutations lack equivalent durable per-action history. External database/service operators remain outside application-role audit guarantees.
+
+## Scanner evidence and testing
+
+| Check | Observed result |
+|---|---|
+| Baseline application | 68 passed, typecheck/build passed |
+| Hardened native suite | 86 passed, zero failed/skipped |
+| PostgreSQL role tests | Complete source migration history, reproduction and repaired anonymous/customer/admin checks passed |
+| Python vision | 2 passed with Pillow 13.0.0 |
+| TypeScript / Vite | Passed, existing bundle-size warnings remain |
+| Cloudflare Functions | Wrangler 4.94.0 compiled actual functions and WASM successfully |
+| Semgrep 1.188.0 | 83 rules, 246 files, zero findings with OWASP and local rules |
+| Gitleaks 8.30.1 | 301 historical commits scanned, zero untriaged findings after exact exceptions |
+| npm audit | Zero vulnerabilities in final audited lock |
+| OSV-Scanner 2.7.1 | Three source lock/requirements files, zero findings |
+| Trivy 0.77.0 | Zero final vulnerabilities/secrets, no supported IaC configuration detected |
+| ZAP 2.17.1 | Local active/passive scan, zero high alerts, 36 medium CSP alerts and 9 informational alerts across local responses |
+| Playwright | 13 journey/renderer/responsive checks passed, zero page errors, synthetic owner sign-in and real customer/owner handlers |
+
+Raw runs were kept outside the source tree. CI recreates reports and retains local ZAP results for seven days. No real customer records were included in fixtures or screenshots.
+
+Gitleaks' eight exact historical exceptions cover four demo queue idempotency strings, one localStorage key, two fixed synthetic test signing fixtures and one Firebase public browser API key. The Firebase key's provider restrictions remain unverified. This is a public-client credential classification, with no claim that its Google API restrictions were verified. No history rewriting was performed.
+
+## Unresolved and untested components
+
+- Apply/rehearse the Supabase and D1 changes in the intended staging project after a recoverable backup. Local PostgreSQL execution provides source evidence, with live drift/version differences still possible.
+- Verify Cloudflare DNS, TLS mode, origin exposure, bypass/cache rules, Turnstile hostnames and free-tier rate controls in the actual account. Protect owner/Auth/gallery-code endpoints without blocking portfolio indexing or legitimate crawlers.
+- Configure and verify provider MFA, OTP/password throttling, signup/email confirmation, redirect allowlists and session policies. Existing owner passwords and historical admin role rows require account review.
+- Complete isolated decoding for large immutable originals and measure free-tier workerd CPU/memory use for new preview processing.
+- Public enquiry INSERT remains an anonymous intake surface. Verify spam controls and provider quotas, and plan a server-verified CAPTCHA intake before claiming abuse-rate protection.
+- Complete durable R2 price/event auditing. Review retention/export access for the new audit table.
+- Review medium CSP warnings. The compatibility-preserving policy covers framing, base URI and objects. A strict script/style/source policy requires a browser-verified inventory of Turnstile, maps, Instagram, fonts, media and animations.
+- Inventory live views, GraphQL, Realtime publications, Storage buckets and secrets. The supplied read-only SQL supports that review.
+- Activate required-check protection for `Security gates / deployment-gate` and connect deployment approval to it. A workflow file alone cannot prevent a direct main push from triggering the current Cloudflare deployment integration.
+
+This audit establishes tested source improvements and reproducible security gates. Its results cover the stated scope and limitations.

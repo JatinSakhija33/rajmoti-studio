@@ -1,35 +1,31 @@
 // Local end-to-end QA. Actual Pages handlers + SQLite + private image bytes;
 // only external authentication/Turnstile boundaries are simulated. No live orders.
-import {createServer} from 'node:http';
-import {readFileSync,existsSync,mkdirSync,writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import {resolve,extname,sep} from 'node:path';
+import {resolve} from 'node:path';
+import {writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {fixture,stubExternalServices} from './helpers/gift-fixture.mjs';
-import * as config from '../functions/api/gifts/config.js';
-import * as orders from '../functions/api/orders.js';
-import * as photos from '../functions/api/orders/[id]/photos.js';
-import * as payment from '../functions/api/orders/[id]/payment.js';
-import * as tracking from '../functions/api/track/[id].js';
-import * as ownerList from '../functions/api/owner/orders.js';
-import * as ownerDetail from '../functions/api/owner/orders/[id].js';
-import * as ownerPayment from '../functions/api/owner/orders/[id]/payments.js';
-import * as ownerPhoto from '../functions/api/owner/orders/[id]/photos/[photoId].js';
-const root=fileURLToPath(new URL('../',import.meta.url)),dist=resolve(root,'dist'),out=resolve(root,'../integration-audit/browser');mkdirSync(out,{recursive:true});
-const f=fixture(),restore=stubExternalServices();const routes=[[/^\/api\/gifts\/config$/,config],[/^\/api\/orders$/,orders],[/^\/api\/orders\/([^/]+)\/photos$/,photos],[/^\/api\/orders\/([^/]+)\/payment$/,payment],[/^\/api\/track\/([^/]+)$/,tracking],[/^\/api\/owner\/orders$/,ownerList],[/^\/api\/owner\/orders\/([^/]+)\/payments$/,ownerPayment],[/^\/api\/owner\/orders\/([^/]+)\/photos\/([^/]+)$/,ownerPhoto],[/^\/api\/owner\/orders\/([^/]+)$/,ownerDetail]];
-const mime={'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'};
-const server=createServer(async(req,res)=>{try{const url=new URL(req.url,'http://127.0.0.1:8789');const route=routes.find(([pattern])=>pattern.test(url.pathname));if(route){const match=route[0].exec(url.pathname);const chunks=[];for await(const chunk of req)chunks.push(chunk);const body=Buffer.concat(chunks);const request=new Request(url,{method:req.method,headers:req.headers,...(body.length?{body}:{})});const handler=route[1]['onRequest'+req.method[0]+req.method.slice(1).toLowerCase()];const response=handler?await handler({request,env:f.env,params:{id:match[1],photoId:match[2]}}):new Response('',{status:405});res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));return;}let path=resolve(dist,'.'+decodeURIComponent(url.pathname));if(!path.startsWith(dist+sep)&&path!==dist){res.writeHead(403);res.end();return;}if(!existsSync(path)||!extname(path))path=resolve(dist,'index.html');res.writeHead(200,{'Content-Type':mime[extname(path)]||'application/octet-stream'});res.end(readFileSync(path));}catch(e){res.writeHead(500);res.end(String(e));}});
-await new Promise(r=>server.listen(8789,'127.0.0.1',r));
-const browser=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--enable-unsafe-swiftshader']});const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));const report=[];
+import {server,f,restore,root,out} from './helpers/security-server.mjs';
+const browser=await chromium.launch({...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{}),headless:true,args:['--enable-unsafe-swiftshader']});const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});context.setDefaultTimeout(15000);context.setDefaultNavigationTimeout(20000);const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));const report=[];
 await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js*',route=>route.fulfill({contentType:'text/javascript',body:'window.turnstile={render:function(el,options){setTimeout(()=>options.callback("qa-token"),0);return "qa-widget";},remove:function(){}};'}));
-const base='http://127.0.0.1:8789',photo=resolve(root,'public/products/mug-sample-couple.jpg');
-async function visit(path){await page.goto(base+path);await page.locator('h1').first().waitFor();}
+// Synthetic Auth and PostgREST replace external services only in this test browser.
+await page.route('https://qa-auth.invalid/**', async route => {
+ const url=new URL(route.request().url());
+ const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:8789','Access-Control-Allow-Headers':'*','Content-Type':'application/json'};
+ if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+ let data=[];
+ if(url.pathname==='/auth/v1/token')data={access_token:'qa-admin',token_type:'bearer',expires_in:3600,refresh_token:'synthetic-refresh',user:{id:'10000000-0000-4000-8000-000000000001',email:'owner@example.invalid',aud:'authenticated',role:'authenticated'}};
+ else if(url.pathname==='/auth/v1/user')data={id:'10000000-0000-4000-8000-000000000001',email:'owner@example.invalid'};
+ else if(url.pathname==='/rest/v1/rpc/has_role')data=true;
+ else if(url.pathname.includes('/rpc/'))data=0;
+ return route.fulfill({status:200,headers,body:JSON.stringify(data)});
+});
+const base='http://127.0.0.1:8789' ,photo=resolve(root,'public/products/mug-sample-couple.jpg');
+async function visit(path){console.log('Browser check',path);await page.goto(base+path,{waitUntil:'domcontentloaded'});await page.locator('h1').first().waitFor();}
 async function shot(name){await page.screenshot({path:resolve(out,name+'.png'),fullPage:false});}
 try{
- await visit('/');assert.match(await page.title(),/Little moments/);report.push('Original photography homepage renders');
+ await visit('/');assert.match(await page.title(),/Photo Studio in Jetpur \| Rajmoti Studio/);report.push('Original photography homepage renders');
  await visit('/portfolios');assert.match(await page.title(),/Photography Portfolios/);await page.getByRole('heading',{name:'A studied body of work.'}).waitFor();report.push('Original photography portfolio renders');
- await visit('/admin');await page.getByRole('link',{name:'Studio Workflow',exact:true}).waitFor();report.push('Original admin dashboard and navigation render in existing demo mode');
+ await visit('/admin');await page.waitForURL('**/auth');assert.equal(await page.getByRole('link',{name:'Studio Workflow',exact:true}).count(),0);report.push('Anonymous admin navigation redirects to authentication');
  await visit('/gifts?product=MUG-002');const dialog=page.getByRole('dialog');await dialog.locator('canvas').waitFor();await dialog.locator('input[type=file]').setInputFiles(photo);await dialog.getByRole('slider',{name:'Mug photo zoom'}).fill('1.5');await page.waitForTimeout(700);await shot('mug-uploaded');
  await dialog.getByRole('button',{name:'Cold',exact:true}).click();await shot('mug-cold');await dialog.getByRole('button',{name:'Hot',exact:true}).click();
  await dialog.getByRole('button',{name:/Save design & add to cart/}).click();
@@ -40,8 +36,8 @@ try{
  await page.reload();await page.getByRole('button',{name:/Your cart/}).first().click();await page.getByText('Order '+receipt.reference+' saved',{exact:true}).waitFor();assert.equal(f.sqlite.prepare('SELECT COUNT(*) n FROM orders').get().n,1);report.push('Refresh restores receipt without duplicating order');
  await page.getByRole('link',{name:/View private order progress/}).click();await page.getByText(receipt.reference,{exact:true}).waitFor();await shot('tracking');report.push('Private tracking reads actual progress and payment ledger');
  // Admin is authenticated at the external-service boundary; all owner handlers remain real.
- await page.setExtraHTTPHeaders({Authorization:'Bearer qa-admin'});await visit('/admin/gift-orders');await page.getByRole('button',{name:new RegExp(receipt.reference)}).click();await page.getByRole('button',{name:/View original/}).click();await page.getByAltText('Private customer original').waitFor();
- await page.getByLabel('Bank-verified UTR',{exact:true}).fill('BROWSER123456789');await page.getByLabel('I reconciled this receipt against the bank statement.').check();await page.getByRole('button',{name:'Record manually verified receipt'}).click();await page.getByText('Total ₹550.00 · Verified ₹550.00',{exact:true}).waitFor();report.push('Existing admin shell opens private photo and records manually verified UPI receipt');
+ await visit('/auth');await page.getByLabel('Email',{exact:true}).fill('owner@example.invalid');await page.getByLabel('Password',{exact:true}).fill('synthetic-password-for-local-test');await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL('**/admin');await visit('/admin/gift-orders');await page.getByRole('button',{name:new RegExp(receipt.reference)}).click();await page.getByRole('button',{name:/View private photo/}).click();await page.getByAltText('Private customer original').waitFor();
+ await page.getByLabel('Bank-verified UTR',{exact:true}).fill('BROWSER123456789');await page.getByLabel('I checked the beneficiary, amount and UTR in the bank statement.').check();await page.getByRole('button',{name:'Record receipt'}).click();await page.getByText(/550\.00 total.*550\.00 verified.*0\.00 due/).waitFor();assert.equal(f.sqlite.prepare('SELECT verified_paid_paise n FROM orders WHERE id=?').get(receipt.id).n,55000);report.push('Existing admin shell opens private photo and records manually verified UPI receipt');
  await page.setExtraHTTPHeaders({});
  for(const [id,name] of [['LED-001','led'],['ACR-001','acrylic'],['ALB-001','album'],['KEY-001','keychain'],['TEC-001','phone']]){
   await visit('/gifts?product='+id);const d=page.getByRole('dialog');await d.locator('input[type=file]').first().waitFor({state:'attached'});await d.locator('input[type=file]').first().setInputFiles(photo);await page.waitForTimeout(350);

@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomCode, signature, checkCode, session, checkSession, encrypt, decrypt, validImage, deliveryKey, escapeHtml, available } from "../functions/_lib/event-galleries.js";
@@ -26,7 +27,7 @@ test("delivery keys constrained, basic media checks and escaping",()=>{
  const asset=crypto.randomUUID();
  assert.match(deliveryKey(id,asset,"preview"),/\/preview$/);
  assert.throws(()=>deliveryKey("../other",asset,"original"));
- assert.equal(validImage(new Uint8Array([255,216,255]).buffer,"image/jpeg"),true);
+ assert.equal(validImage(new Uint8Array(readFileSync(new URL("./helpers/synthetic-photo.jpg",import.meta.url))).buffer,"image/jpeg"),true);
  assert.equal(validImage(new Uint8Array([60,115,99]).buffer,"image/jpeg"),false);
  assert.equal(escapeHtml('<script>"&'),"&lt;script&gt;&quot;&amp;");
 });

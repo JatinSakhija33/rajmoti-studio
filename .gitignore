@@ -42,3 +42,9 @@ private-exports/
 .env
 .env.local
 node_modules/
+
+# Local security tools, test reports and interpreter caches
+.security-tools/
+security-results/
+supabase/.temp/
+__pycache__/

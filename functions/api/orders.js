@@ -1,5 +1,5 @@
 import { catalogueStore, readCataloguePrices } from "../_lib/catalogue-prices.js";
-import { json, failure, cleanOrder, verifyTurnstile, assertOrigin, signUpload, signTracking, buildUpiUri, UPI_CONFIG } from "../_lib/security.js";
+import { json, failure, cleanOrder, verifyTurnstile, assertOrigin, signUpload, signTracking, buildUpiUri, UPI_CONFIG, sameOrderRequest } from "../_lib/security.js";
 function result(order, env) {
   const total=Number(order.total_amount_paise), due=Math.max(0,total-Number(order.verified_paid_paise||0));
   return Promise.all([signUpload(order.id,env.ORDER_UPLOAD_SECRET),signTracking(order.id,env.ORDER_UPLOAD_SECRET)]).then(([uploadToken,trackingToken])=>({
@@ -25,7 +25,7 @@ export async function onRequestPost({request,env}) {
     await verifyTurnstile(request,env,raw.turnstileToken);
     const existing=await env.ORDER_DB.prepare("SELECT * FROM orders WHERE request_key=?").bind(order.clientRequestId).first();
     if(existing){
-      if(existing.customer_name!==order.name||existing.phone!==order.phone||existing.items_json!==JSON.stringify(order.quote)||existing.fulfillment_type!==order.fulfillment||existing.delivery_address_json!==JSON.stringify(order.address||{})||existing.total_amount_paise!==order.totalAmountPaise)return failure("This request reference is already used by another order. Reopen your saved order receipt.",409);
+      if(!sameOrderRequest(existing,order))return failure("This request reference is already used by another order. Reopen your saved order receipt.",409);
       return json(await result(existing,env));
     }
     const id=crypto.randomUUID(),publicRef="RJ-"+crypto.randomUUID().replaceAll("-","").slice(0,12).toUpperCase(),attemptRef="PAY-"+crypto.randomUUID();
@@ -39,6 +39,8 @@ export async function onRequestPost({request,env}) {
     await env.ORDER_DB.batch(statements);
     const saved=await env.ORDER_DB.prepare("SELECT * FROM orders WHERE request_key=?").bind(order.clientRequestId).first();
     if(!saved)throw Error("Order could not be saved");
+    // Another writer may win ON CONFLICT after the first lookup. Recheck before issuing tokens.
+    if(!sameOrderRequest(saved,order))return failure("This request reference is already used by another order. Reopen your saved order receipt.",409);
     return json(await result(saved,env),201);
   }catch(error){const status=error?.status||(error instanceof SyntaxError?400:/Choose|Invalid|requires|unavailable|price|Add at least|supported|confirmation|selected|photo|verification|Spam/i.test(error.message||"")?400:500);return failure(status>=500?"Could not create the order":error.message,status);}
 }

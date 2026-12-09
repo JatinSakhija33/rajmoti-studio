@@ -1,0 +1,20 @@
+rules:
+  - id: no-runtime-code-generation
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Runtime code generation requires a security review.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: no-client-service-role
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Privileged Supabase credentials must stay in server bindings.
+    paths:
+      include: [src/**]
+    pattern-regex: '(?i)(VITE_[A-Z_]*(SERVICE_ROLE|SECRET_KEY)|import\.meta\.env\.SUPABASE_SERVICE_ROLE_KEY)'
+  - id: no-wildcard-credential-cors
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Credential-bearing endpoints must use explicit origins.
+    pattern-regex: '"Access-Control-Allow-Origin"\s*:\s*"\*"'

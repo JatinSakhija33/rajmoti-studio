@@ -4,6 +4,7 @@
  * RLS permissions are granted: uploads + DB writes happen server-side only
  * after Turnstile verification. Every file remains private.
  */
+import {photoExtension} from "../../../functions/_lib/image-validation.js";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigins = (Deno.env.get("ALLOWED_SITE_ORIGINS") ?? "")
@@ -33,11 +34,8 @@ function value(form: FormData, key: string, max: number): string {
   return (typeof raw === "string" ? raw : "").trim().slice(0, max);
 }
 async function imageKind(file: File): Promise<{ type: string; ext: string } | null> {
-  const start = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  if (start[0] === 0xff && start[1] === 0xd8 && start[2] === 0xff && file.type === "image/jpeg") return { type: "image/jpeg", ext: "jpg" };
-  if (start[0] === 0x89 && start[1] === 0x50 && start[2] === 0x4e && start[3] === 0x47 && file.type === "image/png") return { type: "image/png", ext: "png" };
-  if (String.fromCharCode(...start.slice(0, 4)) === "RIFF" && String.fromCharCode(...start.slice(8, 12)) === "WEBP" && file.type === "image/webp") return { type: "image/webp", ext: "webp" };
-  return null;
+  const extension = photoExtension(await file.arrayBuffer(), file.type);
+  return extension ? {type:file.type, ext:extension.slice(1)} : null;
 }
 
 Deno.serve(async (request) => {
@@ -58,7 +56,24 @@ Deno.serve(async (request) => {
     return reply(415, "Expected a photo upload form.", origin);
   }
   try {
-    const form = await request.formData();
+    const reader = request.body?.getReader();
+    if (!reader) return reply(400, "Upload body required.", origin);
+    const chunks: Uint8Array[] = [];
+    let bodyBytes = 0;
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      bodyBytes += value.byteLength;
+      if (bodyBytes > MAX_BODY) {
+        await reader.cancel();
+        return reply(413, "Request exceeds 26 MB.", origin);
+      }
+      chunks.push(value);
+    }
+    const bounded = new Uint8Array(bodyBytes);
+    let offset = 0;
+    for (const chunk of chunks) { bounded.set(chunk, offset); offset += chunk.byteLength; }
+    const form = await new Response(bounded, {headers:{"Content-Type":request.headers.get("content-type")!}}).formData();
     const token = value(form, "turnstileToken", 4000);
     if (!token) return reply(400, "Complete the security check to upload photos.", origin);
     const captcha = new URLSearchParams({ secret: captchaSecret, response: token });
@@ -67,7 +82,8 @@ Deno.serve(async (request) => {
     const validated = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST", body: captcha,
     });
-    if (!validated.ok || !(await validated.json()).success) {
+    const verification = validated.ok ? await validated.json() : {success:false};
+    if (!verification.success || (verification.hostname && verification.hostname !== new URL(origin).hostname)) {
       return reply(403, "Security check failed; please try again.", origin);
     }
 

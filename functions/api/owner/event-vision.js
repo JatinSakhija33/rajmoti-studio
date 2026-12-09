@@ -1,4 +1,4 @@
-import {requireOwner,assertOrigin,json,failure} from "../../_lib/security.js";
+import {requireOwner,assertOrigin,json,failure,readLimitedJson} from "../../_lib/security.js";
 import * as g from "../../_lib/event-galleries.js";
 import {VISION_VERSION,validateAnalysis,suggestions,validateDecision} from "../../_lib/vision-quality.js";
 const key=id=>g.PREFIX+"vision/"+g.validId(id)+"/"+VISION_VERSION+".json";
@@ -26,9 +26,7 @@ export async function onRequestGet({request,env}){
 export async function onRequestPost({request,env}){
  try{
   await context(request,env);assertOrigin(request);
-  if(Number(request.headers.get("Content-Length")||0)>32000)return failure("Report batch too large",413);
-  const raw=await request.text();if(raw.length>32000)return failure("Report batch too large",413);
-  let body;try{body=JSON.parse(raw)}catch{return failure("Invalid JSON",400)}
+  const body=await readLimitedJson(request,32000);
   const id=g.validId(body?.collectionId);
   await g.required(env,g.path("collections",id));
   if(body.action==="decision"){

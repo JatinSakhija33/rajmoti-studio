@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as g from "../functions/_lib/event-galleries.js";
@@ -74,7 +75,7 @@ test("connection test refreshes token, reads quota and checks private R2 without
 });
 
 test("mocked upload and gallery lifecycle verifies originals, delivery, private access and revocation",async t=>{
- const env=environment(),connectionId=crypto.randomUUID(),driveId="synthetic-drive-file",bytes=new Uint8Array([255,216,255,17,33]),hash=await g.sha256(bytes);
+ const env=environment(),connectionId=crypto.randomUUID(),driveId="synthetic-drive-file",bytes=new Uint8Array(readFileSync(new URL("./helpers/synthetic-photo.jpg",import.meta.url))),hash=await g.sha256(bytes);
  await g.write(env,g.PREFIX+"active-connection.json",{id:connectionId});await g.write(env,g.path("connections",connectionId),{id:connectionId,rootId:"archive-root",refresh:await g.encrypt(env,"synthetic-refresh")});
  let folder=0,archived=false;
  mock(t,async(url,init)=>{if(url==="https://oauth2.googleapis.com/token")return Response.json({access_token:"synthetic-access"});if(url.includes("generateIds"))return Response.json({ids:[driveId]});if(url.includes("/files/"+driveId))return new Response(null,{status:404});if(url.includes("upload/drive/v3")){const body=new Uint8Array(await init.body.arrayBuffer());assert.ok(body.some((_,i)=>bytes.every((b,j)=>body[i+j]===b)));archived=true;return Response.json({id:driveId,size:String(bytes.length),sha256Checksum:hash,parents:["folder-2"],trashed:false});}if(init.method==="POST"){folder++;return Response.json({id:"folder-"+folder});}throw Error("Unexpected request "+url);});
