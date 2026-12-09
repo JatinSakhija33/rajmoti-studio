@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { giftBody, giftLine } from './helpers/gift-fixture.mjs';
@@ -53,7 +54,7 @@ test("tracking grant is separate from upload and scope-limited",async()=>{
  assert.equal(await validUpload(track,id,secret),false);
 });
 test("content signature checks reject disguised files",()=>{
- const jpeg=new Uint8Array([255,216,255,224,0,0,0,0,0,0,0,0,0,0,0,0]).buffer;
+ const jpeg=new Uint8Array(readFileSync(new URL("./helpers/synthetic-photo.jpg",import.meta.url))).buffer;
  const fake=new Uint8Array([0,1,2,3,4,5,6,7,8,9,0,1,2,3,4,5]).buffer;
  assert.equal(sniffMedia(jpeg,"image/jpeg"),".jpg");
  assert.equal(sniffMedia(fake,"image/jpeg"),null);

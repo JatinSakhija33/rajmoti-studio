@@ -1,0 +1,10 @@
+# Reviewed synthetic identifiers, test signing fixtures and a historical public Firebase client key.
+# Exact commit/path/rule/line scope only. See SECURITY_AUDIT.md for rationale and remaining API restrictions review.
+270c1828689ed522cf50d138728aacad17bb0a67:src/lib/automation/storage.ts:generic-api-key:40
+270c1828689ed522cf50d138728aacad17bb0a67:src/lib/automation/storage.ts:generic-api-key:55
+270c1828689ed522cf50d138728aacad17bb0a67:src/lib/automation/storage.ts:generic-api-key:70
+270c1828689ed522cf50d138728aacad17bb0a67:src/lib/automation/storage.ts:generic-api-key:104
+72289495a74a646d6968580bda258e64f580c816:src/lib/finance/storage.ts:generic-api-key:9
+77e8159ecab254db25c77594dd02aa40cc231181:src/lib/rajmoti-firebase-browser.mjs:gcp-api-key:29
+51876df4cec0824227730cf0e996fdbc411a32de:tests/zero-cost-api.test.mjs:generic-api-key:19
+f724a44d068314620afd505510cda9bab52c6864:tests/zero-cost-api.test.mjs:generic-api-key:5

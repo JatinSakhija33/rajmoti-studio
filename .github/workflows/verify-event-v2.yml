@@ -27,6 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts
       - run: node --import ./tests/json-imports.mjs --test tests/vision-quality.test.mjs tests/vision-api.test.mjs
   app:
     runs-on: ubuntu-latest
@@ -36,12 +37,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts
       - run: node --import ./tests/json-imports.mjs --test tests/event-galleries.test.mjs tests/event-v2.test.mjs
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun run build
-      - run: bun run test
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
   database:
     runs-on: ubuntu-latest
     services:

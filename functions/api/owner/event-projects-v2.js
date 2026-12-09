@@ -1,4 +1,4 @@
-import { requireOwner, assertOrigin, json, failure } from "../../_lib/security.js";
+import { requireOwner, assertOrigin, json, failure, readLimitedJson, readLimitedFormData } from "../../_lib/security.js";
 import { parseProject, projectChange, projectPage, uuid } from "../../_lib/event-projects-v2.js";
 const fields="id,name,event_date,due_on,customer_id,booking_id,notes,lifecycle,previous_lifecycle,version,created_at,updated_at";
 async function context(request,env){
@@ -35,9 +35,7 @@ export async function onRequestGet({request,env}){
 export async function onRequestPost({request,env}){
  try{
   const ctx=await context(request,env);assertOrigin(request);
-  if(Number(request.headers.get("Content-Length")||0)>12000)return failure("Request too large",413);
-  const raw=await request.text();if(raw.length>12000)return failure("Request too large",413);
-  let body;try{body=JSON.parse(raw)}catch{return failure("Invalid JSON",400)}
+  const body=await readLimitedJson(request,12000);
   if(body?.action==="create"){
    const row=parseProject(body);
    // Booking/customer coherence: use the existing booking's customer, not a duplicate profile.

@@ -1,0 +1,26 @@
+import * as cataloguePrices from "../../functions/api/catalogue-prices.js";
+import {createServer} from 'node:http';
+import {readFileSync,existsSync,mkdirSync,writeFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {resolve,extname,sep} from 'node:path';
+import assert from 'node:assert/strict';
+import {fixture,stubExternalServices} from './gift-fixture.mjs';
+import * as config from '../../functions/api/gifts/config.js';
+import * as orders from '../../functions/api/orders.js';
+import * as photos from '../../functions/api/orders/[id]/photos.js';
+import * as payment from '../../functions/api/orders/[id]/payment.js';
+import * as tracking from '../../functions/api/track/[id].js';
+import * as ownerList from '../../functions/api/owner/orders.js';
+import * as ownerDetail from '../../functions/api/owner/orders/[id].js';
+import * as ownerPayment from '../../functions/api/owner/orders/[id]/payments.js';
+import * as ownerPhoto from '../../functions/api/owner/orders/[id]/photos/[photoId].js';
+import {onRequest as middleware} from '../../functions/_middleware.js';
+const root=fileURLToPath(new URL('../../',import.meta.url)),dist=resolve(root,process.env.SECURITY_DIST_DIR||'dist'),out=resolve(root,'../security-evidence/browser');mkdirSync(out,{recursive:true});
+const f=fixture(),restore=stubExternalServices();
+// Explicit synthetic merchant price. Real quote-only catalogue entries remain intact.
+f.env.CATALOGUE_STORE={async get(){return {httpEtag:'"synthetic-prices-v1"',async json(){return {'MUG-002-01':55000};}};}};
+const routes=[[/^\/api\/catalogue-prices$/,cataloguePrices],[/^\/api\/gifts\/config$/,config],[/^\/api\/orders$/,orders],[/^\/api\/orders\/([^/]+)\/photos$/,photos],[/^\/api\/orders\/([^/]+)\/payment$/,payment],[/^\/api\/track\/([^/]+)$/,tracking],[/^\/api\/owner\/orders$/,ownerList],[/^\/api\/owner\/orders\/([^/]+)\/payments$/,ownerPayment],[/^\/api\/owner\/orders\/([^/]+)\/photos\/([^/]+)$/,ownerPhoto],[/^\/api\/owner\/orders\/([^/]+)$/,ownerDetail]];
+const mime={'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const server=createServer(async(req,res)=>{try{const url=new URL(req.url,'http://127.0.0.1:8789');const route=routes.find(([pattern])=>pattern.test(url.pathname));if(route){const match=route[0].exec(url.pathname);const chunks=[];for await(const chunk of req)chunks.push(chunk);const body=Buffer.concat(chunks);const request=new Request(url,{method:req.method,headers:req.headers,...(body.length?{body}:{})});const handler=route[1]['onRequest'+req.method[0]+req.method.slice(1).toLowerCase()];const raw=handler?await handler({request,env:f.env,params:{id:match[1],photoId:match[2]}}):new Response('',{status:405});const response=await middleware({request,next:async()=>raw});res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));return;}let path=resolve(dist,'.'+decodeURIComponent(url.pathname));if(!path.startsWith(dist+sep)&&path!==dist){res.writeHead(403);res.end();return;}if(!existsSync(path)||!extname(path))path=resolve(dist,'index.html');const request=new Request(url,{method:req.method,headers:req.headers});const response=await middleware({request,next:async()=>new Response(readFileSync(path),{headers:{'Content-Type':mime[extname(path)]||'application/octet-stream'}})});res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));}catch(e){res.writeHead(500);res.end(String(e));}});
+await new Promise(r=>server.listen(8789,'127.0.0.1',r));
+export {server, f, restore, root, out};

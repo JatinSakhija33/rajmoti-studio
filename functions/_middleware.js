@@ -53,13 +53,27 @@ function structuredData(page) {
 
 export async function onRequest(context) {
   const { request } = context;
-  const response = await context.next();
+  const original = await context.next();
+  const headers = new Headers(original.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  if (!headers.has("Content-Security-Policy"))
+    headers.set("Content-Security-Policy", "base-uri 'self'; frame-ancestors 'none'; object-src 'none'");
+  const privatePath = /^\/(api(?:\/|$)|admin(?:[/.]|$)|auth(?:\/|$)|reset-password(?:\/|$)|track(?:\/|$)|event-gallery(?:\/|$))/.test(new URL(request.url).pathname);
+  headers.set("Referrer-Policy", privatePath ? "no-referrer" : "strict-origin-when-cross-origin");
+  if (privatePath) {
+    headers.set("Cache-Control", "private, no-store, max-age=0");
+    headers.set("X-Robots-Tag", noIndexPolicy);
+    headers.delete("CDN-Cache-Control");
+    headers.delete("Cloudflare-CDN-Cache-Control");
+  }
+  const response = new Response(original.body, {status:original.status, statusText:original.statusText, headers});
   if (!["GET", "HEAD"].includes(request.method) || !response.headers.get("Content-Type")?.includes("text/html")) {
     return response;
   }
 
   const page = response.status === 200 ? searchPage(request) : undefined;
-  const headers = new Headers(response.headers);
   headers.set("X-Robots-Tag", page ? indexPolicy : noIndexPolicy);
   if (!page) return new Response(response.body, { status: response.status, headers });
 

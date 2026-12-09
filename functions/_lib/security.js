@@ -1,5 +1,5 @@
+import {photoExtension} from "./image-validation.js";
 import { catalogueProducts } from "./catalogue-prices.js";
-const MIME = {"image/jpeg":".jpg","image/png":".png","image/webp":".webp"};
 export const STAGES = ["received","editing","review","printing","framing","ready","delivered","cancelled"];
 
 export const UPI_CONFIG = {
@@ -90,7 +90,7 @@ export function buildUpiUri({ amountPaise, publicRef = "", note = "" }) {
   return `upi://pay?${params.toString()}`;
 }
 
-export function json(data,status=200) { return Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}}); }
+export function json(data,status=200) { return Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'","X-Frame-Options":"DENY"}}); }
 export function failure(message,status=400) { return json({error:message},status); }
 export function clean(s,max=120) {return typeof s==="string"?s.trim().slice(0,max):"";}
 export function phoneNumber(s) {
@@ -177,8 +177,80 @@ export function cleanOrder(raw = {}, prices = {}) {
  };
 }
 export function assertOrigin(request) {
+ // Unsafe browser requests must prove same-origin intent. A missing Origin
+ // is not a CSRF exemption (older code silently accepted it).
  const origin=request.headers.get("Origin");
- if(origin && origin!==new URL(request.url).origin)throw Error("Request origin does not match website");
+ if(!origin || origin==="null" || origin!==new URL(request.url).origin) {
+   throw Object.assign(Error("Request origin does not match website"),{status:403});
+ }
+}
+
+/** Compare every persisted checkout input before returning a signed order receipt. */
+export function sameOrderRequest(saved, order) {
+ const fields = {
+  customer_name: order.name, phone: order.phone, service_type: order.kind,
+  preferred_date: order.date, baby_age: order.age, package_slug: order.collection,
+  styles_json: JSON.stringify(order.styles), items_json: JSON.stringify(order.quote),
+  notes: order.notes, fulfillment_type: order.fulfillment,
+  payment_method: order.paymentChoice === 'pay_online' ? 'upi_online' : 'pay_at_studio',
+  delivery_address_json: JSON.stringify(order.address || {}), total_amount_paise: order.totalAmountPaise,
+ };
+ return Object.entries(fields).every(([key, value]) => (saved[key] ?? '') === value);
+}
+
+/** Bound actual bytes even for chunked requests without Content-Length. */
+export async function readLimitedText(request, maxBytes) {
+ if (Number(request.headers.get("Content-Length") || 0) > maxBytes)
+   throw Object.assign(Error("Request exceeds size limit"), {status:413});
+ const reader = request.body?.getReader();
+ if (!reader) return "";
+ const chunks = [];
+ let size = 0;
+ for (;;) {
+   const {done, value} = await reader.read();
+   if (done) break;
+   size += value.byteLength;
+   if (size > maxBytes) {
+     await reader.cancel();
+     throw Object.assign(Error("Request exceeds size limit"), {status:413});
+   }
+   chunks.push(value);
+ }
+ const bytes = new Uint8Array(size);
+ let offset = 0;
+ for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+ return new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+}
+
+/** Parse bounded JSON before processing authentication claims or mutations.
+ * Content-Length is only a hint; enforce the real streamed-byte limit too.
+ */
+export async function readLimitedJson(request,maxBytes=16384) {
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<1)throw Error("Invalid JSON limit");
+ if(request.headers.get("Content-Type")?.split(";")[0]?.trim()!=="application/json") {
+   throw Object.assign(Error("Expected application/json"),{status:415});
+ }
+ const declared=Number(request.headers.get("Content-Length")||0);
+ if(declared>maxBytes)throw Object.assign(Error("Request exceeds size limit"),{status:413});
+ const reader=request.body?.getReader();
+ if(!reader)throw Object.assign(Error("JSON body required"),{status:400});
+ let length=0;const chunks=[];
+ while(true) {
+   const {done,value}=await reader.read();
+   if(done)break;
+   length+=value.byteLength;
+   if(length>maxBytes) {await reader.cancel();throw Object.assign(Error("Request exceeds size limit"),{status:413});}
+   chunks.push(value);
+ }
+ const buffer=new Uint8Array(length);let pos=0;
+ for(const chunk of chunks){buffer.set(chunk,pos);pos+=chunk.length;}
+ try {
+   const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(buffer));
+   if(!data || typeof data!=="object" || Array.isArray(data))throw Error("Invalid JSON object");
+   return data;
+ } catch {
+   throw Object.assign(Error("Invalid JSON object"),{status:400});
+ }
 }
 export async function verifyTurnstile(request,env,token) {
  if(!env.TURNSTILE_SECRET_KEY)throw Error("Turnstile not configured");
@@ -191,6 +263,32 @@ export async function verifyTurnstile(request,env,token) {
  if(!response.ok)throw Error("Verification unavailable");
  const r=await response.json();
  if(!r.success || (r.hostname && r.hostname!==new URL(request.url).hostname))throw Error("Spam verification failed");
+}
+/** Stream-enforced multipart budget; Content-Length may be absent or forged. */
+export async function readLimitedFormData(request,maxBytes) {
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<=0)throw Error("Invalid multipart limit");
+ const contentType=request.headers.get("Content-Type")||"";
+ if(!/^multipart\/form-data\s*;/i.test(contentType)) {
+   throw Object.assign(Error("Expected multipart/form-data"),{status:415});
+ }
+ const declared=Number(request.headers.get("Content-Length")||0);
+ if(declared>maxBytes)throw Object.assign(Error("Photo upload exceeds size limit"),{status:413});
+ const reader=request.body?.getReader();
+ if(!reader)throw Object.assign(Error("Photo upload required"),{status:400});
+ const chunks=[];let size=0;
+ for(;;) {
+   const {done,value}=await reader.read();if(done)break;
+   size+=value.byteLength;
+   if(size>maxBytes){await reader.cancel();throw Object.assign(Error("Photo upload exceeds size limit"),{status:413});}
+   chunks.push(value);
+ }
+ const bytes=new Uint8Array(size);let offset=0;
+ for(const part of chunks){bytes.set(part,offset);offset+=part.byteLength;}
+ try {
+   return await new Response(bytes,{headers:{"Content-Type":contentType}}).formData();
+ } catch {
+   throw Object.assign(Error("Invalid multipart form"),{status:400});
+ }
 }
 const encoder=new TextEncoder();
 function b64url(bytes) {
@@ -265,12 +363,8 @@ async function requireAccessOwner(request,env) {
  return String(payload.email);
 }
 export function sniffMedia(buf,mime) {
- const b=new Uint8Array(buf.slice(0,16));
- if(mime==="image/jpeg" && b[0]===255 && b[1]===216 && b[2]===255)return MIME[mime];
- if(mime==="image/png" && [137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v))return MIME[mime];
- const ascii=String.fromCharCode(...b);
- if(mime==="image/webp" && ascii.startsWith("RIFF") && ascii.slice(8,12)==="WEBP")return MIME[mime];
- return null;
+ if (!["image/jpeg","image/png","image/webp"].includes(mime)) return null;
+ return photoExtension(buf,mime);
 }
 
 export async function signTracking(orderId,secret) {

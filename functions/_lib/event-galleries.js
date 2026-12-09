@@ -1,3 +1,4 @@
+import {photoExtension} from "./image-validation.js";
 // Private Rajmoti event pilot. No public Drive permissions, no biometric matching.
 export const PREFIX = "event-pilot/v1/";
 export const MAX_PHOTO = 10 * 1024 * 1024;
@@ -122,8 +123,7 @@ export async function archivePhoto(token,record,bytes){
 }
 export async function sha256(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");}
 export function validImage(bytes,mime){
- const b=new Uint8Array(bytes);
- return mime==="image/jpeg"?b[0]===255&&b[1]===216&&b[2]===255:mime==="image/png"?[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v):mime==="image/webp"?String.fromCharCode(...b.slice(0,4))==="RIFF"&&String.fromCharCode(...b.slice(8,12))==="WEBP":false;
+ return ["image/jpeg","image/png","image/webp"].includes(mime) && photoExtension(bytes,mime)!==null;
 }
 export const safeCollection = c => ({id:c.id,eventId:c.eventId,name:c.name,published:c.published,expiresAt:c.expiresAt,photoCount:c.photos?.length||0});
 export function available(c,now=Date.now()){return c.published===true&&typeof c.codeHash==="string"&&Date.parse(c.expiresAt)>now;}

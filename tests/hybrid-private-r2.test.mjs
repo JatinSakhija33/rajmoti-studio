@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequestGet, onRequestPost } from "../functions/api/owner/studio-files.js";
@@ -9,7 +10,7 @@ const env = {
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_testing_only",
 };
 const admin = { Authorization: "Bearer valid-studio-session" };
-const bytes = Uint8Array.from([255, 216, 255, 224, 0, 16, 74, 70, 73, 70]);
+const bytes = new Uint8Array(readFileSync(new URL("./helpers/synthetic-photo.jpg",import.meta.url)));
 
 function storage() {
   const objects = new Map();
@@ -36,7 +37,7 @@ function makeUpload({ authorization = admin.Authorization, kind = "original", id
   data.set("photo", new File([content], "original.jpg", { type: mime }));
   return new Request("https://rajmotistudio.in/api/owner/studio-files", {
     method: "POST",
-    headers: authorization ? { Authorization: authorization } : {},
+    headers: authorization ? { Authorization: authorization, Origin: "https://rajmotistudio.in" } : { Origin: "https://rajmotistudio.in" },
     body: data,
   });
 }

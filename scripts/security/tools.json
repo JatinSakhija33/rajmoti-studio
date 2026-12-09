@@ -1,0 +1,26 @@
+{
+  "gitleaks": {
+    "version": "8.30.1",
+    "archive": "gitleaks_8.30.1_linux_x64.tar.gz",
+    "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+    "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+  },
+  "trivy": {
+    "version": "0.77.0",
+    "archive": "trivy_0.77.0_Linux-64bit.tar.gz",
+    "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz",
+    "sha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+  },
+  "osv-scanner": {
+    "version": "2.7.1",
+    "archive": "osv-scanner_linux_amd64",
+    "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64",
+    "sha256": "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
+  },
+  "zap": {
+    "version": "2.17.1",
+    "archive": "ZAP_2.17.1_Crossplatform.zip",
+    "url": "https://github.com/zaproxy/zaproxy/releases/download/v2.17.1/ZAP_2.17.1_Crossplatform.zip",
+    "sha256": "128968bed4afebc7bc4d6170d34d31927f69e2b52913b164450c8567eef7100e"
+  }
+}

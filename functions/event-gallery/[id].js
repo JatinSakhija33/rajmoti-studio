@@ -1,3 +1,4 @@
+import {assertOrigin, readLimitedText} from "../_lib/security.js";
 import * as g from "../_lib/event-galleries.js";
 import {validateZip,zipStream} from "../_lib/event-zip.js";
 const html=(title,body,status=200,extra={})=>new Response("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>"+g.escapeHtml(title)+" — Rajmoti Studio</title><style>body{margin:0;background:#f8f5ef;color:#253d30;font:16px system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:24px}header{font-size:12px;letter-spacing:.18em;border-bottom:1px solid #d9d5c8;padding:12px 0}h1{font:normal clamp(30px,6vw,48px) Georgia,serif}form{max-width:360px;margin:40px auto;padding:24px;background:white;border:1px solid #d9d5c8;border-radius:16px}input:not([type=checkbox]),button,a.button{box-sizing:border-box;display:block;width:100%;padding:12px;border:1px solid #a7b1a7;border-radius:8px;font:inherit;margin-top:12px}button,a.button{background:#254737;color:white;text-align:center;text-decoration:none}small{color:#59675e}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}.photo{background:white;padding:8px;border-radius:10px;overflow:hidden}.photo img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#f0eee9}.photo small{display:block;overflow-wrap:anywhere}nav{display:flex;gap:20px;margin:20px 0}a{color:#254737}</style></head><body><main><header>RAJMOTI STUDIO · PRIVATE MEMORIES</header>"+body+"</main></body></html>",{status,headers:{...g.privateHeaders,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",...extra}});
@@ -10,9 +11,9 @@ export async function onRequest({request,env,params}){
   const record=await g.read(env,g.path("collections",id));if(!record||!g.available(record.data))return unavailable();
   const c=record.data;
   if(request.method==="POST"){
-   if(request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return login("Invalid request.");
+   assertOrigin(request);
    if(Number(request.headers.get("Content-Length")||0)>2000)return login("Invalid request.");
-   const raw=await request.text();if(raw.length>2000)return login("Invalid request.");
+   const raw=await readLimitedText(request,2000);
    const code=new URLSearchParams(raw).get("code")?.trim();
    if(!await g.checkCode(env,c,code))return login("Incorrect or expired code.");
    return new Response(null,{status:303,headers:{...g.privateHeaders,Location:base,"Set-Cookie":"rajmoti_gallery="+await g.session(env,c)+"; Path="+base+"; HttpOnly; Secure; SameSite=Lax; Max-Age=3600"}});

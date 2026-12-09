@@ -1,4 +1,5 @@
-import { failure, json, requireOwner, sniffMedia } from "../../_lib/security.js";
+import {photoExtension} from "../../_lib/image-validation.js";
+import { failure, json, requireOwner, assertOrigin, readLimitedFormData } from "../../_lib/security.js";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -9,15 +10,6 @@ function photoBucket(env) {
   return env.STUDIO_PRIVATE_FILES || null;
 }
 
-function sniffPhoto(bytes, mime) {
-  if (mime === "image/tiff") {
-    const header = new Uint8Array(bytes.slice(0, 4));
-    const tiffLE = header.join(",") === "73,73,42,0";
-    const tiffBE = header.join(",") === "77,77,0,42";
-    return tiffLE || tiffBE ? ".tiff" : null;
-  }
-  return sniffMedia(bytes, mime);
-}
 
 const NO_STORE = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -28,13 +20,14 @@ const NO_STORE = {
 export async function onRequestPost({ request, env }) {
   try {
     await requireOwner(request, env);
+    assertOrigin(request);
     const bucket = photoBucket(env);
     if (!bucket) return failure("Cloudflare R2 private storage binding is not configured", 503);
 
     const declaredLength = Number(request.headers.get("Content-Length") || 0);
     if (declaredLength > MAX_BYTES + 200_000) return failure("Photo upload exceeds 20 MB", 413);
 
-    const form = await request.formData();
+    const form = await readLimitedFormData(request, MAX_BYTES + 200_000);
     const jobId = String(form.get("jobId") || "");
     const kind = String(form.get("kind") || "");
     const file = form.get("photo");
@@ -45,7 +38,7 @@ export async function onRequestPost({ request, env }) {
       return failure("Choose a photo no larger than 20 MB", 413);
 
     const bytes = await file.arrayBuffer();
-    const extension = sniffPhoto(bytes, file.type);
+    const extension = photoExtension(bytes, file.type);
     if (!extension) return failure("Invalid JPG, PNG, WebP or TIFF photo", 415);
 
     // Always create a new immutable key. Never overwrite old camera originals,
