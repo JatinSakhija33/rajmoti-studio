@@ -339,6 +339,12 @@ export class B2Storage extends ProviderHttp {
       xml.includes("http://acs.amazonaws.com/groups/global/AuthenticatedUsers")
     )
       throw providerError("Choose an existing private Backblaze bucket", 409);
+    if (
+      !xml.includes("<AccessControlPolicy") ||
+      !xml.includes("</AccessControlPolicy>") ||
+      !xmlValue(xmlValue(xml, "Owner") || "", "ID")
+    )
+      throw providerError("Private bucket permissions could not be verified", 503);
     return { privateRoot: true, quotaSource: "application-ledger" };
   }
   async deleteFile(key) {

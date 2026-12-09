@@ -21,7 +21,7 @@ Reviewed 9 December 2026. Classification applies to the inspected repository and
 | 15 | Padding oracle | Not applicable | App encryption uses authenticated AES-GCM and HMAC. No CBC/custom padding decryption endpoint found. |
 | 16 | Prototype pollution | Protected | Catalogue options use allowlists and parsed primitive fields. No request-controlled prototype/deep-merge sink found. Semgrep completed with zero findings. |
 | 17 | Server-side template injection | Not applicable | No user-controlled template interpreter. Server HTML encodes gallery labels. |
-| 18 | XXE | Not applicable | No server XML parser or DTD resolution. SVG uploads are rejected. |
+| 18 | XXE | Protected | The optional B2 transport uses a bounded literal-tag XML decoder and rejects DOCTYPE/ENTITY declarations. It performs no entity resolution. SVG photo uploads are rejected. Native B2 tests cover the parser boundary. |
 | 19 | Cross-site WebSocket hijacking | Untested | No app-owned WebSocket server. Supabase Realtime project publication/authorization configuration is inaccessible. |
 | 20 | Unicode identity confusion | Protected | Principal IDs are provider UUIDs, Access email allowlists accompany signed issuer/audience validation, customer phone normalization is separate from authorization. No display-name account matching. |
 | 21 | Unauthorized admin endpoints | Confirmed | Historical global RLS rewrite let ordinary accounts perform privileged database operations. Full-history PostgreSQL tests reproduce and verify repaired policy enforcement. Owner API checks remain independent. |
@@ -43,8 +43,8 @@ Reviewed 9 December 2026. Classification applies to the inspected repository and
 
 | Check | Classification | Result |
 |---|---|---|
-| CSRF | Confirmed | Strict Origin validation reused from existing security branch, with guest-gallery and owner event upload protections. Missing/foreign/null Origin fail tests. |
-| SSRF | Protected | Active server fetches use configured Supabase or fixed Google/Turnstile endpoints. User file IDs are validated. No arbitrary remote URL fetch endpoint identified. |
+| CSRF | Confirmed | Strict Origin validates JSON mutations and owner multipart uploads. Native guest ZIP forms require a 60-second HMAC permit minted through a same-origin JSON request and bound to session, event, publication and exact selection. Missing, altered, expired and cross-session permits fail. Foreign Origin is rejected even with a permit. |
+| SSRF | Protected | Active server fetches use configured Supabase or allowlisted Google, Microsoft, Turnstile and official Backblaze HTTPS endpoints. Provider IDs, generated object keys and tenant namespaces are validated. No arbitrary remote URL fetch endpoint identified. |
 | Dependencies | Confirmed | Previous Seroval/Zod fixes integrated. Cross-spawn/minimatch overrides and Pillow 13.0.0 resolve findings. Final npm, OSV and Trivy runs report zero advisories at their configured coverage. |
 | Open redirects | Protected | Active OAuth callback uses the current origin and fixed paths. Legacy callback state-origin redirect was repaired in the incorporated branch. |
 | Session fixation | Protected | Provider-generated Auth sessions, signed short-lived gallery cookies, atomically consumed OAuth state and gallery revocation. Real provider session rotation untested. |

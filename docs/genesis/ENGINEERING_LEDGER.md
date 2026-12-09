@@ -59,7 +59,7 @@ Local benchmark commands are `scripts/genesis/benchmark_cpu.py`, `scripts/genesi
 
 ## Local verification result
 
-- JavaScript native suite passes 116 tests with zero failures or skips.
+- JavaScript native suite passes 117 tests with zero failures or skips.
 - Python 3.13.5 passes 8 existing vision/derivative tests and 7 inference/indexing tests. The latter include explicit interruption/cache recovery, private file permissions, invalid original paths and gradient alignment parity between Python and browser JavaScript. The Starlette TestClient emits a deprecation warning for its httpx driver. Functional assertions pass and the warning is retained.
 - Browser suites pass 13 existing portfolio/gifting/checkout/admin checks and 11 private gallery/admin checks. External Supabase, provider transport and Web Share capability responses are synthetic. Real rendering, handlers, native downloads, SQL authorization and ZIP streaming are exercised.
 - Full TypeScript check, Vite build and actual Wrangler 4.94 Pages Functions compilation pass. Vite retains its existing large-chunk advisory. Bun 1.4.5 accepts the synchronized frozen lockfile.
@@ -67,3 +67,15 @@ Local benchmark commands are `scripts/genesis/benchmark_cpu.py`, `scripts/genesi
 - Actual offline CPU, local WASM and trusted-compute synthetic benchmark measurements are preserved in `benchmarks`. They establish no physical-device, real-provider, recognition accuracy or full cloud acceptance result.
 
 The first verified code stage was published as `6f13ae0ea1e9b8db024c3f4e1cd9431f665f8f7c`. Subsequent application/quota/browser integration and hosted CI receipts are recorded by the next branch commit and PR status. PostgreSQL 16 concurrency and Python 3.12 are verified through hosted CI before this slice is called reviewed.
+
+## Hosted CI receipt for application stage
+
+Application stage `e17113ddb64432db136a839c1ef2bf5f2718f2f6` passed all three hosted workflows.
+
+- Security gates run `48324206959` passed application/browser checks, Python 3.12/3.13, PostgreSQL 16, secrets, static analysis, dependencies, local synthetic ZAP and the final deployment gate.
+- Event Engine V2 run `48324206939` passed.
+- Private galleries run `48324206910` passed.
+
+PostgreSQL used 20 concurrent reservation workers. Exactly 10 reservations were accepted within a 1000-byte synthetic quota. Ten duplicate commits left committed=1000, reserved=0 and quota=1000. Both Python versions passed 8 vision tests and 7 inference/indexing tests. The real Supabase deployment remains untested.
+
+A final review also tightened the optional B2 health check to reject malformed ACL documents before reporting private storage. Its new negative test rejects entity declarations, oversized XML and absent owner/permission structure. The local application suite now passes 117 tests. Security documentation reflects the new XML decoder and purpose-bound native ZIP form permit. The final follow-up commit receives the same hosted gate before review completion.

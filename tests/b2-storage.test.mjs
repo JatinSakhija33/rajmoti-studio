@@ -98,3 +98,16 @@ test("Backblaze multipart recovery uses recorded provider parts and verifies pri
   });
   await assert.rejects(publicStorage.healthCheck(tenant), /private/);
 });
+
+test("Backblaze ACL XML rejects entity declarations, oversized responses and malformed permissions", async () => {
+  for (const xml of [
+    '<!DOCTYPE acl [<!ENTITY secret SYSTEM "file:///etc/passwd">]><AccessControlPolicy/>',
+    '<!ENTITY arbitrary "value"><AccessControlPolicy/>',
+    "<AccessControlPolicy>" + "x".repeat(1024 * 1024),
+    "<Error>Permission data unavailable</Error>",
+    "<AccessControlPolicy><Owner></Owner></AccessControlPolicy>",
+  ]) {
+    const storage = new B2Storage({ ...config, fetcher: async () => new Response(xml) });
+    await assert.rejects(storage.healthCheck(tenant));
+  }
+});

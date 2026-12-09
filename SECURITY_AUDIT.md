@@ -4,7 +4,7 @@
 
 Reviewed on 9 December 2026 for `JatinSakhija33/rajmoti-studio` and `https://rajmotistudio.in`.
 
-Baseline main commit is `1853b125fa76eacb7d1ecc63a6c6c162bf10e78c`. Work is isolated on `security/production-audit-20261209`. The existing `security/hardening-20261203` branch was integrated through a normal merge to reuse its Origin, payment-cap, bounded-parser, dependency and legacy OAuth fixes. Main and production were not updated during this audit.
+The original security audit began at main commit `1853b125fa76eacb7d1ecc63a6c6c162bf10e78c` on isolated branch `security/production-audit-20261209`. The existing `security/hardening-20261203` branch was integrated through a normal merge to reuse its Origin, payment-cap, bounded-parser, dependency and legacy OAuth fixes. That audit was subsequently published through PR 31. The current main revision is `bcf88790433ebc2bb0e07cfb30364b6773b7098f`. The additional private-provider and distributed-delivery work remains in draft PR 32 on `feat/private-provider-gallery-20261209`. Its schema and biometric gates await real staging validation.
 
 Baseline verification passed 68 application tests, TypeScript and Vite production build. A source/configuration archive was captured before changes. The archive contains no production database backup. All active attack exercises used synthetic local data.
 
