@@ -14,7 +14,7 @@ export async function onRequestGet({ request, env }) {
     if (env.EVENT_ENGINE_V2_ENABLED !== "true") return json({ enabled: false, events: [] });
     const catalogue = await ownerCatalogue(request, env);
     const events = await catalogue.request(
-      "event_projects?select=id,name,event_date,public_code,publication_state,access_version,version,original_connection_id,archive_folder_state&order=created_at.desc,id.desc&limit=100",
+      "event_projects?select=id,name,event_date,public_code,publication_state,access_version,version,original_connection_id,archive_folder_state,lifecycle,previous_lifecycle,customer_id,booking_id,created_at&order=created_at.desc,id.desc&limit=100",
     );
     return json({ enabled: true, events });
   } catch (error) {

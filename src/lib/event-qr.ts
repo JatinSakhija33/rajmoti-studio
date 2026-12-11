@@ -45,3 +45,35 @@ export function printQrPdf(svg: string) {
   popup.document.close();
   // Browser Print → Save as PDF preserves the SVG QR paths and the quiet zone.
 }
+
+export async function downloadQrPng(svg: string) {
+  const source = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(Error("QR rendering failed."));
+      image.src = source;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = 1800;
+    canvas.height = 2190;
+    const context = canvas.getContext("2d");
+    if (!context) throw Error("PNG rendering unavailable. Use SVG.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (value) => (value ? resolve(value) : reject(Error("QR export failed."))),
+        "image/png",
+      ),
+    );
+    const url = URL.createObjectURL(blob),
+      anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "rajmoti-event-qr.png";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } finally {
+    URL.revokeObjectURL(source);
+  }
+}

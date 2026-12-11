@@ -1,4 +1,8 @@
-import { PrivateIndexUpload } from "./private-index-upload";
+import { EventCollections } from "./event-collections";
+import { EventWorkerStatus } from "./event-worker-status";
+import { eventApi as api } from "@/lib/event-workspace-api";
+import { downloadPrivatePhoto } from "@/lib/private-photo-download";
+import { fetchContactsPage, type Contact } from "@/lib/contacts";
 import { GenesisDiagnostics } from "./genesis-diagnostics";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,7 +13,7 @@ import {
   hashEventFile,
   type QueuedEventUpload,
 } from "@/lib/event-upload-queue";
-import { eventQrArtwork, downloadQrSvg, printQrPdf } from "@/lib/event-qr";
+import { eventQrArtwork, downloadQrSvg, downloadQrPng, printQrPdf } from "@/lib/event-qr";
 type Event = {
   id: string;
   name: string;
@@ -19,28 +23,19 @@ type Event = {
   version: number;
   original_connection_id: string | null;
   archive_folder_state: string;
+  lifecycle: string;
+  previous_lifecycle: string | null;
+  customer_id: string | null;
 };
 type Connection = { id: string; provider: string; display_name: string; status: string };
-type Asset = { id: string; filename: string; bytes: number; review_state: string };
+type Asset = {
+  id: string;
+  filename: string;
+  bytes: number;
+  review_state: string;
+  ingestion_state: string;
+};
 type Audit = { id: string; action: string; created_at: string };
-async function api<T>(url: string, body?: object | FormData): Promise<T> {
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) throw Error("Sign in again as the studio owner.");
-  const headers: Record<string, string> = { Authorization: "Bearer " + data.session.access_token };
-  if (body && !(body instanceof FormData)) headers["Content-Type"] = "application/json";
-  const response = await fetch(url, {
-    method: body ? "POST" : "GET",
-    headers,
-    cache: "no-store",
-    ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
-  });
-  const value = await response.json();
-  if (!response.ok)
-    throw Object.assign(Error(value.error || "Event operation unavailable."), {
-      status: response.status,
-    });
-  return value;
-}
 async function uploadChunks(
   eventId: string,
   queued: QueuedEventUpload,
@@ -141,7 +136,15 @@ async function preview(file: File, mime = "image/webp") {
     image.close();
   }
 }
-const tabs = ["Overview", "Uploads", "Review", "Delivery & QR", "Activity"] as const;
+const tabs = [
+  "Overview",
+  "Uploads",
+  "Review",
+  "Collections",
+  "Processing",
+  "Delivery & QR",
+  "Activity",
+] as const;
 export function PrivateProviderEvents() {
   const [enabled, setEnabled] = useState(false),
     [events, setEvents] = useState<Event[]>([]),
@@ -168,17 +171,175 @@ export function PrivateProviderEvents() {
     locked = useRef(false);
   const event = events.find((e) => e.id === selected);
   const input = "studio-field w-full";
+  const archived = event?.lifecycle === "archived";
+  const [loading, setLoading] = useState(true);
+  const [readiness, setReadiness] = useState<{
+    studioPhotoStorage: boolean;
+    privateDelivery: { providers: Record<string, { canConnect: boolean; missing: string[] }> };
+  } | null>(null);
+  const [health, setHealth] = useState<Record<string, string>>({});
+  const [assetCursor, setAssetCursor] = useState<string | null>(null);
+  const [contactSearch, setContactSearch] = useState("");
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [customerId, setCustomerId] = useState("");
+  const [uploadProgress, setUploadProgress] = useState({ total: 0, completed: 0 });
+  const [privatePreview, setPrivatePreview] = useState<{ url: string; name: string } | null>(null);
+  const previewSequence = useRef(0),
+    folderInput = useRef<HTMLInputElement>(null),
+    folderPolls = useRef(0);
+  useEffect(() => {
+    folderInput.current?.setAttribute("webkitdirectory", "");
+  }, [tab, selected]);
+  useEffect(
+    () => () => {
+      if (privatePreview) URL.revokeObjectURL(privatePreview.url);
+    },
+    [privatePreview],
+  );
+  useEffect(() => {
+    previewSequence.current++;
+    setPrivatePreview(null);
+    folderPolls.current = 0;
+  }, [selected]);
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      if (enabled)
+        void fetchContactsPage({ search: contactSearch }, 0)
+          .then((result) => {
+            if (active) setContacts(result.rows);
+          })
+          .catch(() => {});
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [enabled, contactSearch]);
+  async function showPhoto(assetId: string, filename: string, download = false) {
+    const sequence = ++previewSequence.current;
+    await perform(async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw Error("Sign in again.");
+      const endpoint = "/api/owner/events/" + selected + "/assets/" + assetId;
+      const authorized = (url: string, init: RequestInit = {}) =>
+        fetch(url, {
+          ...init,
+          headers: {
+            ...Object.fromEntries(new Headers(init.headers)),
+            Authorization: "Bearer " + data.session!.access_token,
+          },
+          cache: "no-store",
+        });
+      let blob: Blob;
+      if (download)
+        blob = (await downloadPrivatePhoto(endpoint + "/download", { fetcher: authorized })).blob;
+      else {
+        const response = await authorized(endpoint + "/preview");
+        if (!response.ok || !response.headers.get("Content-Type")?.startsWith("image/")) {
+          await response.body?.cancel();
+          throw Error("Private preview unavailable. Check upload/provider status.");
+        }
+        blob = await response.blob();
+      }
+      const url = URL.createObjectURL(blob);
+      if (download) {
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } else if (sequence === previewSequence.current) setPrivatePreview({ url, name: filename });
+      else URL.revokeObjectURL(url);
+    });
+  }
+  async function lifecycle(action: "transition" | "archive" | "restore", next?: string) {
+    if (!event) return;
+    await api("/api/owner/event-projects-v2", {
+      action,
+      id: event.id,
+      version: event.version,
+      ...(next ? { lifecycle: next } : {}),
+    });
+    await refresh();
+    setNotice(
+      action === "archive"
+        ? "Event archived. Guest access is paused."
+        : action === "restore"
+          ? "Event restored. Review publication before sharing again."
+          : "Event lifecycle updated.",
+    );
+  }
+  async function uploadFiles(files: File[]) {
+    if (!event || !files.length) return;
+    if (files.length > 200) {
+      setError("Choose up to 200 files per browser batch.");
+      return;
+    }
+    await perform(async () => {
+      setUploadProgress({ total: files.length, completed: 0 });
+      for (const file of files) {
+        if (
+          !file.size ||
+          file.size > 10 * 1024 * 1024 ||
+          !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+        )
+          throw Error("Choose JPEG, PNG or WebP originals up to 10 MB.");
+        setNotice("Preparing " + file.name);
+        let queued = await prepareQueuedUpload(event.id, file);
+        if (queued.state !== "verified" || !queued.assetId) {
+          const encoded = await preview(file, queued.previewMime || "image/jpeg");
+          queued = { ...queued, previewMime: encoded.type as "image/jpeg" | "image/webp" };
+          await updateQueuedUpload(queued, queued.state);
+          const thumbnail = new File(
+            [encoded],
+            encoded.type === "image/webp" ? "preview.webp" : "preview.jpg",
+            { type: encoded.type },
+          );
+          try {
+            const result = await uploadChunks(event.id, queued, file, thumbnail);
+            await updateQueuedUpload(queued, "verified", result.assetId);
+          } catch (error) {
+            await updateQueuedUpload(queued, "failed");
+            setPendingUploads(
+              (await queuedEventUploads(event.id)).filter((row) => row.state !== "verified"),
+            );
+            await loadAssets();
+            throw error;
+          }
+        }
+        setUploadProgress((current) => ({ ...current, completed: current.completed + 1 }));
+      }
+      setPendingUploads(
+        (await queuedEventUploads(event.id)).filter((row) => row.state !== "verified"),
+      );
+      await loadAssets();
+      setNotice("Archive transfer verified. Local quality processing is tracked separately.");
+    });
+  }
   async function refresh() {
     const result = await api<{ enabled: boolean; events: Event[] }>("/api/owner/events");
     setEnabled(result.enabled);
     setEvents(result.events);
     return result;
   }
-  async function loadAssets() {
-    if (selected)
-      setAssets(
-        (await api<{ assets: Asset[] }>("/api/owner/events/" + selected + "/assets")).assets,
-      );
+  async function loadAssets(cursor?: string) {
+    if (!selected) return;
+    const result = await api<{ assets: Asset[]; cursor: string | null }>(
+      "/api/owner/events/" +
+        selected +
+        "/assets?limit=48" +
+        (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
+    );
+    setAssets((current) =>
+      cursor
+        ? [
+            ...current,
+            ...result.assets.filter((asset) => !current.some((old) => old.id === asset.id)),
+          ]
+        : result.assets,
+    );
+    setAssetCursor(result.cursor);
   }
   async function perform(action: () => Promise<void>) {
     if (locked.current) return;
@@ -204,6 +365,16 @@ export function PrivateProviderEvents() {
           setEvents(r.events);
         }
       })
+      .catch((error) => {
+        if (active) setError(error.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    api<typeof readiness>("/api/owner/connections")
+      .then((value) => {
+        if (active) setReadiness(value);
+      })
       .catch(() => {});
     return () => {
       active = false;
@@ -226,13 +397,19 @@ export function PrivateProviderEvents() {
           if (active) setError(e.message);
         });
     setAssets([]);
+    setAssetCursor(null);
     setChosen([]);
     setInvitation("");
     setConfirmed(false);
     if (selected)
-      api<{ assets: Asset[] }>("/api/owner/events/" + selected + "/assets")
+      api<{ assets: Asset[]; cursor: string | null }>(
+        "/api/owner/events/" + selected + "/assets?limit=48",
+      )
         .then((r) => {
-          if (active) setAssets(r.assets);
+          if (active) {
+            setAssets(r.assets);
+            setAssetCursor(r.cursor);
+          }
         })
         .catch((e) => {
           if (active) setError(e.message);
@@ -267,7 +444,7 @@ export function PrivateProviderEvents() {
     )
       return;
     const timer = setInterval(() => {
-      if (!document.hidden) void refresh().catch(() => {});
+      if (!document.hidden && folderPolls.current++ < 12) void refresh().catch(() => {});
     }, 5000);
     return () => clearInterval(timer);
   }, [enabled, event]);
@@ -277,17 +454,49 @@ export function PrivateProviderEvents() {
         .then((r) => setActivity(r.items))
         .catch((e) => setError(e.message));
   }, [tab, selected]);
-  if (!enabled) return null;
   return (
     <section className="studio-panel space-y-4" aria-label="Private provider event workspace">
       <GenesisDiagnostics />
       <header>
-        <h2 className="font-display text-2xl">Private provider delivery</h2>
+        <h1 className="font-display text-3xl">Event galleries</h1>
         <p className="text-sm text-muted-foreground">
           Create the permanent event QR first. Drive and OneDrive keep originals and processed
           previews private. R2 is optional.
         </p>
       </header>
+      {!enabled && (
+        <p role="status" className="text-sm">
+          {loading
+            ? "Checking event workspace…"
+            : "Private event schema and server configuration are required. R2 is optional."}
+        </p>
+      )}
+      <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          [
+            "Google Drive",
+            connections.some((c) => c.provider === "drive" && c.status === "connected")
+              ? "Connected"
+              : "Connect account",
+          ],
+          [
+            "Archive uploads",
+            enabled && connections.some((c) => c.status === "connected")
+              ? "Available"
+              : "Connect private storage",
+          ],
+          ["Local AI processing", "Available when worker is connected"],
+          [
+            "R2 delivery",
+            readiness?.studioPhotoStorage ? "Optional / Configured" : "Optional / Not configured",
+          ],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-xl bg-stone-50 p-3">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="mt-1 font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
       {error && (
         <p role="alert" className="text-red-800">
           {error}
@@ -304,6 +513,7 @@ export function PrivateProviderEvents() {
                 name,
                 event_date: date || null,
                 clientRequestId: requestId.current,
+                customer_id: customerId || null,
               });
               requestId.current = crypto.randomUUID();
               await refresh();
@@ -333,7 +543,31 @@ export function PrivateProviderEvents() {
               onChange={(e) => setDate(e.target.value)}
             />
           </label>
-          <button className="studio-primary" disabled={busy}>
+          <label className="block text-sm">
+            Find existing customer
+            <input
+              className={input}
+              value={contactSearch}
+              onChange={(e) => setContactSearch(e.target.value)}
+              placeholder="Name or phone"
+            />
+          </label>
+          <label className="block text-sm">
+            Customer
+            <select
+              className={input}
+              value={customerId}
+              onChange={(e) => setCustomerId(e.target.value)}
+            >
+              <option value="">No customer linked</option>
+              {contacts.map((contact) => (
+                <option key={contact.id} value={contact.id}>
+                  {contact.customer_name || contact.phone || contact.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="studio-primary" disabled={busy || !enabled}>
             Create event & permanent QR
           </button>
         </form>
@@ -358,14 +592,23 @@ export function PrivateProviderEvents() {
               <button
                 className="studio-secondary"
                 key={provider}
-                disabled={busy}
+                disabled={busy || !readiness?.privateDelivery.providers[provider]?.canConnect}
+                title={readiness?.privateDelivery.providers[provider]?.missing.join(" · ")}
                 onClick={() =>
                   void perform(async () => {
                     const result = await api<{ url: string }>("/api/owner/storage-connections", {
                       action: "connect",
                       provider,
                     });
-                    window.location.assign(result.url);
+                    const target = new URL(result.url);
+                    if (
+                      target.protocol !== "https:" ||
+                      !["accounts.google.com", "login.microsoftonline.com"].includes(
+                        target.hostname,
+                      )
+                    )
+                      throw Error("Invalid provider authorization destination.");
+                    window.location.assign(target.href);
                   })
                 }
               >
@@ -373,12 +616,82 @@ export function PrivateProviderEvents() {
               </button>
             ))}
           </div>
+          {readiness &&
+            Object.entries(readiness.privateDelivery.providers).map(
+              ([provider, state]) =>
+                !state.canConnect && (
+                  <p key={provider} className="text-xs text-amber-900">
+                    {provider === "drive" ? "Google Drive" : "OneDrive"} setup ·{" "}
+                    {state.missing.join(" · ")}
+                  </p>
+                ),
+            )}
+          {connections.map((connection) => (
+            <div key={connection.id} className="rounded-lg border p-3 text-sm">
+              <p>
+                {connection.provider} · {connection.display_name} · {connection.status}
+              </p>
+              <button
+                className="underline"
+                disabled={busy}
+                onClick={() =>
+                  void perform(async () => {
+                    const result = await api<{
+                      health: { writable: boolean | null };
+                      quota: { usedBytes: number | null; totalBytes: number | null };
+                    }>("/api/owner/storage-connections", {
+                      action: "test",
+                      connectionId: connection.id,
+                    });
+                    setHealth((current) => ({
+                      ...current,
+                      [connection.id]:
+                        "Private account checked. " +
+                        (result.health.writable
+                          ? "Archive uploads available."
+                          : "Write verification awaits an upload.") +
+                        " " +
+                        (result.quota.usedBytes === null
+                          ? "Quota unavailable."
+                          : Math.round(result.quota.usedBytes / 1024 / 1024) +
+                            " MB used" +
+                            (result.quota.totalBytes
+                              ? " of " + Math.round(result.quota.totalBytes / 1024 / 1024) + " MB"
+                              : "")),
+                    }));
+                  })
+                }
+              >
+                Check provider
+              </button>
+              {health[connection.id] && <p className="mt-1 text-xs">{health[connection.id]}</p>}
+            </div>
+          ))}
           <p className="text-xs">
             Connections use the provider’s account consent screen. Event folders are never made
             public.
           </p>
         </div>
       </div>
+      {privatePreview && (
+        <div className="space-y-2 rounded-xl border bg-white p-3">
+          <p className="break-words text-sm">{privatePreview.name}</p>
+          <img
+            src={privatePreview.url}
+            alt={privatePreview.name}
+            className="max-h-96 w-full object-contain"
+          />
+          <button
+            className="studio-secondary"
+            onClick={() => {
+              previewSequence.current++;
+              setPrivatePreview(null);
+            }}
+          >
+            Close preview
+          </button>
+        </div>
+      )}
       {event && (
         <>
           <nav className="flex flex-wrap gap-2" aria-label="Event workspace tabs">
@@ -395,6 +708,46 @@ export function PrivateProviderEvents() {
           </nav>
           {tab === "Overview" && (
             <div className="space-y-3">
+              <p>Lifecycle · {event.lifecycle}</p>
+              <p>Customer · {event.customer_id || "Unlinked"}</p>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  (
+                    {
+                      draft: ["shooting", "production"],
+                      shooting: ["production"],
+                      production: ["delivered"],
+                    } as Record<string, string[]>
+                  )[event.lifecycle] || []
+                ).map((next) => (
+                  <button
+                    key={next}
+                    className="studio-secondary"
+                    disabled={busy}
+                    onClick={() => void perform(() => lifecycle("transition", next))}
+                  >
+                    Mark {next}
+                  </button>
+                ))}
+                <button
+                  className="studio-secondary"
+                  disabled={busy}
+                  onClick={() => void perform(() => lifecycle(archived ? "restore" : "archive"))}
+                >
+                  {archived ? "Restore event" : "Close & archive event"}
+                </button>
+                <button
+                  className="studio-secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    void perform(async () => {
+                      await refresh();
+                    })
+                  }
+                >
+                  Refresh event
+                </button>
+              </div>
               <p>Publication · {event.publication_state.replaceAll("_", " ")}</p>
               <p>Storage setup · {event.archive_folder_state}</p>
               <label className="block text-sm">
@@ -414,7 +767,7 @@ export function PrivateProviderEvents() {
               </label>
               <button
                 className="studio-primary"
-                disabled={busy || !connectionId}
+                disabled={busy || archived || !connectionId}
                 onClick={() =>
                   void perform(async () => {
                     await api("/api/owner/events/" + event.id + "/storage", { connectionId });
@@ -441,69 +794,59 @@ export function PrivateProviderEvents() {
                 Upload JPEG, PNG or WebP originals up to 10 MB each. Previews are processed before
                 upload. Keep this page open. Re-select the same files after interruption.
               </p>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                disabled={busy || event.archive_folder_state !== "ready"}
-                onChange={(e) => {
-                  const files = Array.from(e.target.files || []);
-                  e.target.value = "";
-                  void perform(async () => {
-                    for (const file of files) {
-                      if (file.size > 10 * 1024 * 1024)
-                        throw Error(
-                          "This browser pilot accepts files up to 10 MB. Larger-file ingestion is awaiting staging validation.",
-                        );
-                      setNotice("Processing " + file.name);
-                      let queued = await prepareQueuedUpload(event.id, file);
-                      if (queued.state === "verified" && queued.assetId) continue;
-                      const encodedPreview = await preview(
-                        file,
-                        queued.previewMime || "image/jpeg",
-                      );
-                      queued = {
-                        ...queued,
-                        previewMime: encodedPreview.type as "image/jpeg" | "image/webp",
-                      };
-                      await updateQueuedUpload(queued, queued.state);
-                      const thumbnail = new File(
-                        [encodedPreview],
-                        encodedPreview.type === "image/webp" ? "preview.webp" : "preview.jpg",
-                        { type: encodedPreview.type },
-                      );
-                      try {
-                        const result = await uploadChunks(event.id, queued, file, thumbnail);
-                        await updateQueuedUpload(queued, "verified", result.assetId);
-                      } catch (error) {
-                        await updateQueuedUpload(
-                          queued,
-                          error &&
-                            typeof error === "object" &&
-                            "status" in error &&
-                            error.status === 410
-                            ? "expired"
-                            : "failed",
-                        );
-                        throw error;
-                      }
-                    }
-                    setPendingUploads(
-                      (await queuedEventUploads(event.id)).filter(
-                        (row) => row.state !== "verified",
-                      ),
-                    );
-                    await loadAssets();
-                    setNotice(
-                      "Provider read-back verified. Review and approve photographs before publishing.",
-                    );
-                  });
+              <div
+                className="rounded-xl border-2 border-dashed border-stone-300 p-4"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!busy && !archived && event.archive_folder_state === "ready")
+                    void uploadFiles(Array.from(e.dataTransfer.files));
                 }}
-              />
-              <PrivateIndexUpload
-                eventId={event.id}
-                ready={event.archive_folder_state === "ready"}
-              />
+              >
+                <p className="mb-2 text-sm">
+                  Drop photographs here, or choose files/folder. Up to 200 photographs per batch.
+                </p>
+                <input
+                  type="file"
+                  aria-label="Upload photographs"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={busy || archived || event.archive_folder_state !== "ready"}
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files || []);
+                    e.target.value = "";
+                    void uploadFiles(files);
+                  }}
+                />
+                <label className="mt-3 block text-sm">
+                  Choose an event folder
+                  <input
+                    ref={folderInput}
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={busy || archived || event.archive_folder_state !== "ready"}
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      e.target.value = "";
+                      void uploadFiles(files);
+                    }}
+                  />
+                </label>
+              </div>
+              {uploadProgress.total > 0 && (
+                <div role="status">
+                  <p>
+                    Archive uploads · {uploadProgress.completed} / {uploadProgress.total}
+                  </p>
+                  <progress
+                    className="w-full"
+                    max={uploadProgress.total}
+                    value={uploadProgress.completed}
+                  />
+                </div>
+              )}
+              <EventWorkerStatus key={event.id} eventId={event.id} archived={archived} />
             </div>
           )}
           {tab === "Review" && (
@@ -520,21 +863,57 @@ export function PrivateProviderEvents() {
                   <input
                     type="checkbox"
                     checked={chosen.includes(a.id)}
+                    disabled={
+                      archived ||
+                      a.ingestion_state !== "ready" ||
+                      (!chosen.includes(a.id) && chosen.length >= 500)
+                    }
                     onChange={(e) =>
                       setChosen(
                         e.target.checked ? [...chosen, a.id] : chosen.filter((id) => id !== a.id),
                       )
                     }
                   />
-                  {a.filename} · {a.review_state}
+                  {a.filename} · {a.review_state} · {a.ingestion_state}
+                  <button
+                    type="button"
+                    className="underline"
+                    disabled={busy || a.ingestion_state !== "ready"}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void showPhoto(a.id, a.filename);
+                    }}
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    className="underline"
+                    disabled={busy || a.ingestion_state !== "ready"}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void showPhoto(a.id, a.filename, true);
+                    }}
+                  >
+                    Download
+                  </button>
                 </label>
               ))}
+              {assetCursor && (
+                <button
+                  className="studio-secondary"
+                  disabled={busy}
+                  onClick={() => void perform(() => loadAssets(assetCursor))}
+                >
+                  More photographs
+                </button>
+              )}
               <div className="flex gap-2">
                 {(["approved", "excluded"] as const).map((reviewState) => (
                   <button
                     className="studio-secondary"
                     key={reviewState}
-                    disabled={busy || !chosen.length}
+                    disabled={busy || archived || !chosen.length}
                     onClick={() =>
                       void perform(async () => {
                         await api("/api/owner/events", {
@@ -554,6 +933,21 @@ export function PrivateProviderEvents() {
               </div>
             </div>
           )}
+          {tab === "Collections" && (
+            <EventCollections
+              key={event.id}
+              eventId={event.id}
+              customerId={event.customer_id}
+              selectedAssetIds={chosen}
+              archived={archived}
+              eventUrl={url}
+              onPreview={(id, name) => void showPhoto(id, name)}
+              onPublicationChange={refresh}
+            />
+          )}
+          {tab === "Processing" && (
+            <EventWorkerStatus key={event.id} eventId={event.id} archived={archived} />
+          )}
           {tab === "Delivery & QR" && (
             <div className="space-y-3">
               <label className="block text-sm">
@@ -571,6 +965,13 @@ export function PrivateProviderEvents() {
                   onClick={() => downloadQrSvg(svg)}
                 >
                   Download vector SVG
+                </button>
+                <button
+                  className="studio-secondary"
+                  disabled={!svg}
+                  onClick={() => void downloadQrPng(svg).catch((error) => setError(error.message))}
+                >
+                  Download PNG
                 </button>
                 <button
                   className="studio-secondary"
@@ -618,6 +1019,7 @@ export function PrivateProviderEvents() {
                   className="studio-primary"
                   disabled={
                     busy ||
+                    archived ||
                     !confirmed ||
                     !chosen.length ||
                     !Number.isInteger(days) ||
@@ -643,7 +1045,9 @@ export function PrivateProviderEvents() {
                 </button>
                 <button
                   className="studio-secondary"
-                  disabled={busy || !chosen.length || event.publication_state !== "published"}
+                  disabled={
+                    busy || archived || !chosen.length || event.publication_state !== "published"
+                  }
                   onClick={() =>
                     void perform(async () => {
                       const result = await api<{ invitation: string }>("/api/owner/events", {

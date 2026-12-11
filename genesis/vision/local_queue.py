@@ -17,6 +17,8 @@ def private_directory(path):
     path = Path(path)
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     if os.name != "nt":
+        # Owner-only directories require traversal permission. Group and other access stay denied.
+        # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
         os.chmod(path, 0o700)
     return path
 

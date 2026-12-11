@@ -9,13 +9,22 @@ export async function onRequestGet({ request, env, params }) {
   try {
     const owner = await ownerCatalogue(request, env),
       id = uuid(params.eventId);
-    return json({
-      assets: await owner.request(
-        "event_media_assets?event_id=eq." +
-          id +
-          "&select=id,filename,bytes,mime,review_state&order=created_at,id&limit=5000",
-      ),
+    const search = new URL(request.url).searchParams;
+    const limit = Number(search.get("limit") || 48);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
+      throw deliveryError("Page size must be 1–100.", 400);
+    const cursor = search.get("cursor");
+    if (cursor) uuid(cursor);
+    const query = new URLSearchParams({
+      event_id: "eq." + id,
+      select: "id,filename,bytes,mime,review_state,ingestion_state",
+      order: "id",
+      limit: String(limit + 1),
+      ...(cursor ? { id: "gt." + cursor } : {}),
     });
+    const rows = await owner.request("event_media_assets?" + query);
+    const assets = rows.slice(0, limit);
+    return json({ assets, cursor: rows.length > limit ? assets.at(-1).id : null });
   } catch (error) {
     return privateFailure(error);
   }

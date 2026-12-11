@@ -86,6 +86,7 @@ export async function privateDeliveryFixture() {
         "photographer_tenants",
         "genesis_models",
         "event_face_index_shards",
+        "event_analysis_results",
       ].includes(table)
     )
       throw Error("Unimplemented fixture REST path " + url.pathname);
@@ -97,7 +98,7 @@ export async function privateDeliveryFixture() {
     const parameters = [],
       where = [];
     const identifier = (value) => {
-      if (!/^[a-z_]+$/.test(value)) throw Error("Invalid fixture field");
+      if (!/^[a-z_][a-z0-9_]*$/.test(value)) throw Error("Invalid fixture field");
       return '"' + value + '"';
     };
     for (const [key, value] of url.searchParams) {

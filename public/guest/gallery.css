@@ -131,3 +131,6 @@ input:focus-visible {
   gap: 12px;
   max-width: none;
 }
+.favorite-filter{margin:8px 0;padding:8px 12px;border:1px solid #203e2c;border-radius:8px;background:#faf7f1;color:#203e2c}
+.favorite{border:0;background:transparent;color:#203e2c;padding:8px 0;text-align:left}
+.favorite[aria-pressed=true]{font-weight:700}

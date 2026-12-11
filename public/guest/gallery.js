@@ -1,3 +1,5 @@
+import { favoriteStore } from "./favorites.js";
+import { downloadPrivatePhoto } from "./photo-download.js";
 const root = document.querySelector("main");
 const status = document.querySelector("#status");
 const form = document.querySelector("#invitation-form");
@@ -6,11 +8,47 @@ const gallery = document.querySelector("#gallery");
 const photos = document.querySelector("#photos");
 const more = document.querySelector("#more");
 const eventCode = root.dataset.event;
+let browserStorage;
+try {
+  browserStorage = sessionStorage;
+} catch {
+  /* Private browsing may deny storage. */
+}
+const favorites = favoriteStore(eventCode, browserStorage);
+let favoritesOnly = false;
+const favoriteControl = document.createElement("button");
+favoriteControl.type = "button";
+favoriteControl.className = "favorite-filter";
+favoriteControl.textContent = "Show favorites";
+favoriteControl.setAttribute("aria-pressed", "false");
+favoriteControl.addEventListener("click", () => {
+  favoritesOnly = !favoritesOnly;
+  favoriteControl.textContent = favoritesOnly ? "Show all loaded photographs" : "Show favorites";
+  favoriteControl.setAttribute("aria-pressed", String(favoritesOnly));
+  for (const article of photos.children)
+    article.hidden = favoritesOnly && !favorites.has(article.dataset.asset);
+});
+document.querySelector("#count").after(favoriteControl);
+const saveData = navigator.connection?.saveData === true;
+const previewObserver =
+  "IntersectionObserver" in window
+    ? new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries)
+            if (entry.isIntersecting) {
+              entry.target.src = entry.target.dataset.preview;
+              previewObserver.unobserve(entry.target);
+            }
+        },
+        { rootMargin: saveData ? "0px" : "160px" },
+      )
+    : null;
 let cursor = null,
   loading = false,
   hasStarted = false,
   retryUntil = 0,
-  prepared = null;
+  prepared = null,
+  preparingPhoto = false;
 const seen = new Set();
 const selected = new Set();
 const selectionForm = document.querySelector("#selection-download");
@@ -47,16 +85,19 @@ async function api(url, options) {
     throw Error("The provider is busy. Retry after the indicated delay.");
   const response = await fetch(url, { credentials: "same-origin", cache: "no-store", ...options });
   if (response.status === 429) {
+    await response.body?.cancel();
     retryUntil = Date.now() + Math.max(1, Number(response.headers.get("Retry-After")) || 30) * 1000;
     throw Error(
       "The provider is busy. Retry in " + Math.ceil((retryUntil - Date.now()) / 1000) + " seconds.",
     );
   }
-  if (!response.ok)
+  if (!response.ok) {
+    await response.body?.cancel();
     throw Object.assign(
       Error("This session or photograph is unavailable. Ask the organizer for access."),
       { status: response.status },
     );
+  }
   return response;
 }
 function showError(error) {
@@ -81,28 +122,18 @@ async function sharePhoto(item, button) {
     }
     return;
   }
+  if (preparingPhoto) {
+    status.textContent = "Wait for the current photograph to finish preparing.";
+    return;
+  }
+  preparingPhoto = true;
   button.disabled = true;
   status.textContent = "Preparing this photograph for sharing…";
   try {
-    const response = await api(item.downloadUrl);
-    const reader = response.body.getReader(),
-      chunks = [];
-    let bytes = 0;
-    for (;;) {
-      const next = await reader.read();
-      if (next.done) break;
-      bytes += next.value.byteLength;
-      if (bytes > 20 * 1024 * 1024) {
-        await reader.cancel();
-        throw Error("Use Download for this larger photograph.");
-      }
-      chunks.push(next.value);
-    }
+    const result = await downloadPrivatePhoto(item.downloadUrl, { expectedBytes: item.bytes });
     prepared = {
       assetId: item.assetId,
-      file: new File(chunks, item.name, {
-        type: response.headers.get("Content-Type") || "application/octet-stream",
-      }),
+      file: new File([result.blob], item.name, { type: result.blob.type }),
     };
     if (!navigator.canShare({ files: [prepared.file] }))
       throw Error("Use Download to save this file type.");
@@ -112,18 +143,24 @@ async function sharePhoto(item, button) {
     showError(error);
   } finally {
     button.disabled = false;
+    preparingPhoto = false;
   }
 }
 function card(item, downloadsEnabled) {
   const article = document.createElement("article");
   article.className = "photo";
+  article.dataset.asset = item.assetId;
+  article.hidden = favoritesOnly && !favorites.has(item.assetId);
   const image = document.createElement("img");
   image.loading = "lazy";
   image.decoding = "async";
   image.alt = item.name;
   image.width = 480;
   image.height = 360;
-  image.src = item.previewUrl;
+  if (previewObserver) {
+    image.dataset.preview = item.previewUrl;
+    previewObserver.observe(image);
+  } else image.src = item.previewUrl;
   image.addEventListener(
     "error",
     () => {
@@ -134,6 +171,26 @@ function card(item, downloadsEnabled) {
   const label = document.createElement("p");
   label.textContent = item.name;
   article.append(image, label);
+  const favorite = document.createElement("button");
+  favorite.type = "button";
+  favorite.className = "favorite";
+  const showFavorite = () => {
+    const saved = favorites.has(item.assetId);
+    favorite.textContent = saved ? "★ Favorite" : "☆ Favorite";
+    favorite.setAttribute("aria-pressed", String(saved));
+    favorite.setAttribute("aria-label", (saved ? "Remove favorite for " : "Favorite ") + item.name);
+  };
+  showFavorite();
+  favorite.addEventListener("click", () => {
+    try {
+      favorites.toggle(item.assetId);
+      showFavorite();
+      article.hidden = favoritesOnly && !favorites.has(item.assetId);
+    } catch (error) {
+      showError(error);
+    }
+  });
+  article.append(favorite);
   if (downloadsEnabled && item.downloadUrl) {
     const select = document.createElement("label"),
       checkbox = document.createElement("input");
@@ -158,11 +215,50 @@ function card(item, downloadsEnabled) {
     download.className = "download";
     download.href = item.downloadUrl;
     download.textContent = "Download";
+    const fallback = document.createElement("a");
+    fallback.className = "download";
+    fallback.href = item.downloadUrl;
+    fallback.textContent = "Browser download";
+    fallback.hidden = true;
+    download.addEventListener("click", async (event) => {
+      if (!("ReadableStream" in window)) return;
+      event.preventDefault();
+      if (preparingPhoto) {
+        status.textContent = "Wait for the current photograph to finish preparing.";
+        return;
+      }
+      preparingPhoto = true;
+      download.setAttribute("aria-disabled", "true");
+      try {
+        const result = await downloadPrivatePhoto(item.downloadUrl, {
+          expectedBytes: item.bytes,
+          onProgress: (progress) => {
+            status.textContent =
+              "Downloading photograph · " +
+              Math.round((progress.loaded / progress.total) * 100) +
+              "%";
+          },
+        });
+        const url = URL.createObjectURL(result.blob),
+          anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = item.name;
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        status.textContent = "Photograph ready in your browser’s downloads.";
+      } catch (error) {
+        showError(error);
+        if (![401, 403, 404, 410, 412, 429].includes(error.status)) fallback.hidden = false;
+      } finally {
+        preparingPhoto = false;
+        download.removeAttribute("aria-disabled");
+      }
+    });
     const share = document.createElement("button");
     share.type = "button";
     share.textContent = "Share";
     share.addEventListener("click", () => sharePhoto(item, share));
-    actions.append(download, share);
+    actions.append(download, share, fallback);
     article.append(actions);
   }
   return article;
@@ -179,6 +275,7 @@ async function loadPage(reset = false) {
       (reset ? "" : cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
     const data = await (await api(url)).json();
     if (reset) {
+      for (const image of photos.querySelectorAll("img")) previewObserver?.unobserve(image);
       photos.replaceChildren();
       seen.clear();
       selected.clear();
@@ -204,6 +301,10 @@ async function loadPage(reset = false) {
       ? ""
       : "No photographs have been approved for this invitation yet.";
   } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      favorites.clear();
+      prepared = null;
+    }
     if (!hasStarted && (error.status === 401 || error.status === 403))
       status.textContent = "Enter the invitation supplied by your organizer.";
     else showError(error);
@@ -217,11 +318,12 @@ form.addEventListener("submit", async (event) => {
   const button = form.querySelector("button");
   button.disabled = true;
   try {
-    await api("/api/guest/session", {
+    const authenticated = await api("/api/guest/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ event: eventCode, invitation: form.elements.invitation.value.trim() }),
     });
+    await authenticated.body?.cancel();
     form.reset();
     await loadPage(true);
   } catch (error) {
@@ -234,7 +336,15 @@ more.addEventListener("click", () => loadPage());
 if ("IntersectionObserver" in window) {
   const observer = new IntersectionObserver(
     (entries) => {
-      if (entries.some((e) => e.isIntersecting) && hasStarted && cursor && !loading) loadPage();
+      if (
+        entries.some((e) => e.isIntersecting) &&
+        hasStarted &&
+        cursor &&
+        !loading &&
+        !saveData &&
+        !favoritesOnly
+      )
+        loadPage();
     },
     { rootMargin: "250px" },
   );
