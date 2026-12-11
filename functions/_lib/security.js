@@ -1,3 +1,4 @@
+import { adminEmail, allowedAdminEmail, verifiedAdminIdentity } from "./admin-access.js";
 import {photoExtension} from "./image-validation.js";
 import { catalogueProducts } from "./catalogue-prices.js";
 export const STAGES = ["received","editing","review","printing","framing","ready","delivered","cancelled"];
@@ -313,7 +314,7 @@ export async function validUpload(token,orderId,secret) {
  try{const sig=decode64(parts[2]);if(b64url(sig)!==parts[2] || sig.length!==32)return false;
  return await crypto.subtle.verify("HMAC",await hmacKey(secret),sig,encoder.encode(parts[0]+"."+parts[1]));}catch{return false;}
 }
-let certCache={at:0,keys:[]};
+let certCache={at:0,issuer:"",keys:[]};
 export async function requireOwner(request,env) {
  const bearer=request.headers.get('Authorization');
  if(bearer?.startsWith('Bearer ')){
@@ -325,11 +326,12 @@ export async function requireOwner(request,env) {
   if(!userResponse.ok)throw Object.assign(Error('Please sign in again as the studio owner'),{status:userResponse.status>=500?503:401});
   const user=await userResponse.json();
   if(!user.id)throw Object.assign(Error('Owner identity could not be verified'),{status:401});
+  if(!verifiedAdminIdentity(user))throw Object.assign(Error('Rajmoti admin access requires an approved, verified email address'),{status:403});
   const rolesResponse=await fetch(url+'/rest/v1/user_roles?select=role&user_id=eq.'+encodeURIComponent(user.id)+'&role=eq.admin',{headers});
   if(!rolesResponse.ok)throw Object.assign(Error('Could not verify the studio admin role'),{status:503});
   const roles=await rolesResponse.json();
   if(!Array.isArray(roles)||!roles.some(row=>row.role==='admin'))throw Object.assign(Error('Studio admin access is required'),{status:403});
-  return user.email||user.id;
+  return adminEmail(user.email);
  }
  try{return await requireAccessOwner(request,env);}catch(error){error.status=403;throw error;}
 }
@@ -349,18 +351,22 @@ async function requireAccessOwner(request,env) {
  if(header.alg!=="RS256" || typeof header.kid!=="string" || payload.iss!==issuer ||
    !(Array.isArray(payload.aud)?payload.aud.some(a=>audiences.includes(a)):audiences.includes(payload.aud)) ||
    typeof payload.exp!=="number" || payload.exp<=now || (payload.nbf && payload.nbf>now) ||
-   !allowed.includes(String(payload.email||"").toLowerCase()))throw Error("Owner access denied");
- if(Date.now()-certCache.at>3600000 || !certCache.keys.some(k=>k.kid===header.kid)){
+   !allowed.includes(adminEmail(payload.email)) || !allowedAdminEmail(payload.email))throw Error("Owner access denied");
+ if(certCache.issuer!==issuer || Date.now()-certCache.at>3600000 || !certCache.keys.some(k=>k.kid===header.kid)){
   const r=await fetch(issuer+"/cdn-cgi/access/certs");
   if(!r.ok)throw Error("Cannot verify owner access");
-  const v=await r.json();certCache={at:Date.now(),keys:v.keys||[]};
+  const v=await r.json();certCache={at:Date.now(),issuer,keys:v.keys||[]};
  }
  const jwk=certCache.keys.find(k=>k.kid===header.kid && k.kty==="RSA");
  if(!jwk)throw Error("Unknown Access key");
  const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
  const ok=await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,decode64(parts[2]),encoder.encode(parts[0]+"."+parts[1]));
  if(!ok)throw Error("Invalid owner signature");
- return String(payload.email);
+ const database=(env.SUPABASE_URL||env.VITE_SUPABASE_URL||"").replace(/\/$/,"");
+ if(!/^https:\/\/[^/]+$/.test(database)||!env.SUPABASE_SERVICE_ROLE_KEY)throw Error("Supabase admin verification is required for Access sessions");
+ const role=await fetch(database+"/rest/v1/rpc/rajmoti_admin_email_allowed",{method:"POST",redirect:"error",headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"},body:JSON.stringify({_email:adminEmail(payload.email)})});
+ if(!role.ok||await role.json()!==true)throw Error("Studio admin role is required");
+ return adminEmail(payload.email);
 }
 export function sniffMedia(buf,mime) {
  if (!["image/jpeg","image/png","image/webp"].includes(mime)) return null;

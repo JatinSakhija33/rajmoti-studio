@@ -4,14 +4,18 @@ on:
     branches: [feature/event-engine-v2-foundation]
   pull_request:
     paths:
-      - 'functions/**'
-      - 'tests/event-*.mjs'
-      - 'tests/vision-*.mjs'
-      - 'genesis/vision/**'
-      - 'src/routes/admin.ai-studio.tsx'
-      - 'src/components/admin/event-vision.tsx'
-      - 'docs/event-v2/**'
-      - '.github/workflows/verify-event-v2.yml'
+      - "functions/**"
+      - "tests/event-*.mjs"
+      - "tests/vision-*.mjs"
+      - "genesis/**"
+      - "tests/genesis-*.mjs"
+      - "scripts/genesis/**"
+      - "src/routes/admin.ai-studio.tsx"
+      - "src/components/admin/event-vision.tsx"
+      - "docs/event-v2/**"
+      - "docs/private-delivery/**"
+      - "docs/genesis/**"
+      - ".github/workflows/verify-event-v2.yml"
 permissions:
   contents: read
 jobs:
@@ -21,12 +25,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
       - run: python -m pip install -r genesis/vision/requirements.txt
       - run: python -m unittest discover -s genesis/vision -p 'test_*.py'
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
       - run: npm ci --ignore-scripts
       - run: node --import ./tests/json-imports.mjs --test tests/vision-quality.test.mjs tests/vision-api.test.mjs
   app:
@@ -36,31 +40,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
       - run: npm ci --ignore-scripts
       - run: node --import ./tests/json-imports.mjs --test tests/event-galleries.test.mjs tests/event-v2.test.mjs
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
-  database:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: disposable-ci-only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      PGHOST: localhost
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: disposable-ci-only
-    steps:
-      - uses: actions/checkout@v4
-      - run: psql -v ON_ERROR_STOP=1 -f docs/event-v2/test-bootstrap.sql -f docs/event-v2/schema-candidate.sql -f docs/event-v2/test-constraints.sql

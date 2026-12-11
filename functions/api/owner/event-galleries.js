@@ -25,7 +25,9 @@ export async function onRequestGet({request,env}){
 }
 export async function onRequestPost({request,env}){
  try{
-  await requireOwner(request,env);assertOrigin(request);g.requireConfigured(env);
+  await requireOwner(request,env);assertOrigin(request);
+  if(env.EVENT_PILOT_WRITES_DISABLED==="true")return failure("The pilot catalogue is read-only after migration. Use the event workspace.",409);
+  g.requireConfigured(env);
   if(Number(request.headers.get("Content-Length")||0)>g.MAX_PHOTO+g.MAX_PREVIEW+200000)return failure("Upload exceeds pilot limit",413);
   if(request.headers.get("Content-Type")?.startsWith("multipart/form-data"))return await upload(request,env);
   const body=await readLimitedJson(request,5000);

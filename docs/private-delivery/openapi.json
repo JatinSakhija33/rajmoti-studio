@@ -1,0 +1,1168 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Rajmoti private guest delivery",
+    "version": "0.3.0",
+    "description": "Gated private event and guest delivery contract. Schema rehearsal, provider benchmarks and real mobile recognition acceptance pending."
+  },
+  "servers": [
+    {
+      "url": "https://STAGING_HOST.example",
+      "description": "Replace only with an authorized staging host"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "cookieSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-rajmoti_guest"
+      },
+      "ownerBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "GuestEvent": {
+        "type": "object",
+        "required": ["name", "date", "publicCode", "downloadsEnabled"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "publicCode": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "downloadsEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GuestMatch": {
+        "type": "object",
+        "required": ["assetId", "name", "bytes", "previewUrl"],
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "previewUrl": {
+            "type": "string"
+          },
+          "downloadUrl": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MatchPage": {
+        "type": "object",
+        "required": ["event", "items", "cursor"],
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/GuestEvent"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/components/schemas/GuestMatch"
+            }
+          },
+          "cursor": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "GuestSessionInput": {
+        "type": "object",
+        "required": ["event", "invitation"],
+        "properties": {
+          "event": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "invitation": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateEventInput": {
+        "type": "object",
+        "required": ["name", "clientRequestId"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "event_date": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreatedEvent": {
+        "type": "object",
+        "required": ["id", "name", "public_code", "publication_state", "version", "publicUrl"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "event_date": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "public_code": {
+            "type": "string"
+          },
+          "publication_state": {
+            "const": "coming_soon"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "publicUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/guest/session": {
+      "post": {
+        "operationId": "redeemGuestInvitation",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestSessionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Opaque Secure HttpOnly SameSite cookie, maximum one hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ok"],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Provider cooldown in seconds"
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/guest/matches": {
+      "get": {
+        "operationId": "listGuestMatches",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "event",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Optional five-minute face-discovery reference bound to this guest session. Cursor is bound to the same reference."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized approved matches only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Provider cooldown in seconds"
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/owner/events": {
+      "post": {
+        "operationId": "createEmptyEvent",
+        "description": "Creation contract. Other owner action variants are documented in API.md and remain pending generated-client coverage.",
+        "security": [
+          {
+            "ownerBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEventInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Event and immutable QR identity committed without provider calls",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Provider cooldown in seconds"
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/guest/assets/{assetId}/preview": {
+      "get": {
+        "operationId": "getGuestPreview",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private authorized processed preview",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Provider cooldown in seconds"
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/guest/assets/{assetId}/download": {
+      "get": {
+        "operationId": "getGuestDownload",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Single bytes range. A provider may return the full body with 200."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private authorized attachment",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Private authorized attachment",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Provider cooldown in seconds"
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/guest/search": {
+      "post": {
+        "summary": "Filter already authorized photographs by a face query",
+        "description": "Explicit consent and approved calibrated model required. Returns a five-minute session-bound search reference and count. Returns no scores, vectors or provider metadata. Browser embeddings create no grants.",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "consent",
+                  "consentVersion",
+                  "modelId",
+                  "modelSha256",
+                  "preprocessing",
+                  "embedding"
+                ],
+                "properties": {
+                  "consent": {
+                    "const": true
+                  },
+                  "consentVersion": {
+                    "const": "face-search-v1"
+                  },
+                  "modelId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "modelSha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "preprocessing": {
+                    "type": "string"
+                  },
+                  "embedding": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1024,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/guest/downloads": {
+      "post": {
+        "summary": "Prepare or stream a bounded selected-photo ZIP",
+        "description": "Same-origin JSON {assetIds,prepare:true} returns a 60-second CSRF permit. Native multipart form supplies assetIds JSON and permit, binding session/event/publication/selection. Ordinary JSON {assetIds} streams the ZIP with strict Origin validation. Every asset is authorized before provider reads. Native form preserves no-referrer and avoids whole-archive browser buffering.",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized binary response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["assetIds"],
+                "properties": {
+                  "assetIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "prepare": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["assetIds", "permit"],
+                "properties": {
+                  "assetIds": {
+                    "type": "string",
+                    "description": "JSON-encoded UUID array, maximum five unique assets"
+                  },
+                  "permit": {
+                    "type": "string",
+                    "maxLength": 160
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/owner/events/{eventId}/index-uploads": {
+      "post": {
+        "summary": "Prepare a bounded private index upload and quota reservation",
+        "description": "Administrator authentication, exact Origin, private event/tenant binding and approved model required. Index maximum 9 MiB and 4096 float32 face rows. Server checks provider bytes, integrity and canonical same-event asset IDs. Gates default off.",
+        "security": [
+          {
+            "ownerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "eventId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/api/owner/events/{eventId}/indexes": {
+      "post": {
+        "summary": "Register an existing verified private index object",
+        "description": "Administrator authentication, exact Origin, private event/tenant binding and approved model required. Index maximum 9 MiB and 4096 float32 face rows. Server checks provider bytes, integrity and canonical same-event asset IDs. Gates default off.",
+        "security": [
+          {
+            "ownerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "eventId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/api/owner/genesis": {
+      "get": {
+        "summary": "Read infrastructure diagnostics",
+        "description": "Gated real schema records plus explicit disconnected states. No credentials or simulated health.",
+        "security": [
+          {
+            "ownerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        }
+      },
+      "post": {
+        "summary": "Configure photographer quota and processing preferences",
+        "description": "Administrator, same-origin and schema gate required. Audited changes. Spending and cloud fields record intent and activate no cloud infrastructure.",
+        "security": [
+          {
+            "ownerBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated response"
+          },
+          "400": {
+            "description": "Invalid bounded input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Authorization or consent denied"
+          },
+          "404": {
+            "description": "Asset unavailable"
+          },
+          "409": {
+            "description": "State or publication changed"
+          },
+          "413": {
+            "description": "Input exceeds limit"
+          },
+          "429": {
+            "description": "Budget or provider throttle"
+          },
+          "503": {
+            "description": "Staging or approval gate disabled"
+          }
+        }
+      }
+    }
+  }
+}

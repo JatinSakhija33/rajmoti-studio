@@ -16,7 +16,7 @@ function storage(){
  };
 }
 const environment=()=>({EVENT_GALLERY_SECRET:"synthetic-secret-".repeat(4),EVENT_DRIVE_CLIENT_ID:"synthetic-client-id",EVENT_DRIVE_CLIENT_SECRET:"synthetic-client-secret",STUDIO_PRIVATE_FILES:storage(),SUPABASE_URL:"https://auth.test",SUPABASE_PUBLISHABLE_KEY:"synthetic-public-key"});
-function mock(t,handler){const previous=globalThis.fetch;globalThis.fetch=async(url,init={})=>{const href=String(url);if(href.startsWith("https://auth.test/auth/v1/user"))return Response.json({id:"owner"});if(href.startsWith("https://auth.test/rest/v1/user_roles"))return Response.json(init.headers.Authorization==="Bearer owner"?[{role:"admin"}]:[]);return handler(href,init);};t.after(()=>{globalThis.fetch=previous;});}
+function mock(t,handler){const previous=globalThis.fetch;globalThis.fetch=async(url,init={})=>{const href=String(url);if(href.startsWith("https://auth.test/auth/v1/user"))return Response.json({id:"owner",email:"rajmotistudio@gmail.com",email_confirmed_at:"2026-12-01T00:00:00Z"});if(href.startsWith("https://auth.test/rest/v1/user_roles"))return Response.json(init.headers.Authorization==="Bearer owner"?[{role:"admin"}]:[]);return handler(href,init);};t.after(()=>{globalThis.fetch=previous;});}
 const rootInfo=id=>({id,mimeType:"application/vnd.google-apps.folder",trashed:false,capabilities:{canAddChildren:true}});
 const post=(env,body)=>owner({env,request:new Request("https://example.test/api/owner/event-galleries",{method:"POST",headers:{Authorization:"Bearer owner",Origin:"https://example.test",...(body instanceof FormData?{}:{"Content-Type":"application/json"})},body:body instanceof FormData?body:JSON.stringify(body)})});
 

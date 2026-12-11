@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "yunet-auraface-v1",
+  "preprocessing": "arcface-five-point-bilinear-rgb-v1",
+  "dimension": 512,
+  "normalization": "l2",
+  "production_approved": false,
+  "approval_scope": "local-evaluation-only",
+  "models": {
+    "detector": {
+      "filename": "yunet.onnx",
+      "model": "opencv/YuNet",
+      "revision": "48b10fa505aeb51fbd127fc60a5c660040e823b7",
+      "sha256": "ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0",
+      "bytes": 229738,
+      "license": "MIT",
+      "source": "https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet",
+      "weights": "face_detection_yunet_2026may.onnx"
+    },
+    "embedding": {
+      "filename": "auraface.onnx",
+      "model": "fal/AuraFace-v1",
+      "revision": "af6d057c9b0ec4071d4c49c80e3539258798b609",
+      "sha256": "a7933ea5330113b01c9b60351d8f4c33003f145d8470ac5f0e52ee2effe25c60",
+      "bytes": 260694151,
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/fal/AuraFace-v1/tree/af6d057c9b0ec4071d4c49c80e3539258798b609",
+      "weights": "glintr100.onnx"
+    }
+  }
+}

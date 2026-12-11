@@ -4,12 +4,14 @@ const hex=/^[a-f0-9]{64}$/;
 const metricLimits={laplacian:1040400,regional:1040400,tenengrad:130050,texture:255,shadow:1,highlight:1,median:255,contrast:255};
 export function validateAnalysis(row,asset){
  if(!row||!asset||asset.status!=="ready"||!ID.test(row.id||"")||row.id!==asset.id||typeof row.sha256!=="string"||!hex.test(row.sha256)||row.sha256!==asset.sha256)throw fail("Analysis does not match an archived asset",409);
- const m=row.metrics;
+ return {id:row.id,sha256:row.sha256,metrics:validateMetrics(row.metrics)};
+}
+export function validateMetrics(m){
  if(!m||typeof m!=="object"||Array.isArray(m)||typeof m.dhash!=="string"||!/^[a-f0-9]{16}$/.test(m.dhash))throw fail("Invalid quality metrics");
  const metrics={dhash:m.dhash};
  for(const [key,max] of Object.entries(metricLimits)){const n=m[key];if(typeof n!=="number"||!Number.isFinite(n)||n<0||n>max)throw fail("Invalid metric: "+key);metrics[key]=n;}
  if(metrics.shadow+metrics.highlight>1.000001)throw fail("Invalid histogram fractions");
- return {id:row.id,sha256:row.sha256,metrics};
+ return metrics;
 }
 export function reviewFlags(m){
  const flags=[];

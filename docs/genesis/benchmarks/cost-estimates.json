@@ -1,0 +1,214 @@
+{
+  "classification": "PRICE_BASED_ESTIMATE_UNVERIFIED_WORKLOAD",
+  "sources": {
+    "checked": "2026-12-09",
+    "b2": "https://www.backblaze.com/cloud-storage/pricing",
+    "r2": "https://developers.cloudflare.com/r2/pricing/",
+    "cloudRun": "https://cloud.google.com/run/pricing"
+  },
+  "managedAccountCount": 1,
+  "scenario": [
+    {
+      "photographers": 1,
+      "assumptions": {
+        "gbPerPhotographer": 100,
+        "monthlyDownloadGBPerPhotographer": 300,
+        "assumedINRPerUSD": 90,
+        "taxFraction": 0,
+        "freeStorageGBPerManagedAccount": 10,
+        "modelPreviewIndexBytesIncludedInQuota": true
+      },
+      "annualRevenueINR": 7499,
+      "annualStorageUSD": 7.505999999999999,
+      "annualEgressUSD": 0,
+      "annualKnownSubtotalINR": 675.54,
+      "unquoted": [
+        "database",
+        "serverless inference and matching",
+        "model distribution",
+        "backend request and CPU usage",
+        "backup and recovery",
+        "taxes and currency conversion charges"
+      ],
+      "annualInfrastructureTotalINR": null,
+      "operatingMarginPercent": null,
+      "remainingBudgetAt80PercentMarginINR": 824.2600000000002
+    },
+    {
+      "photographers": 3,
+      "assumptions": {
+        "gbPerPhotographer": 100,
+        "monthlyDownloadGBPerPhotographer": 300,
+        "assumedINRPerUSD": 90,
+        "taxFraction": 0,
+        "freeStorageGBPerManagedAccount": 10,
+        "modelPreviewIndexBytesIncludedInQuota": true
+      },
+      "annualRevenueINR": 22497,
+      "annualStorageUSD": 24.186,
+      "annualEgressUSD": 0,
+      "annualKnownSubtotalINR": 2176.74,
+      "unquoted": [
+        "database",
+        "serverless inference and matching",
+        "model distribution",
+        "backend request and CPU usage",
+        "backup and recovery",
+        "taxes and currency conversion charges"
+      ],
+      "annualInfrastructureTotalINR": null,
+      "operatingMarginPercent": null,
+      "remainingBudgetAt80PercentMarginINR": 2322.6600000000008
+    },
+    {
+      "photographers": 5,
+      "assumptions": {
+        "gbPerPhotographer": 100,
+        "monthlyDownloadGBPerPhotographer": 300,
+        "assumedINRPerUSD": 90,
+        "taxFraction": 0,
+        "freeStorageGBPerManagedAccount": 10,
+        "modelPreviewIndexBytesIncludedInQuota": true
+      },
+      "annualRevenueINR": 37495,
+      "annualStorageUSD": 40.866,
+      "annualEgressUSD": 0,
+      "annualKnownSubtotalINR": 3677.94,
+      "unquoted": [
+        "database",
+        "serverless inference and matching",
+        "model distribution",
+        "backend request and CPU usage",
+        "backup and recovery",
+        "taxes and currency conversion charges"
+      ],
+      "annualInfrastructureTotalINR": null,
+      "operatingMarginPercent": null,
+      "remainingBudgetAt80PercentMarginINR": 3821.06
+    },
+    {
+      "photographers": 10,
+      "assumptions": {
+        "gbPerPhotographer": 100,
+        "monthlyDownloadGBPerPhotographer": 300,
+        "assumedINRPerUSD": 90,
+        "taxFraction": 0,
+        "freeStorageGBPerManagedAccount": 10,
+        "modelPreviewIndexBytesIncludedInQuota": true
+      },
+      "annualRevenueINR": 74990,
+      "annualStorageUSD": 82.566,
+      "annualEgressUSD": 0,
+      "annualKnownSubtotalINR": 7430.9400000000005,
+      "unquoted": [
+        "database",
+        "serverless inference and matching",
+        "model distribution",
+        "backend request and CPU usage",
+        "backup and recovery",
+        "taxes and currency conversion charges"
+      ],
+      "annualInfrastructureTotalINR": null,
+      "operatingMarginPercent": null,
+      "remainingBudgetAt80PercentMarginINR": 7567.0599999999995
+    }
+  ],
+  "downloadSensitivity": [
+    {
+      "photographers": 1,
+      "assumptions": {
+        "gbPerPhotographer": 100,
+        "monthlyDownloadGBPerPhotographer": 300,
+        "assumedINRPerUSD": 90,
+        "taxFraction": 0,
+        "freeStorageGBPerManagedAccount": 10,
+        "modelPreviewIndexBytesIncludedInQuota": true
+      },
+      "annualRevenueINR": 7499,
+      "annualStorageUSD": 7.505999999999999,
+      "annualEgressUSD": 0,
+      "annualKnownSubtotalINR": 675.54,
+      "unquoted": [
+        "database",
+        "serverless inference and matching",
+        "model distribution",
+        "backend request and CPU usage",
+        "backup and recovery",
+        "taxes and currency conversion charges"
+      ],
+      "annualInfrastructureTotalINR": null,
+      "operatingMarginPercent": null,
+      "remainingBudgetAt80PercentMarginINR": 824.2600000000002
+    },
+    {
+      "photographers": 1,
+      "assumptions": {
+        "gbPerPhotographer": 100,
+        "monthlyDownloadGBPerPhotographer": 600,
+        "assumedINRPerUSD": 90,
+        "taxFraction": 0,
+        "freeStorageGBPerManagedAccount": 10,
+        "modelPreviewIndexBytesIncludedInQuota": true
+      },
+      "annualRevenueINR": 7499,
+      "annualStorageUSD": 7.505999999999999,
+      "annualEgressUSD": 36,
+      "annualKnownSubtotalINR": 3915.54,
+      "unquoted": [
+        "database",
+        "serverless inference and matching",
+        "model distribution",
+        "backend request and CPU usage",
+        "backup and recovery",
+        "taxes and currency conversion charges"
+      ],
+      "annualInfrastructureTotalINR": null,
+      "operatingMarginPercent": null,
+      "remainingBudgetAt80PercentMarginINR": -2415.74
+    },
+    {
+      "photographers": 1,
+      "assumptions": {
+        "gbPerPhotographer": 100,
+        "monthlyDownloadGBPerPhotographer": 1000,
+        "assumedINRPerUSD": 90,
+        "taxFraction": 0,
+        "freeStorageGBPerManagedAccount": 10,
+        "modelPreviewIndexBytesIncludedInQuota": true
+      },
+      "annualRevenueINR": 7499,
+      "annualStorageUSD": 7.505999999999999,
+      "annualEgressUSD": 84,
+      "annualKnownSubtotalINR": 8235.54,
+      "unquoted": [
+        "database",
+        "serverless inference and matching",
+        "model distribution",
+        "backend request and CPU usage",
+        "backup and recovery",
+        "taxes and currency conversion charges"
+      ],
+      "annualInfrastructureTotalINR": null,
+      "operatingMarginPercent": null,
+      "remainingBudgetAt80PercentMarginINR": -6735.740000000001
+    }
+  ],
+  "r2": {
+    "optional": true,
+    "activation": false,
+    "december2026StandardUSDPerGBMonth": 0.015,
+    "newSubscriptionJanuary2027USDPerGBMonth": 0.0185,
+    "existingSubscriptionChangeDate": "2027-03-15",
+    "accountFreeGBMonth": 10,
+    "classAPerMillionUSD": 4.5,
+    "classBPerMillionUSD": 0.36
+  },
+  "cloudRun": {
+    "enabled": false,
+    "regionCandidate": "asia-south1",
+    "minimumInstances": 0,
+    "maximumInstancesCandidate": 1,
+    "actualUsage": null,
+    "quotedRegionRates": null
+  }
+}

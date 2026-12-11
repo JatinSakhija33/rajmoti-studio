@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Aperture, LayoutDashboard, Images, FolderTree, Package, MailOpen, LogOut, ExternalLink, Settings, FileText, HardDrive, CalendarDays, Sparkles, Users, Film, Gift, ClipboardList, Plus, Search, Menu, CloudUpload } from "lucide-react";
+import { Aperture, LayoutDashboard, Images, FolderTree, Package, MailOpen, LogOut, ExternalLink, Settings, FileText, HardDrive, CalendarDays, Sparkles, Users, Film, Gift, ClipboardList, Plus, Search, Menu, CloudUpload, Plug } from "lucide-react";
 import { useAuth } from "@/lib/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminReminders } from "@/components/admin/reminder-indicator";
@@ -41,7 +41,7 @@ const NAV = [
     { to: "/admin/booking", label: "Booking CMS", icon: Sparkles, keywords: "availability hours booking setup block day slots" },
   ] },
   { label: "Studio settings", items: [
-    { to: "/admin/settings", label: "Settings", icon: Settings, keywords: "communication studio maps links whatsapp messages" },
+    { to: "/admin/settings", label: "Settings", icon: Settings, keywords: "communication studio maps links whatsapp messages connections connect supabase drive onedrive" },
     { to: "/admin/storage", label: "Storage", icon: HardDrive, keywords: "storage quota usage connection" },
   ] },
 ] as const;
@@ -145,7 +145,8 @@ function Workspace() {
               <Search className="size-4" /><span>Find a section</span><kbd className="ml-auto hidden text-xs text-muted-foreground sm:inline">Ctrl K</kbd>
             </button>
             {uploadCount > 0 && <Link to="/admin/images" hash="photo-upload" className="studio-secondary" aria-label={`${uploadCount} photos in upload queue`}><CloudUpload className="size-4" /> <span>{busy ? "Uploading" : "Uploads"}</span><span>{uploadCount}</span></Link>}
-            <div className="hidden sm:block"><AdminReminders /></div>
+            <div className="hidden xl:block"><AdminReminders /></div>
+            <Link to="/admin/settings" search={{ tab: "connections" }} className="studio-secondary" aria-label="Connect studio services"><Plug className="size-4" aria-hidden /><span className="hidden xl:inline">Connect</span></Link>
             <button type="button" className="studio-primary" onClick={() => openMenu("new")}><Plus className="size-4" /> New</button>
           </div>
         </header>

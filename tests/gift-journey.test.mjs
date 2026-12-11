@@ -44,7 +44,7 @@ test('gift journey uses real SQL, original image bytes and manually verified rec
  await t.test('existing auth is independently verified and fails closed',async()=>{
   await assert.rejects(()=>requireOwner(new Request('http://localhost',{headers:{Authorization:'Bearer qa-customer'}}),env),e=>e.status===403);
   await assert.rejects(()=>requireOwner(new Request('http://localhost',{headers:{Authorization:'Bearer qa-unavailable'}}),env),e=>e.status===503);
-  assert.equal(await requireOwner(new Request('http://localhost',{headers:{Authorization:'Bearer qa-admin'}}),env),'qa-owner@example.invalid');
+  assert.equal(await requireOwner(new Request('http://localhost',{headers:{Authorization:'Bearer qa-admin'}}),env),'rajmotistudio@gmail.com');
  });
  await t.test('failed payment database writes roll back and never report paid',async()=>{
   const attempt=f.sqlite.prepare('SELECT id FROM order_payments').get();f.db.failPattern=/INSERT INTO order_events/;

@@ -9,7 +9,19 @@ case "${1:-all}" in
     "$tool_dir/bin/gitleaks" git --redact --report-format json --report-path "$report_dir/gitleaks.json" .
     ;;
   static)
-    semgrep scan --config p/owasp-top-ten --config scripts/security/semgrep.yml --error --metrics=off --json --output "$report_dir/semgrep.json" functions src supabase/functions
+    scan_status=0
+    semgrep scan --config p/owasp-top-ten --config scripts/security/semgrep.yml --error --metrics=off --json --output "$report_dir/semgrep.json" functions src supabase/functions genesis scripts/genesis || scan_status=$?
+    python3 - "$report_dir/semgrep.json" <<'PYREPORT'
+import json
+import sys
+from pathlib import Path
+report = Path(sys.argv[1])
+if report.exists():
+    for finding in json.loads(report.read_text()).get("results", []):
+        print(json.dumps({"rule": finding["check_id"], "path": finding["path"],
+                          "line": finding["start"]["line"], "message": finding["extra"]["message"]}))
+PYREPORT
+    exit "$scan_status"
     ;;
   dependencies)
     npm audit --audit-level=high --json > "$report_dir/npm-audit.json"

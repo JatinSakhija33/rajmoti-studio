@@ -1,0 +1,46 @@
+(node:4) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# (node:11) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:11) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: normalized membership has bounded indexed-direction APIs, immutable identities and event isolation
+ok 1 - normalized membership has bounded indexed-direction APIs, immutable identities and event isolation
+  ---
+  duration_ms: 3811.012611
+  type: 'test'
+  ...
+# Subtest: legacy NULL-source grant correction and archive preserve QR and originals
+ok 2 - legacy NULL-source grant correction and archive preserve QR and originals
+  ---
+  duration_ms: 2874.431019
+  type: 'test'
+  ...
+# Subtest: collection API validation bounds user input
+ok 3 - collection API validation bounds user input
+  ---
+  duration_ms: 2.586741
+  type: 'test'
+  ...
+# Subtest: source invitation corrections and privileged deletion revoke grants without authorizing later additions
+ok 4 - source invitation corrections and privileged deletion revoke grants without authorizing later additions
+  ---
+  duration_ms: 2410.774169
+  type: 'test'
+  ...
+# Subtest: create v3 persists customer metadata and preserves v2 caller compatibility
+ok 5 - create v3 persists customer metadata and preserves v2 caller compatibility
+  ---
+  duration_ms: 2913.770262
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12268.166562

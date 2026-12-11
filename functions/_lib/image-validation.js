@@ -6,12 +6,13 @@ const ascii = (bytes, start, length) => String.fromCharCode(...bytes.subarray(st
  * This rejects oversized headers and truncation. Derivatives additionally pass
  * through a real decoder below. Header inspection alone cannot validate pixels.
  */
-export function imageInfo(buffer, mime, maxPixels = 60_000_000) {
+export function imageInfo(buffer, mime, maxPixels = 60_000_000, streamInfo) {
   const b = new Uint8Array(buffer);
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const size = streamInfo?.size ?? b.length, ending = streamInfo?.tail ?? b;
   let width = 0, height = 0;
   if (mime === 'image/jpeg' && b[0] === 255 && b[1] === 216) {
-    if (b.length < 12 || b[b.length - 2] !== 255 || b[b.length - 1] !== 217) throw invalid();
+    if (b.length < 12 || ending[ending.length - 2] !== 255 || ending[ending.length - 1] !== 217) throw invalid();
     let offset = 2;
     while (offset + 4 <= b.length) {
       if (b[offset++] !== 255) throw invalid();
@@ -29,10 +30,10 @@ export function imageInfo(buffer, mime, maxPixels = 60_000_000) {
       offset += length;
     }
   } else if (mime === 'image/png' && [137,80,78,71,13,10,26,10].every((v,i) => b[i] === v)) {
-    if (b.length < 45 || view.getUint32(8) !== 13 || ascii(b,12,4) !== 'IHDR' || ascii(b,b.length-8,4) !== 'IEND') throw invalid();
+    if (b.length < 45 || view.getUint32(8) !== 13 || ascii(b,12,4) !== 'IHDR' || ascii(ending,ending.length-8,4) !== 'IEND') throw invalid();
     width = view.getUint32(16); height = view.getUint32(20);
   } else if (mime === 'image/webp' && ascii(b,0,4) === 'RIFF' && ascii(b,8,4) === 'WEBP') {
-    if (b.length < 30 || view.getUint32(4,true) + 8 !== b.length) throw invalid();
+    if (b.length < 30 || view.getUint32(4,true) + 8 !== size) throw invalid();
     const chunk = ascii(b,12,4);
     if (chunk === 'VP8X') {
       width = 1 + b[24] + (b[25]<<8) + (b[26]<<16);

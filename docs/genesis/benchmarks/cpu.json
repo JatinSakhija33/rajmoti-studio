@@ -1,0 +1,100 @@
+{
+  "classification": "REAL_CPU_SYNTHETIC_INPUT",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.13.5",
+  "network": "IPv4 and IPv6 socket creation denied by seccomp",
+  "telemetry": "disabled",
+  "physical_asus_laptop_tested": false,
+  "recognition_accuracy": null,
+  "photo_batches": [
+    {
+      "photos": 50,
+      "dimensions": [
+        1024,
+        768
+      ],
+      "seconds": 5.22395817000006,
+      "per_photo_p50_seconds": 0.09891688150014488,
+      "per_photo_p95_seconds": 0.16216433599993252,
+      "detector_candidates_on_synthetic_patterns": 0
+    },
+    {
+      "photos": 100,
+      "dimensions": [
+        1024,
+        768
+      ],
+      "seconds": 8.243194307000067,
+      "per_photo_p50_seconds": 0.07601057100009712,
+      "per_photo_p95_seconds": 0.1119111740003973,
+      "detector_candidates_on_synthetic_patterns": 0
+    },
+    {
+      "photos": 500,
+      "dimensions": [
+        1024,
+        768
+      ],
+      "seconds": 43.46977038899968,
+      "per_photo_p50_seconds": 0.0828301150002062,
+      "per_photo_p95_seconds": 0.11587353300001269,
+      "detector_candidates_on_synthetic_patterns": 0
+    }
+  ],
+  "embedding_batches": [
+    {
+      "aligned_synthetic_crops": 50,
+      "seconds": 15.542393737000566,
+      "p50_seconds": 0.311112138999988,
+      "p95_seconds": 0.3451388640000914
+    },
+    {
+      "aligned_synthetic_crops": 100,
+      "seconds": 31.989344501001142,
+      "p50_seconds": 0.31297381599983964,
+      "p95_seconds": 0.3710249269997803
+    },
+    {
+      "aligned_synthetic_crops": 500,
+      "seconds": 162.6638636649982,
+      "p50_seconds": 0.31667374799985737,
+      "p95_seconds": 0.39847206900003584
+    }
+  ],
+  "index_representations": [
+    {
+      "precision": "float32",
+      "faces": 1000,
+      "bytes": 2068327,
+      "search_seconds": 0.01812901299990699,
+      "synthetic_self_score": 1.0,
+      "recognition_accuracy": null,
+      "production_precision_approved": true
+    },
+    {
+      "precision": "float16",
+      "faces": 1000,
+      "bytes": 1044327,
+      "search_seconds": 0.01886203200001546,
+      "synthetic_self_score": 1.0,
+      "recognition_accuracy": null,
+      "production_precision_approved": false
+    },
+    {
+      "precision": "int8",
+      "faces": 1000,
+      "bytes": 532324,
+      "search_seconds": 0.019982349000201793,
+      "synthetic_self_score": 0.9987053871154785,
+      "recognition_accuracy": null,
+      "production_precision_approved": false
+    }
+  ],
+  "cold_model_load_seconds": 3.090469053000106,
+  "peak_rss_kib": 587512,
+  "versions": {
+    "opencv": "5.1.0",
+    "onnxruntime": "1.32.0",
+    "numpy": "2.3.5"
+  }
+}

@@ -44,9 +44,13 @@ function AuthPage() {
     setMode("signin");
     void supabase.auth.getSession().then(async ({ data }) => {
       if (data.session) {
-        await ensureStudioAdmin();
-        toast.success("Email confirmed. Opening the studio panel.");
-        navigate({ to: "/admin" });
+        try {
+          await ensureStudioAdmin();
+          toast.success("Email confirmed. Opening the studio panel.");
+          navigate({ to: "/admin" });
+        } catch {
+          toast.success("Email confirmed. Rajmoti staff access requires owner approval.");
+        }
       } else {
         toast.success("Email confirmed. Please sign in to open the studio panel.");
       }
@@ -72,9 +76,8 @@ function AuthPage() {
         });
         if (error) throw error;
         if (data.session) {
-          await ensureStudioAdmin();
-          toast.success("Account created. Admin access requires an owner-assigned role.");
-          navigate({ to: "/admin" });
+          setMode("signin");
+          toast.success("Account created. Rajmoti staff access requires verified email and owner approval.");
         } else {
           setMode("signin");
           toast.success("Account created. Check your email to confirm, then sign in here.");
@@ -126,7 +129,7 @@ function AuthPage() {
             {mode === "signin"
               ? "Sign in to manage the studio."
               : mode === "signup"
-                ? "For studio staff only."
+                ? "Rajmoti staff access requires verified email and owner approval."
                 : "We'll email you a reset link."}
           </p>
           <form onSubmit={onSubmit} className="space-y-5">
@@ -179,7 +182,7 @@ function AuthPage() {
                   Forgot password?
                 </button>
                 <button onClick={() => setMode("signup")} className="hover:text-gold block">
-                  Create studio account
+                  Create account
                 </button>
               </>
             )}

@@ -1,0 +1,20 @@
+{
+  "classification": "MOCKED_EXTERNAL_SERVICES",
+  "report": [
+    "Admin diagnostics show deferred configuration without simulated health or enabled controls",
+    "Existing admin page creates an empty event and permanent QR without storage, exports SVG and browser vector PDF",
+    "Printed URL opens holding page with no media or storage",
+    "Owner preview/download and approved many-to-many collection add/reverse/remove work through existing admin controls, preserving all27 originals",
+    "Local worker pairing downloads scoped quality-only config and revocation works through admin UI",
+    "390 px gallery uses paginated lazy previews and makes zero original download requests before user intent",
+    "On-demand download returns attachment through the authorized backend",
+    "Unsupported Web Share keeps ordinary Download available",
+    "Supported file sharing uses a fresh second tap and the authorized file",
+    "Multi-select streams an authorized ZIP through a native form download",
+    "Second cursor page adds the final three authorized assets without duplicates",
+    "Guest layout fits 320, 390 and 768 px",
+    "Same QR shows paused state and denies media",
+    "Archive/restore preserves QR and requires explicit republishing"
+  ],
+  "errors": []
+}

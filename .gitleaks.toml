@@ -1,0 +1,12 @@
+title = "Rajmoti Studio secret scanning"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+description = "Verified public Supabase publishable key for the selected website project"
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^sb_publishable_vfdQIjZz6FPaIFZRNPNxmA_Ss-YJ6mu$''']
+paths = ['''^(\.env\.example|src/lib/backend-project\.json)$''']

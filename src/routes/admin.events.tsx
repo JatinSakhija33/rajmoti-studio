@@ -4,6 +4,7 @@ import { Cloud, FolderOpen, Images, Plus, QrCode, ShieldCheck, Upload, Copy, Ext
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { planRecovery } from "@/lib/event-recovery";
+import { PrivateProviderEvents } from "@/components/admin/private-provider-events";
 import { EventVision } from "@/components/admin/event-vision";
 
 export const Route = createFileRoute("/admin/events")({
@@ -52,6 +53,10 @@ async function makePreview(file:File):Promise<Blob>{
   }finally{image.close();}
 }
 function EventGalleries(){
+  const [legacyOpen,setLegacyOpen]=useState(false);
+  return <div className="space-y-6"><PrivateProviderEvents/><details className="studio-panel" onToggle={event=>setLegacyOpen(event.currentTarget.open)}><summary className="cursor-pointer font-semibold">Existing archive compatibility</summary>{legacyOpen&&<LegacyEventGalleries/>}</details></div>;
+}
+function LegacyEventGalleries(){
   const [overview,setOverview]=useState<Overview|null>(null);
   const [eventId,setEventId]=useState("");
   const [collectionId,setCollectionId]=useState("");
@@ -116,7 +121,7 @@ function EventGalleries(){
   const field="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
   const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);setNotice("Copied.")}catch{setError("Clipboard unavailable. Select and copy the displayed text.")}};
   return <div className="max-w-6xl space-y-5">
-    <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow text-gold">Private delivery · Studio pilot</p><h1 className="font-display text-4xl">Event galleries</h1><p className="mt-2 text-sm text-muted-foreground">Archive originals on Google Drive. Share only approved collections with clients and attendees.</p></div><button className="studio-secondary" disabled={busy||checking} onClick={()=>void perform(async()=>{await refresh()})}><RefreshCw className="size-4"/>Refresh</button></header>
+    <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="eyebrow text-gold">Private delivery · Existing pilot</p><h2 className="font-display text-4xl">Existing event archive</h2><p className="mt-2 text-sm text-muted-foreground">Archive originals on Google Drive. Share only approved collections with clients and attendees.</p></div><button className="studio-secondary" disabled={busy||checking} onClick={()=>void perform(async()=>{await refresh()})}><RefreshCw className="size-4"/>Refresh</button></header>
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice&&<p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
     {checking?<p role="status">Checking event storage…</p>:<section className="studio-panel space-y-3">
