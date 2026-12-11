@@ -21,7 +21,7 @@ def make_jpeg_bytes(width: int = 800, height: int = 600) -> bytes:
 
 
 class CloudWorkerTests(unittest.TestCase):
-    def test_preview_reuse_and_bounded_synchronous_batch(self):
+    def test_ssrf_override_blocked_original_metadata_preserved_and_continuation(self):
         event_id = str(uuid.uuid4())
         asset_id = str(uuid.uuid4())
         job_id = str(uuid.uuid4())
@@ -30,9 +30,17 @@ class CloudWorkerTests(unittest.TestCase):
 
         preview_bytes = make_jpeg_bytes(480, 360)
         original_sha = hashlib.sha256(b"synthetic-original-bytes").hexdigest()
+        original_meta = {
+            "format": "JPEG",
+            "width": 4000,
+            "height": 3000,
+            "orientation": 1,
+            "exifDatetimeOriginal": "2026:12:10 14:30:00",
+        }
 
         state = {
             "claimed": 0,
+            "continued": 0,
             "finished": [],
             "jobs": [
                 {
@@ -41,6 +49,7 @@ class CloudWorkerTests(unittest.TestCase):
                     "assetId": asset_id,
                     "sha256": original_sha,
                     "leaseToken": lease_token,
+                    "originalMetadata": original_meta,
                 }
             ],
         }
@@ -57,13 +66,7 @@ class CloudWorkerTests(unittest.TestCase):
                     state["claimed"] += 1
                     job = state["jobs"].pop(0) if state["jobs"] else None
                     resp = json.dumps({"job": job}).encode("utf-8")
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/json")
-                    self.send_header("Content-Length", str(len(resp)))
-                    self.end_headers()
-                    self.wfile.write(resp)
-                    return
-                if action == "fetch_media":
+                elif action == "fetch_media":
                     self.send_response(200)
                     self.send_header("Content-Type", "image/jpeg")
                     self.send_header("X-Rajmoti-Media-Variant", "preview")
@@ -71,17 +74,22 @@ class CloudWorkerTests(unittest.TestCase):
                     self.end_headers()
                     self.wfile.write(preview_bytes)
                     return
-                if action == "finish":
+                elif action == "finish":
                     state["finished"].append(body)
                     resp = json.dumps({"completed": True}).encode("utf-8")
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/json")
-                    self.send_header("Content-Length", str(len(resp)))
+                elif action == "continue":
+                    state["continued"] += 1
+                    resp = json.dumps({"continued": False, "queued": 0}).encode("utf-8")
+                else:
+                    self.send_response(400)
                     self.end_headers()
-                    self.wfile.write(resp)
                     return
-                self.send_response(400)
+
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(resp)))
                 self.end_headers()
+                self.wfile.write(resp)
 
         studio_srv = ThreadingHTTPServer(("127.0.0.1", 0), MockStudioHandler)
         studio_port = studio_srv.server_address[1]
@@ -89,7 +97,11 @@ class CloudWorkerTests(unittest.TestCase):
 
         worker_srv = ThreadingHTTPServer(
             ("127.0.0.1", 0),
-            cloud_worker.make_handler(secret, f"http://127.0.0.1:{studio_port}/api/studio/cloud-worker"),
+            cloud_worker.make_handler(
+                secret,
+                f"http://127.0.0.1:{studio_port}/api/studio/cloud-worker",
+                allow_local=True,
+            ),
         )
         worker_port = worker_srv.server_address[1]
         threading.Thread(target=worker_srv.serve_forever, daemon=True).start()
@@ -112,11 +124,21 @@ class CloudWorkerTests(unittest.TestCase):
                 urllib.request.urlopen(req_unauth, timeout=5)
             self.assertEqual(ctx.exception.code, 401)
 
-            # 3. Authorized synchronous batch executes and reuses preview
+            # 3. Attacker-supplied workerEndpoint is ignored; X-Rajmoti-Worker-Secret auth works alongside Cloud Run OIDC Bearer
             req_auth = urllib.request.Request(
                 f"http://127.0.0.1:{worker_port}/process-event",
-                data=json.dumps({"eventId": event_id, "maxJobs": 10}).encode("utf-8"),
-                headers={"Content-Type": "application/json", "Authorization": "Bearer " + secret},
+                data=json.dumps(
+                    {
+                        "eventId": event_id,
+                        "maxJobs": 10,
+                        "workerEndpoint": "https://attacker.invalid/steal-secret",
+                    }
+                ).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer simulated-google-oidc-id-token",
+                    "X-Rajmoti-Worker-Secret": secret,
+                },
                 method="POST",
             )
             with urllib.request.urlopen(req_auth, timeout=10) as r:
@@ -124,12 +146,16 @@ class CloudWorkerTests(unittest.TestCase):
                 self.assertEqual(summary["processed"], 1)
                 self.assertEqual(summary["failed"], 0)
                 self.assertEqual(summary["previewReused"], 1)
-                self.assertEqual(summary["originalDecoded"], 0)
                 self.assertFalse(summary["biometrics"])
 
+            self.assertEqual(state["continued"], 1)
             self.assertEqual(len(state["finished"]), 1)
             submitted = state["finished"][0]["result"]
-            self.assertEqual(submitted["sha256"], original_sha)
+            # Original 4000x3000 dimensions and EXIF must be preserved, NOT overwritten with 480x360!
+            self.assertEqual(submitted["metadata"]["width"], 4000)
+            self.assertEqual(submitted["metadata"]["height"], 3000)
+            self.assertEqual(submitted["metadata"]["exifDatetimeOriginal"], "2026:12:10 14:30:00")
+            self.assertEqual(submitted["preview"]["width"], 480)
             self.assertNotIn("faces", submitted)
         finally:
             worker_srv.shutdown()

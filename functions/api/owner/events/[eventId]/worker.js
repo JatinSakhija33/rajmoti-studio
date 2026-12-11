@@ -7,6 +7,7 @@ import {
   deliveryError,
 } from "../../../../_lib/event-catalogue.js";
 import { ownerEvent, WORKER_PROTOCOL } from "../../../../_lib/event-worker.js";
+import { dispatchCloudProcessor } from "../../../../_lib/cloud-dispatch.js";
 export async function onRequestGet({ request, env, params }) {
   try {
     const { event, catalogue } = await ownerEvent(request, env, params.eventId);
@@ -72,23 +73,18 @@ export async function onRequestPost({ request, env, params }) {
     if (body.action === "dispatch_cloud") {
       if (!env.CLOUD_PROCESSOR_URL || !env.CLOUD_PROCESSOR_SECRET)
         throw deliveryError("Serverless cloud processor is not configured yet.", 503);
-      const target = new URL(env.CLOUD_PROCESSOR_URL);
-      if (target.protocol !== "https:")
-        throw deliveryError("Cloud processor must use HTTPS.", 503);
       const queued = await catalogue.rpc("event_enqueue_quality_v1", {
         p_event: event.id,
         p_limit: 500,
       });
-      const res = await fetch(target.origin + "/process-event", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + env.CLOUD_PROCESSOR_SECRET,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ eventId: event.id, reason: "manual_dispatch", biometrics: false }),
+      const dispatchState = await dispatchCloudProcessor(catalogue, env, event.id, {
+        reason: "manual_dispatch",
+        coalesce: false,
+        timeoutMs: 4000,
       });
-      if (!res.ok) throw deliveryError("Cloud processor returned HTTP " + res.status, 502);
-      return json({ dispatched: true, queued, biometrics: false });
+      if (dispatchState === "queued_dispatch_failed")
+        throw deliveryError("Cloud processor dispatch failed. Queued jobs remain safe.", 502);
+      return json({ dispatched: true, dispatchState, queued, biometrics: false });
     }
     if (body.action === "retry")
       return json({

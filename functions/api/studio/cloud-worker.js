@@ -6,8 +6,15 @@ import {
   deliveryError,
   requirePrivateGallery,
 } from "../../_lib/event-catalogue.js";
-import { safeMediaResult, LEASE_SECONDS, ensureCloudWorkerSession } from "../../_lib/event-worker.js";
+import {
+  safeMediaResult,
+  LEASE_SECONDS,
+  ensureCloudWorkerSession,
+} from "../../_lib/event-worker.js";
+import { dispatchCloudProcessor } from "../../_lib/cloud-dispatch.js";
 import { storageForLocation } from "../../_lib/storage-connections.js";
+
+const MAX_EVENT_CLOUD_JOBS = 5000;
 
 function constantTimeEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length || a.length < 32)
@@ -32,49 +39,94 @@ export async function onRequestPost({ request, env }) {
     const session = await ensureCloudWorkerSession(catalogue, eventId, secret);
 
     if (body.action === "claim") {
+      // Enforce cumulative per-event processing budget in the database.
+      const status = await catalogue.rpc("event_worker_status_v1", { p_event: eventId });
+      const totalProcessed = Number(status?.processing?.done || 0);
+      if (totalProcessed >= MAX_EVENT_CLOUD_JOBS) {
+        return json({ job: null, budgetExhausted: true, biometrics: false });
+      }
+
       const job = await catalogue.rpc("event_claim_worker_job_v1", {
         p_event: eventId,
         p_worker: session.id,
         p_seconds: LEASE_SECONDS,
       });
+      if (job?.assetId) {
+        const existingMeta = await catalogue
+          .request(
+            "event_analysis_results?" +
+              new URLSearchParams({
+                event_id: "eq." + eventId,
+                asset_id: "eq." + job.assetId,
+                select: "metadata",
+                limit: "1",
+              }),
+          )
+          .catch(() => []);
+        if (existingMeta[0]?.metadata?.width && existingMeta[0]?.metadata?.height) {
+          job.originalMetadata = existingMeta[0].metadata;
+        }
+      }
       return json({ job, biometrics: false });
+    }
+
+    if (body.action === "continue") {
+      const status = await catalogue.rpc("event_worker_status_v1", { p_event: eventId });
+      const queued = Number(status?.processing?.queued || 0);
+      const done = Number(status?.processing?.done || 0);
+      if (queued <= 0 || done >= MAX_EVENT_CLOUD_JOBS) {
+        return json({ continued: false, queued, done, biometrics: false });
+      }
+      const dispatchState = await dispatchCloudProcessor(catalogue, env, eventId, {
+        reason: "batch_continuation",
+        coalesce: false,
+        timeoutMs: 2500,
+      });
+      return json({
+        continued: dispatchState === "dispatched" || dispatchState === "queued_dispatch_pending",
+        dispatchState,
+        queued,
+        biometrics: false,
+      });
     }
 
     if (body.action === "fetch_media") {
       const assetId = uuid(body.assetId);
-      // Prefer already-validated thumbnail/preview derivative to avoid downloading 15MB+ originals.
-      const derivatives = await catalogue.request(
-        "event_media_derivatives?" +
-          new URLSearchParams({
-            event_id: "eq." + eventId,
-            asset_id: "eq." + assetId,
-            kind: "eq.thumbnail",
-            select: "id,mime,bytes",
-            order: "id.desc",
-            limit: "1",
-          }),
-      );
-      const derivative = derivatives[0] || null;
-
+      const preferPreview = body.preferPreview === true;
       let variant = "original";
       let location = null;
+      let derivative = null;
 
-      if (derivative) {
-        const previewLocs = await catalogue.request(
-          "event_asset_locations?" +
+      if (preferPreview) {
+        const derivatives = await catalogue.request(
+          "event_media_derivatives?" +
             new URLSearchParams({
               event_id: "eq." + eventId,
               asset_id: "eq." + assetId,
-              derivative_id: "eq." + derivative.id,
-              availability: "eq.verified",
-              select: "provider,object_id,connection_id,provider_version,verified_at",
-              order: "verified_at.desc",
+              kind: "eq.thumbnail",
+              select: "id,mime,bytes",
+              order: "id.desc",
               limit: "1",
             }),
         );
-        if (previewLocs[0]?.object_id) {
-          location = previewLocs[0];
-          variant = "preview";
+        derivative = derivatives[0] || null;
+        if (derivative) {
+          const previewLocs = await catalogue.request(
+            "event_asset_locations?" +
+              new URLSearchParams({
+                event_id: "eq." + eventId,
+                asset_id: "eq." + assetId,
+                derivative_id: "eq." + derivative.id,
+                availability: "eq.verified",
+                select: "provider,object_id,connection_id,provider_version,verified_at",
+                order: "verified_at.desc",
+                limit: "1",
+              }),
+          );
+          if (previewLocs[0]?.object_id) {
+            location = previewLocs[0];
+            variant = "preview";
+          }
         }
       }
 

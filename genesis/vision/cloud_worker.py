@@ -3,8 +3,9 @@
 Designed for Cloud Run request-based CPU allocation:
 - Executes bounded synchronous batches within the HTTP request lifecycle so CPU is
   never throttled before jobs are committed.
-- Reuses genesis/vision quality + preview pipelines with strict non-biometric limits.
-- Enforces constant-time bearer authentication, per-request batch caps, and thread limits.
+- Never accepts request-controlled workerEndpoint overrides (SSRF/secret-exfil prevention).
+- Authenticates via X-Rajmoti-Worker-Secret (preferred with Cloud Run IAM OIDC) or Bearer.
+- Renews job leases actively during processing and triggers durable continuation when queued jobs remain.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -32,12 +34,36 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from media_pipeline import RECIPE, process_bytes  # noqa: E402
 from PIL import Image, ImageOps, __version__ as PILLOW_VERSION  # noqa: E402
-from quality import VERSION as QUALITY_VERSION, analyze_image  # noqa: E402
+from quality import MAX_PIXELS, VERSION as QUALITY_VERSION, analyze_image  # noqa: E402
 
 
 MAX_BATCH_CAP = int(os.environ.get("CLOUD_WORKER_MAX_BATCH", "25"))
 MAX_EVENT_BUDGET = int(os.environ.get("CLOUD_WORKER_EVENT_BUDGET", "5000"))
 MAX_CONCURRENCY = max(1, min(2, int(os.environ.get("CLOUD_WORKER_CONCURRENCY", "2"))))
+
+
+def validate_worker_endpoint(endpoint: str, allow_local: bool = False) -> str:
+    parsed = urllib.parse.urlsplit(endpoint)
+    is_prod = (
+        parsed.scheme == "https"
+        and parsed.hostname == "rajmotistudio.in"
+        and parsed.port in (None, 443)
+    )
+    is_local = (
+        allow_local
+        and parsed.scheme == "http"
+        and parsed.hostname in ("127.0.0.1", "localhost")
+    )
+    if (
+        not (is_prod or is_local)
+        or parsed.path != "/api/studio/cloud-worker"
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("Trusted immutable CLOUD_WORKER_ENDPOINT required")
+    return endpoint
 
 
 def _json_response(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> None:
@@ -50,17 +76,34 @@ def _json_response(handler: BaseHTTPRequestHandler, status: int, payload: dict) 
     handler.wfile.write(body)
 
 
-def _authorized(header_value: str | None, secret: str) -> bool:
-    if not secret or not header_value or not header_value.startswith("Bearer "):
+def _authorized(headers, secret: str) -> bool:
+    if not secret:
         return False
-    token = header_value[len("Bearer ") :]
-    return hmac.compare_digest(token.encode("utf-8"), secret.encode("utf-8"))
+    header_secret = headers.get("X-Rajmoti-Worker-Secret")
+    if header_secret and hmac.compare_digest(header_secret.encode("utf-8"), secret.encode("utf-8")):
+        return True
+    auth_header = headers.get("Authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header[len("Bearer ") :]
+        return hmac.compare_digest(token.encode("utf-8"), secret.encode("utf-8"))
+    return False
 
 
-def analyze_preview_bytes(preview_bytes: bytes, original_sha256: str) -> dict:
-    """Reuse an already-validated 480px preview for fast CPU-only quality analysis."""
+def analyze_preview_bytes(
+    preview_bytes: bytes,
+    original_sha256: str,
+    original_metadata: dict | None = None,
+) -> dict:
+    """Analyze a validated 480px preview only when original dimensions/EXIF are already preserved."""
     if not 0 < len(preview_bytes) <= 300 * 1024:
         raise ValueError("Invalid preview byte budget")
+    if not original_metadata or not all(
+        k in original_metadata for k in ("format", "width", "height", "orientation")
+    ):
+        raise ValueError("Original metadata required before using preview-only analysis")
+    if original_metadata["width"] * original_metadata["height"] > MAX_PIXELS:
+        raise ValueError("Original pixel budget exceeded")
+
     with Image.open(io.BytesIO(preview_bytes)) as img:
         if img.format not in ("JPEG", "PNG", "WEBP"):
             raise ValueError("Unsupported preview format")
@@ -72,12 +115,7 @@ def analyze_preview_bytes(preview_bytes: bytes, original_sha256: str) -> dict:
             "metricsSchema": QUALITY_VERSION,
             "sha256": original_sha256,
             "metrics": metrics,
-            "metadata": {
-                "format": img.format,
-                "width": rgb.width,
-                "height": rgb.height,
-                "orientation": 1,
-            },
+            "metadata": original_metadata,
             "preview": {
                 "recipe": "genesis-preview-jpeg-480-v1",
                 "sha256": hashlib.sha256(preview_bytes).hexdigest(),
@@ -118,9 +156,16 @@ def _api_post(endpoint: str, secret: str, payload: dict, timeout: int = 30) -> t
         return err.code, data
 
 
-def _fetch_media(endpoint: str, secret: str, event_id: str, asset_id: str) -> tuple[bytes, str]:
+def _fetch_media(
+    endpoint: str, secret: str, event_id: str, asset_id: str, prefer_preview: bool
+) -> tuple[bytes, str]:
     body = json.dumps(
-        {"eventId": event_id, "action": "fetch_media", "assetId": asset_id},
+        {
+            "eventId": event_id,
+            "action": "fetch_media",
+            "assetId": asset_id,
+            "preferPreview": prefer_preview,
+        },
         separators=(",", ":"),
     ).encode("utf-8")
     req = urllib.request.Request(
@@ -137,13 +182,90 @@ def _fetch_media(endpoint: str, secret: str, event_id: str, asset_id: str) -> tu
         return resp.read(25 * 1024 * 1024 + 1), variant
 
 
+def _process_single_job(
+    endpoint: str, processor_secret: str, event_id: str, job: dict, out_path: Path
+) -> tuple[bool, bool]:
+    """Process one claimed job with active 30s lease renewal. Returns (succeeded, preview_reused)."""
+    job_id = job["id"]
+    lease_token = job["leaseToken"]
+    asset_id = job["assetId"]
+    expected_sha = job["sha256"]
+    original_meta = job.get("originalMetadata")
+
+    stopped = threading.Event()
+    lease_lost: list[str] = []
+
+    def renew_lease() -> None:
+        while not stopped.wait(30):
+            status, _ = _api_post(
+                endpoint,
+                processor_secret,
+                {
+                    "eventId": event_id,
+                    "action": "heartbeat",
+                    "jobId": job_id,
+                    "leaseToken": lease_token,
+                },
+            )
+            if status != 200:
+                lease_lost.append(f"Heartbeat rejected ({status})")
+                return
+
+    hb_thread = threading.Thread(target=renew_lease, daemon=True)
+    hb_thread.start()
+    try:
+        prefer_preview = bool(original_meta)
+        media_bytes, variant = _fetch_media(
+            endpoint, processor_secret, event_id, asset_id, prefer_preview=prefer_preview
+        )
+        preview_reused = False
+        if variant == "preview" and original_meta:
+            result = analyze_preview_bytes(media_bytes, expected_sha, original_meta)
+            preview_reused = True
+        else:
+            result = process_bytes(media_bytes, out_path, expected_sha256=expected_sha)
+
+        if lease_lost:
+            return False, False
+
+        result["eventId"] = event_id
+        result["assetId"] = asset_id
+        fin_status, fin_body = _api_post(
+            endpoint,
+            processor_secret,
+            {
+                "eventId": event_id,
+                "action": "finish",
+                "jobId": job_id,
+                "leaseToken": lease_token,
+                "result": result,
+            },
+        )
+        return (fin_status == 200 and bool(fin_body.get("completed"))), preview_reused
+    except Exception:
+        _api_post(
+            endpoint,
+            processor_secret,
+            {
+                "eventId": event_id,
+                "action": "fail",
+                "jobId": job_id,
+                "leaseToken": lease_token,
+            },
+        )
+        return False, False
+    finally:
+        stopped.set()
+        hb_thread.join(timeout=2)
+
+
 def run_bounded_batch(
     event_id: str,
     worker_endpoint: str,
     processor_secret: str,
     max_jobs: int = 25,
 ) -> dict:
-    """Execute a bounded synchronous batch of non-biometric quality jobs."""
+    """Execute a bounded synchronous batch and trigger durable continuation if jobs remain."""
     uuid.UUID(event_id)
     capped = max(1, min(max_jobs, MAX_BATCH_CAP, MAX_EVENT_BUDGET))
     started = time.perf_counter()
@@ -151,7 +273,7 @@ def run_bounded_batch(
     failed = 0
     preview_reused = 0
     original_decoded = 0
-    remaining_hint = False
+    more_may_remain = False
 
     with tempfile.TemporaryDirectory(prefix="rajmoti-cloud-") as tmpdir:
         for index in range(capped):
@@ -167,53 +289,35 @@ def run_bounded_batch(
             if not job:
                 break
 
-            job_id = job["id"]
-            lease_token = job["leaseToken"]
-            asset_id = job["assetId"]
-            expected_sha = job["sha256"]
-            try:
-                media_bytes, variant = _fetch_media(
-                    worker_endpoint, processor_secret, event_id, asset_id
-                )
-                if variant == "preview":
-                    result = analyze_preview_bytes(media_bytes, expected_sha)
+            ok, reused = _process_single_job(
+                worker_endpoint,
+                processor_secret,
+                event_id,
+                job,
+                Path(tmpdir) / f"{job['assetId']}-{index}.jpg",
+            )
+            if ok:
+                processed += 1
+                if reused:
                     preview_reused += 1
                 else:
-                    out_path = Path(tmpdir) / f"{asset_id}-{index}.jpg"
-                    result = process_bytes(media_bytes, out_path, expected_sha256=expected_sha)
                     original_decoded += 1
-
-                result["eventId"] = event_id
-                result["assetId"] = asset_id
-                fin_status, fin_body = _api_post(
-                    worker_endpoint,
-                    processor_secret,
-                    {
-                        "eventId": event_id,
-                        "action": "finish",
-                        "jobId": job_id,
-                        "leaseToken": lease_token,
-                        "result": result,
-                    },
-                )
-                if fin_status == 200 and fin_body.get("completed"):
-                    processed += 1
-                else:
-                    failed += 1
-            except Exception:
+            else:
                 failed += 1
-                _api_post(
-                    worker_endpoint,
-                    processor_secret,
-                    {
-                        "eventId": event_id,
-                        "action": "fail",
-                        "jobId": job_id,
-                        "leaseToken": lease_token,
-                    },
-                )
         else:
-            remaining_hint = True
+            more_may_remain = True
+
+    # Ask the server to check for any remaining/newly-arrived queued jobs and continue durably.
+    continuation_dispatched = False
+    if more_may_remain or processed > 0:
+        cont_status, cont_body = _api_post(
+            worker_endpoint,
+            processor_secret,
+            {"eventId": event_id, "action": "continue"},
+            timeout=10,
+        )
+        if cont_status == 200 and cont_body.get("continued"):
+            continuation_dispatched = True
 
     return {
         "eventId": event_id,
@@ -221,13 +325,15 @@ def run_bounded_batch(
         "failed": failed,
         "previewReused": preview_reused,
         "originalDecoded": original_decoded,
-        "moreMayRemain": remaining_hint,
+        "moreMayRemain": more_may_remain,
+        "continuationDispatched": continuation_dispatched,
         "biometrics": False,
         "seconds": round(time.perf_counter() - started, 4),
     }
 
 
-def make_handler(processor_secret: str, default_endpoint: str):
+def make_handler(processor_secret: str, trusted_endpoint: str, allow_local: bool = False):
+    immutable_endpoint = validate_worker_endpoint(trusted_endpoint, allow_local=allow_local)
     in_flight_events: set[str] = set()
     lock = threading.Lock()
 
@@ -255,7 +361,7 @@ def make_handler(processor_secret: str, default_endpoint: str):
             if self.path != "/process-event":
                 _json_response(self, 404, {"error": "Not found"})
                 return
-            if not _authorized(self.headers.get("Authorization"), processor_secret):
+            if not _authorized(self.headers, processor_secret):
                 _json_response(self, 401, {"error": "Unauthorized"})
                 return
             try:
@@ -266,10 +372,6 @@ def make_handler(processor_secret: str, default_endpoint: str):
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
                 event_id = str(uuid.UUID(str(body.get("eventId", ""))))
                 max_jobs = int(body.get("maxJobs", MAX_BATCH_CAP))
-                endpoint = body.get("workerEndpoint") or default_endpoint
-                if not endpoint:
-                    _json_response(self, 503, {"error": "CLOUD_WORKER_ENDPOINT not configured"})
-                    return
             except Exception:
                 _json_response(self, 400, {"error": "Invalid event payload"})
                 return
@@ -285,7 +387,10 @@ def make_handler(processor_secret: str, default_endpoint: str):
                 in_flight_events.add(event_id)
 
             try:
-                summary = run_bounded_batch(event_id, endpoint, processor_secret, max_jobs=max_jobs)
+                # Always use the immutable server-configured endpoint; never accept request overrides.
+                summary = run_bounded_batch(
+                    event_id, immutable_endpoint, processor_secret, max_jobs=max_jobs
+                )
                 _json_response(self, 200, summary)
             finally:
                 with lock:
@@ -297,8 +402,13 @@ def make_handler(processor_secret: str, default_endpoint: str):
 def main() -> None:
     port = int(os.environ.get("PORT", "8080"))
     secret = os.environ.get("CLOUD_PROCESSOR_SECRET", "")
-    endpoint = os.environ.get("CLOUD_WORKER_ENDPOINT", "https://rajmotistudio.in/api/studio/cloud-worker")
-    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(secret, endpoint))
+    endpoint = os.environ.get(
+        "CLOUD_WORKER_ENDPOINT", "https://rajmotistudio.in/api/studio/cloud-worker"
+    )
+    allow_local = os.environ.get("CLOUD_WORKER_ALLOW_LOCAL") == "1"
+    server = ThreadingHTTPServer(
+        ("0.0.0.0", port), make_handler(secret, endpoint, allow_local=allow_local)
+    )
     print(f"Rajmoti Cloud Worker listening on 0.0.0.0:{port} (biometrics=False)", flush=True)
     server.serve_forever()
 

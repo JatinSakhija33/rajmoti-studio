@@ -187,17 +187,31 @@ test("cloud worker authenticates, reuses validated preview, handles concurrent w
     assert.ok(j1 && j2);
     assert.notEqual(j1.id, j2.id);
 
-    // 5. Fetch media reuses preview derivative
+    // 5. Fetch media supports preferPreview=true (thumbnail) and preferPreview=false (original)
     const mediaRes = await cloudWorker.onRequestPost({
       request: new Request("https://gallery.test/api/studio/cloud-worker", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + cloudSecret },
-        body: JSON.stringify({ eventId, action: "fetch_media", assetId: j1.assetId }),
+        body: JSON.stringify({ eventId, action: "fetch_media", assetId: j1.assetId, preferPreview: true }),
       }),
       env,
     });
     assert.equal(mediaRes.status, 200);
     assert.equal(mediaRes.headers.get("X-Rajmoti-Media-Variant"), "preview");
+
+    // 5b. Continuation endpoint checks queued count (catches newly arrived photos) and dispatches next batch
+    const contRes = await cloudWorker.onRequestPost({
+      request: new Request("https://gallery.test/api/studio/cloud-worker", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + cloudSecret },
+        body: JSON.stringify({ eventId, action: "continue" }),
+      }),
+      env,
+    });
+    assert.equal(contRes.status, 200);
+    const contBody = await contRes.json();
+    assert.equal(contBody.continued, true);
+    assert.ok(contBody.queued >= 8);
 
     // 6. Scale benchmark: 100, 1,000, and 5,000 synthetic assets enqueued & retrieved via indexed collections
     const scaleStats = {};

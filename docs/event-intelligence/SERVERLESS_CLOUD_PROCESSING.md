@@ -46,15 +46,21 @@ Process verified event photographs automatically (quality scoring, dHash duplica
 
 ---
 
-## 4. Reproducible Cloud Run Deployment Commands (Owner Approval Required Before Billing)
+## 4. Reproducible Cloud Run Deployment Commands (Artifact Registry — Owner Approval Required)
 
 ```bash
-# Build & push container (after owner links Cloud Billing / claims Google AI Pro credits)
-gcloud builds submit genesis/vision --tag gcr.io/<PROJECT_ID>/rajmoti-cloud-worker
+# 1. Create Artifact Registry repository (replaces deprecated gcr.io)
+gcloud artifacts repositories create rajmoti \
+  --repository-format=docker \
+  --location=asia-south1
 
-# Deploy with strict CPU/concurrency/cost caps (min-instances=0 -> $0 idle)
+# 2. Build & push container (after owner links Cloud Billing / claims Google AI Pro credits)
+gcloud builds submit genesis/vision \
+  --tag asia-south1-docker.pkg.dev/<PROJECT_ID>/rajmoti/rajmoti-cloud-worker:latest
+
+# 3. Deploy with strict CPU/concurrency/cost caps (min-instances=0 -> $0 idle, IAM-authenticated)
 gcloud run deploy rajmoti-cloud-worker \
-  --image gcr.io/<PROJECT_ID>/rajmoti-cloud-worker \
+  --image asia-south1-docker.pkg.dev/<PROJECT_ID>/rajmoti/rajmoti-cloud-worker:latest \
   --region asia-south1 \
   --cpu 1 --memory 512Mi \
   --min-instances 0 --max-instances 2 \
@@ -63,4 +69,4 @@ gcloud run deploy rajmoti-cloud-worker \
   --set-env-vars CLOUD_WORKER_MAX_BATCH=25,CLOUD_WORKER_EVENT_BUDGET=5000 \
   --set-secrets CLOUD_PROCESSOR_SECRET=CLOUD_PROCESSOR_SECRET:latest
 ```
-Then set `CLOUD_PROCESSOR_URL` and `CLOUD_PROCESSOR_SECRET` in Cloudflare Pages Production variables.
+Then set `CLOUD_PROCESSOR_URL`, `CLOUD_PROCESSOR_SECRET`, `CLOUD_PROCESSOR_SA_EMAIL`, and `CLOUD_PROCESSOR_SA_KEY` in Cloudflare Pages Production variables so Cloudflare mints Google OIDC ID tokens for `--no-allow-unauthenticated` alongside `X-Rajmoti-Worker-Secret`.
