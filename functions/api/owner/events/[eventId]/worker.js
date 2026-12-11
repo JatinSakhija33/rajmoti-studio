@@ -25,6 +25,7 @@ export async function onRequestGet({ request, env, params }) {
     return json({
       mode: "quality-only",
       biometrics: false,
+      cloudProcessorConfigured: Boolean(env.CLOUD_PROCESSOR_URL && env.CLOUD_PROCESSOR_SECRET),
       processing: status.processing,
       worker: {
         connected: Boolean(
@@ -66,8 +67,29 @@ export async function onRequestPost({ request, env, params }) {
       );
       return json({ revoked: true });
     }
-    if (!["pair", "enqueue", "retry"].includes(body.action) || event.lifecycle === "archived")
+    if (!["pair", "enqueue", "retry", "dispatch_cloud"].includes(body.action) || event.lifecycle === "archived")
       throw deliveryError("Restore the event before starting local processing", 409);
+    if (body.action === "dispatch_cloud") {
+      if (!env.CLOUD_PROCESSOR_URL || !env.CLOUD_PROCESSOR_SECRET)
+        throw deliveryError("Serverless cloud processor is not configured yet.", 503);
+      const target = new URL(env.CLOUD_PROCESSOR_URL);
+      if (target.protocol !== "https:")
+        throw deliveryError("Cloud processor must use HTTPS.", 503);
+      const queued = await catalogue.rpc("event_enqueue_quality_v1", {
+        p_event: event.id,
+        p_limit: 500,
+      });
+      const res = await fetch(target.origin + "/process-event", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + env.CLOUD_PROCESSOR_SECRET,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ eventId: event.id, reason: "manual_dispatch", biometrics: false }),
+      });
+      if (!res.ok) throw deliveryError("Cloud processor returned HTTP " + res.status, 502);
+      return json({ dispatched: true, queued, biometrics: false });
+    }
     if (body.action === "retry")
       return json({
         queued: await catalogue.rpc("event_retry_quality_v1", { p_event: event.id, p_limit: 500 }),

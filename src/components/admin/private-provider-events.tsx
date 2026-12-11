@@ -179,7 +179,13 @@ export function PrivateProviderEvents() {
       enabled?: boolean;
       providers: Record<string, { canConnect: boolean; missing: string[]; callbackPath?: string | null }>;
       checks?: {
-        databaseSchema?: { ready: boolean; checked: boolean; missingTables: string[]; error?: string | null };
+        databaseSchema?: {
+          ready: boolean;
+          status?: "ready" | "outdated_schema" | "unavailable" | "not_checked";
+          checked: boolean;
+          missingTables: string[];
+          error?: string | null;
+        };
         serverCatalogue?: { ready: boolean; missingEnv: string[] };
         featureFlag?: { ready: boolean; envVar: string };
         encryption?: { ready: boolean; version: string; envVar: string };
@@ -513,9 +519,13 @@ export function PrivateProviderEvents() {
                   ready: readiness.privateDelivery.checks.databaseSchema?.ready ?? false,
                   detail: readiness.privateDelivery.checks.databaseSchema?.ready
                     ? "All 7 event tables verified"
-                    : readiness.privateDelivery.checks.databaseSchema?.missingTables?.length
-                      ? "Missing: " + readiness.privateDelivery.checks.databaseSchema.missingTables.slice(0, 3).join(", ")
-                      : "Apply Dec 11 migrations",
+                    : readiness.privateDelivery.checks.databaseSchema?.status === "not_checked"
+                      ? "Awaiting server catalogue credentials"
+                      : readiness.privateDelivery.checks.databaseSchema?.status === "unavailable"
+                        ? readiness.privateDelivery.checks.databaseSchema?.error || "Database unreachable or auth failed"
+                        : readiness.privateDelivery.checks.databaseSchema?.missingTables?.length
+                          ? "Outdated schema — missing: " + readiness.privateDelivery.checks.databaseSchema.missingTables.slice(0, 3).join(", ")
+                          : "Apply Dec 11 migrations",
                 },
                 {
                   label: "Server catalogue credentials",

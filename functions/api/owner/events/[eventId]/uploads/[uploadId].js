@@ -109,7 +109,7 @@ export async function onRequestPut({ request, env, params }) {
     return privateFailure(error);
   }
 }
-export async function onRequestPost({ request, env, params }) {
+export async function onRequestPost({ request, env, params, waitUntil }) {
   try {
     assertOrigin(request);
     const upload = await ownerUpload(request, env, params.eventId, params.uploadId);
@@ -151,7 +151,42 @@ export async function onRequestPost({ request, env, params }) {
           p_lease: lease,
         },
       );
-      return json({ assetId, state: "verified", publication: "unreviewed" }, 201);
+
+      // Ensure persistent quality processing job exists and trigger cloud CPU worker if configured.
+      let processingState = "queued";
+      await upload.catalogue
+        .rpc("event_enqueue_quality_v1", { p_event: params.eventId, p_limit: 500 })
+        .catch(() => {});
+
+      if (env.CLOUD_PROCESSOR_URL && env.CLOUD_PROCESSOR_SECRET) {
+        try {
+          const target = new URL(env.CLOUD_PROCESSOR_URL);
+          if (target.protocol === "https:") {
+            const wake = fetch(target.origin + "/process-event", {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer " + env.CLOUD_PROCESSOR_SECRET,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                eventId: params.eventId,
+                assetId,
+                reason: "verified_upload",
+                biometrics: false,
+              }),
+            }).catch(() => {});
+            if (typeof waitUntil === "function") waitUntil(wake);
+            processingState = "cloud_dispatched";
+          }
+        } catch {
+          /* Leave job persistently queued in PostgreSQL for retry or worker claim. */
+        }
+      }
+
+      return json(
+        { assetId, state: "verified", publication: "unreviewed", processing: processingState },
+        201,
+      );
     });
   } catch (error) {
     return privateFailure(error);

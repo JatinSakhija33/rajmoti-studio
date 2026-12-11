@@ -12,7 +12,14 @@ const REQUIRED_SCHEMA_TABLES = [
 
 async function probeDatabaseSchema(backendUrl, serviceRoleKey) {
   if (!backendUrl || !serviceRoleKey) {
-    return { ready: false, checked: false, missingTables: [...REQUIRED_SCHEMA_TABLES], activeWorkers: 0, error: "Server catalogue credentials missing" };
+    return {
+      ready: false,
+      status: "not_checked",
+      checked: false,
+      missingTables: [...REQUIRED_SCHEMA_TABLES],
+      activeWorkers: 0,
+      error: "Server catalogue credentials missing",
+    };
   }
 
   const headers = {
@@ -23,6 +30,7 @@ async function probeDatabaseSchema(backendUrl, serviceRoleKey) {
 
   const missingTables = [];
   let probeError = null;
+  let unavailable = false;
 
   await Promise.all(
     REQUIRED_SCHEMA_TABLES.map(async (table) => {
@@ -32,13 +40,18 @@ async function probeDatabaseSchema(backendUrl, serviceRoleKey) {
           headers,
         });
         if (!res.ok) {
-          missingTables.push(table);
-          if (res.status === 401 || res.status === 403) {
-            probeError = "Supabase service role authentication failed";
+          if (res.status === 404) {
+            missingTables.push(table);
+          } else {
+            unavailable = true;
+            probeError =
+              res.status === 401 || res.status === 403
+                ? "Supabase service role authentication failed"
+                : "Database schema probe returned HTTP " + res.status;
           }
         }
       } catch {
-        missingTables.push(table);
+        unavailable = true;
         probeError = "Database schema probe unreachable";
       }
     }),
@@ -48,7 +61,7 @@ async function probeDatabaseSchema(backendUrl, serviceRoleKey) {
   let workerTableReady = false;
   try {
     const workerRes = await fetch(
-      `${backendUrl}/rest/v1/event_worker_sessions?select=id,last_heartbeat_at&order=last_heartbeat_at.desc&limit=10`,
+      `${backendUrl}/rest/v1/event_worker_sessions?select=id,last_seen_at&order=last_seen_at.desc&limit=10`,
       { method: "GET", headers },
     );
     if (workerRes.ok) {
@@ -57,18 +70,30 @@ async function probeDatabaseSchema(backendUrl, serviceRoleKey) {
       if (Array.isArray(rows)) {
         const cutoff = Date.now() - 5 * 60 * 1000;
         activeWorkers = rows.filter(
-          (r) => r.last_heartbeat_at && Date.parse(r.last_heartbeat_at) >= cutoff,
+          (r) => r.last_seen_at && Date.parse(r.last_seen_at) >= cutoff,
         ).length;
       }
-    } else {
+    } else if (workerRes.status === 404) {
       missingTables.push("event_worker_sessions");
+    } else {
+      unavailable = true;
+      probeError = probeError || "Worker session table probe failed";
     }
   } catch {
-    missingTables.push("event_worker_sessions");
+    unavailable = true;
+    probeError = probeError || "Database schema probe unreachable";
   }
 
+  const ready = missingTables.length === 0 && workerTableReady && !unavailable && !probeError;
+  const status = ready
+    ? "ready"
+    : unavailable
+      ? "unavailable"
+      : "outdated_schema";
+
   return {
-    ready: missingTables.length === 0 && workerTableReady && !probeError,
+    ready,
+    status,
     checked: true,
     missingTables,
     activeWorkers,
@@ -160,6 +185,7 @@ export async function onRequestGet({ request, env }) {
       checks: {
         databaseSchema: {
           ready: schemaProbe.ready,
+          status: schemaProbe.status,
           checked: schemaProbe.checked,
           missingTables: schemaProbe.missingTables,
           error: schemaProbe.error,

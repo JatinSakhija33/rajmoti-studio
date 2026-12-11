@@ -120,8 +120,25 @@ test("database schema readiness probe fails closed when required event tables ar
     assert.equal(response.status, 200);
     assert.equal(status.privateDelivery.enabled, false);
     assert.equal(status.privateDelivery.checks.databaseSchema.ready, false);
+    assert.equal(status.privateDelivery.checks.databaseSchema.status, "outdated_schema");
     assert.equal(status.privateDelivery.checks.databaseSchema.missingTables.includes("event_collections"), true);
     assert.equal(status.privateDelivery.providers.drive.canConnect, false);
+
+    // Also verify unavailable DB (503) is distinguished from outdated_schema (404)
+    globalThis.fetch = async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.includes("/rest/v1/event_") || url.includes("/rest/v1/storage_connections")) {
+        return new Response("Service Unavailable", { status: 503 });
+      }
+      return baseFetch(input, init);
+    };
+    const unavailableRes = await onRequestGet({
+      request: request("/api/owner/connections", null, true, "GET"),
+      env,
+    });
+    const unavailableStatus = await unavailableRes.json();
+    assert.equal(unavailableStatus.privateDelivery.checks.databaseSchema.ready, false);
+    assert.equal(unavailableStatus.privateDelivery.checks.databaseSchema.status, "unavailable");
   } finally {
     restore();
     database.close();
