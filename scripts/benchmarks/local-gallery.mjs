@@ -18,7 +18,7 @@ const report = {
 const p95 = (values) => [...values].sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1];
 try {
   const event = await f.event(),
-    { assets, connection } = await f.approvedAssets(event.id, 24);
+    { assets, connection } = await f.approvedAssets(event.id, 24, syntheticJpeg.length);
   await role(f.db, "postgres");
   const encrypted = await sealTokens(f.env, "drive:" + connection, {
     access_token: "synthetic-provider-token",
@@ -28,14 +28,6 @@ try {
     "update public.storage_connections set encrypted_tokens=$1,token_expires_at=now()+interval '1 hour' where id=$2",
     [JSON.stringify(encrypted), connection],
   );
-  await f.db.query("update public.event_media_assets set bytes=$1 where event_id=$2", [
-    syntheticJpeg.length,
-    event.id,
-  ]);
-  await f.db.query("update public.event_media_derivatives set bytes=$1 where event_id=$2", [
-    syntheticJpeg.length,
-    event.id,
-  ]);
   for (const id of assets)
     for (const variant of ["original", "preview"])
       fixture.provider.files.set(variant + "-" + id, {

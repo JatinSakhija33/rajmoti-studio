@@ -39,19 +39,24 @@ try {
         refresh_token: "synthetic-refresh",
         user: {
           id: "00000000-0000-4000-8000-000000000001",
-          email: "rajmotistudio@gmail.com", email_confirmed_at: "2026-12-01T00:00:00Z",
+          email: "rajmotistudio@gmail.com",
+          email_confirmed_at: "2026-12-01T00:00:00Z",
           aud: "authenticated",
           role: "authenticated",
         },
       };
     else if (url.pathname === "/auth/v1/user")
-      data = { id: "00000000-0000-4000-8000-000000000001", email: "rajmotistudio@gmail.com", email_confirmed_at: "2026-12-01T00:00:00Z" };
+      data = {
+        id: "00000000-0000-4000-8000-000000000001",
+        email: "rajmotistudio@gmail.com",
+        email_confirmed_at: "2026-12-01T00:00:00Z",
+      };
     else if (url.pathname === "/rest/v1/rpc/has_role") data = true;
     else if (url.pathname.includes("/rpc/")) data = 0;
     return route.fulfill({ status: 200, headers, body: JSON.stringify(data) });
   });
   await page.goto(base + "/auth");
-  await page.getByLabel("Email", { exact: true }).fill("owner@example.invalid");
+  await page.getByLabel("Email", { exact: true }).fill("rajmotistudio@gmail.com");
   await page.getByLabel("Password", { exact: true }).fill("synthetic-browser-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/admin");
@@ -97,7 +102,7 @@ try {
   await guestPage.getByText(/photographs are on their way/).waitFor();
   assert.equal(await guestPage.locator("img").count(), 0);
   report.push("Printed URL opens holding page with no media or storage");
-  const { assets, connection } = await f.approvedAssets(event.id, 27);
+  const { assets, connection } = await f.approvedAssets(event.id, 27, syntheticJpeg.length);
   await role(f.db, "postgres");
   const tokens = await sealTokens(f.env, "drive:" + connection, {
     access_token: "synthetic-provider-token",
@@ -107,14 +112,6 @@ try {
     "update public.storage_connections set encrypted_tokens=$1,token_expires_at=now()+interval '1 hour' where id=$2",
     [JSON.stringify(tokens), connection],
   );
-  await f.db.query("update public.event_media_assets set bytes=$1 where event_id=$2", [
-    syntheticJpeg.length,
-    event.id,
-  ]);
-  await f.db.query("update public.event_media_derivatives set bytes=$1 where event_id=$2", [
-    syntheticJpeg.length,
-    event.id,
-  ]);
   for (const id of assets)
     for (const variant of ["original", "preview"])
       fixture.provider.files.set(variant + "-" + id, {
@@ -125,6 +122,81 @@ try {
         version: "1",
         content: syntheticJpeg,
       });
+  await workspace.getByRole("button", { name: "Review", exact: true }).click();
+  await workspace.getByRole("button", { name: "Refresh photographs", exact: true }).click();
+  await workspace.getByRole("button", { name: "Preview", exact: true }).first().waitFor();
+  await workspace.getByRole("button", { name: "Preview", exact: true }).first().click();
+  await workspace.getByRole("img", { name: "synthetic.jpg", exact: true }).waitFor();
+  await workspace.getByRole("button", { name: "Close preview", exact: true }).click();
+  const ownerDownloadEvent = page.waitForEvent("download");
+  await workspace.getByRole("button", { name: "Download", exact: true }).first().click();
+  const ownerDownload = await ownerDownloadEvent;
+  assert.equal(ownerDownload.suggestedFilename(), "synthetic.jpg");
+  await ownerDownload.saveAs(resolve(out, "owner-private-download.jpg"));
+  await workspace
+    .locator("label")
+    .filter({ hasText: "synthetic.jpg" })
+    .first()
+    .locator('input[type="checkbox"]')
+    .check();
+  await workspace.getByRole("button", { name: "Collections", exact: true }).click();
+  const groups = workspace.getByRole("region", { name: "Approved event collections" });
+  for (const name of ["Synthetic approved group A", "Synthetic approved group B"]) {
+    await groups.getByLabel("Collection name", { exact: true }).fill(name);
+    await groups.getByRole("button", { name: "Create collection", exact: true }).click();
+    await groups.getByText("No photographs associated yet.", { exact: true }).waitFor();
+    await groups.getByLabel("I approve these manual association changes.", { exact: true }).check();
+    const add = groups.getByRole("button", { name: /Add selected event photographs/ });
+    assert.match(await add.textContent(), /\(1\)/);
+    await add.click();
+    await groups.getByText("1 associations updated.", { exact: true }).waitFor();
+  }
+  await role(f.db, "postgres");
+  assert.equal(
+    (
+      await f.db.query(
+        "select count(*)::int as n from public.event_collection_assets where event_id=$1",
+        [event.id],
+      )
+    ).rows[0].n,
+    2,
+  );
+  assert.equal(
+    (
+      await f.db.query(
+        "select count(*)::int as n from public.event_media_assets where event_id=$1",
+        [event.id],
+      )
+    ).rows[0].n,
+    27,
+  );
+  await groups
+    .getByRole("button", { name: "Find collections for selected photograph", exact: true })
+    .click();
+  await groups.getByRole("list").getByText("Synthetic approved group A", { exact: true }).waitFor();
+  await groups.getByRole("list").getByText("Synthetic approved group B", { exact: true }).waitFor();
+  await groups.getByLabel("Remove association for synthetic.jpg", { exact: true }).check();
+  await groups.getByLabel("I approve these manual association changes.", { exact: true }).check();
+  await groups.getByRole("button", { name: "Remove selected associations", exact: true }).click();
+  await groups.getByText("No photographs associated yet.", { exact: true }).waitFor();
+  report.push(
+    "Owner preview/download and approved many-to-many collection add/reverse/remove work through existing admin controls, preserving all27 originals",
+  );
+  await workspace.getByRole("button", { name: "Processing", exact: true }).click();
+  const pairEvent = page.waitForEvent("download");
+  await workspace.getByRole("button", { name: "Connect local worker", exact: true }).click();
+  const paired = await pairEvent;
+  const pairConfig = JSON.parse(
+    await (await import("node:fs/promises")).readFile(await paired.path(), "utf8"),
+  );
+  assert.equal(pairConfig.mode, "quality-only");
+  assert.equal(pairConfig.biometrics, false);
+  assert.equal(pairConfig.eventId, event.id);
+  await workspace.getByRole("button", { name: "Revoke worker access", exact: true }).click();
+  await workspace.getByText("Worker access revoked.", { exact: true }).waitFor();
+  report.push(
+    "Local worker pairing downloads scoped quality-only config and revocation works through admin UI",
+  );
   await f.publish(event.id, assets, true);
   const invite = "c".repeat(64);
   await f.ownerRpc("event_issue_invitation_v2", {
@@ -143,7 +215,11 @@ try {
     .evaluate((image) => image.decode());
   assert.equal(await guestPage.locator(".photo").count(), 24);
   assert.equal(await guestPage.locator("img[loading=lazy]").count(), 24);
-  assert.equal(fixture.requests.filter((r) => r.path.endsWith("/download")).length, 0);
+  assert.equal(
+    fixture.requests.filter((r) => r.path.startsWith("/api/guest/") && r.path.endsWith("/download"))
+      .length,
+    0,
+  );
   assert.equal(
     await guestPage.evaluate(() => document.documentElement.scrollWidth > innerWidth),
     false,
@@ -218,12 +294,33 @@ try {
   await guestPage.getByText(/paused this gallery/).waitFor();
   assert.equal(await guestPage.locator("img").count(), 0);
   report.push("Same QR shows paused state and denies media");
+  await workspace.getByRole("button", { name: "Overview", exact: true }).click();
+  await workspace.getByRole("button", { name: "Refresh event", exact: true }).click();
+  await workspace.getByRole("button", { name: "Close & archive event", exact: true }).click();
+  await workspace.getByText("Event archived. Guest access is paused.", { exact: true }).waitFor();
+  await workspace.getByRole("button", { name: "Restore event", exact: true }).click();
+  await workspace
+    .getByText("Event restored. Review publication before sharing again.", { exact: true })
+    .waitFor();
+  await workspace.getByRole("button", { name: "Delivery & QR", exact: true }).click();
+  assert.equal(await workspace.getByLabel("Permanent event URL").inputValue(), publicUrl);
+  await role(f.db, "postgres");
+  const restored = (
+    await f.db.query("select publication_state from public.event_projects where id=$1", [event.id])
+  ).rows[0];
+  assert.equal(restored.publication_state, "paused");
+  report.push("Archive/restore preserves QR and requires explicit republishing");
+
   assert.deepEqual(errors, []);
   await writeFile(
     resolve(out, "report.json"),
     JSON.stringify({ classification: "MOCKED_EXTERNAL_SERVICES", report, errors }, null, 2),
   );
   console.log(JSON.stringify({ report, errors }, null, 2));
+} catch (error) {
+  console.error("BROWSER_FIXTURE_DIAGNOSTICS", JSON.stringify(f.diagnostics));
+  console.error("BROWSER_PAGE_ERRORS", JSON.stringify(errors));
+  throw error;
 } finally {
   await browser.close();
   await fixture.close();

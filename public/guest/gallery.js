@@ -30,15 +30,34 @@ favoriteControl.addEventListener("click", () => {
 });
 document.querySelector("#count").after(favoriteControl);
 const saveData = navigator.connection?.saveData === true;
+const previewQueue = [];
+let activePreviews = 0;
+function loadQueuedPreviews() {
+  while (activePreviews < (saveData ? 1 : 2) && previewQueue.length) {
+    const image = previewQueue.shift();
+    if (!image.isConnected) continue;
+    activePreviews++;
+    const complete = () => {
+      image.removeEventListener("load", complete);
+      image.removeEventListener("error", complete);
+      activePreviews--;
+      loadQueuedPreviews();
+    };
+    image.addEventListener("load", complete, { once: true });
+    image.addEventListener("error", complete, { once: true });
+    image.src = image.dataset.preview;
+  }
+}
 const previewObserver =
   "IntersectionObserver" in window
     ? new IntersectionObserver(
         (entries) => {
           for (const entry of entries)
             if (entry.isIntersecting) {
-              entry.target.src = entry.target.dataset.preview;
+              previewQueue.push(entry.target);
               previewObserver.unobserve(entry.target);
             }
+          loadQueuedPreviews();
         },
         { rootMargin: saveData ? "0px" : "160px" },
       )
@@ -346,7 +365,7 @@ if ("IntersectionObserver" in window) {
       )
         loadPage();
     },
-    { rootMargin: "250px" },
+    { rootMargin: saveData ? "0px" : "160px" },
   );
   observer.observe(document.querySelector("#sentinel"));
 }

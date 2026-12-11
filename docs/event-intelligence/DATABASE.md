@@ -42,7 +42,7 @@ Event create uses v3 to preserve customer/booking/due/notes metadata. Legacy thr
 
 ## Verification and recovery disclosure
 
-The original implementation passed five synthetic PostgreSQL/PGlite regression tests in 12.083 seconds before workspace maintenance removed all `/tmp`, including unpushed source commits and raw benchmark artifacts. The reviewed source and tests were reconstructed from retained conversation in a workspace-backed recovery branch. The reconstructed five-test suite was rerun and passed all five tests, zero failures or skips, in 12.268 seconds using Node22.24.0. Its retained raw output is `database-regression.tap`. The reconstructed standalone SQL contracts also passed on real PGlite after canonical and extension SQL. Fresh integrated native PostgreSQL17 CI remains the million-photo gate.
+The original implementation passed five synthetic PostgreSQL/PGlite regression tests in 12.083 seconds before workspace maintenance removed all `/tmp`, including unpushed source commits and raw benchmark artifacts. The reviewed source and tests were reconstructed from retained conversation in a workspace-backed recovery branch. The reconstructed five-test suite was rerun and passed all five tests, zero failures or skips, in 12.268 seconds using Node22.24.0. Its retained raw output is `database-regression.tap`. The reconstructed standalone SQL contracts also passed on real PGlite after canonical and extension SQL. The isolated native PostgreSQL17.12 million-photo run has now passed and its actual retained receipt is documented below. CI re-execution remains the automated release gate.
 
 The retained observations below describe executed pre-maintenance file-backed PGlite19 measurements. Their original raw JSON/plans were lost, so these numbers are retained observations and require new independently retained evidence before release performance claims.
 
@@ -67,3 +67,27 @@ python3 scripts/benchmarks/check-collection-receipt.py security-results/event-co
 Benchmark only an isolated disposable PostgreSQL17 database with sufficient disk. Validator requires actual 10k/100k/1m rows, two memberships/photo, association-index plans and bounded pages. Warm SQL timings establish neither mobile speed nor hosted free-tier capacity.
 
 Apply guarded canonical event/private delivery migrations before this extension, then storage and worker extensions. Apply the security allowlist before exposing owners. Shared test fixtures must avoid replaying older rehearsal definitions after promoted migrations. Root owns actual migration promotion and native CI evidence. No live schema changes, paid infrastructure or biometric activation occurred in this database workstream.
+
+## Benchmark authorization boundary
+
+The measured join is the owner metadata cursor query. Its fixture rows have approved `review_state`, and direct synthetic fixture memberships use the `publication` provenance default. No private provider references or guest grants are seeded for this benchmark. It measures relational lookup over approved metadata, with manual provenance and guest authorization separately exercised by regression contracts. Guest retrieval still checks the valid session, event/publication state, current approved photo state and per-photo grants. Ordinary owner retrieval may display a historical association after an asset is excluded, while guest delivery excludes it.
+
+Future native receipts additionally report whole database bytes, event processing job count and processing job relation bytes. These complement the three-relation lookup footprint. Actual worker ingestion triggers contribute queue growth and insertion time when installed.
+
+## Completed native PostgreSQL17 acceptance
+
+An isolated local PostgreSQL17.12 instance executed the actual additive migration sequence and SQL contracts before this benchmark. All three actual scales passed the receipt validator, including the one-million-photo scale. This fixture used 100 collections, two associations per photograph, approved review state and 37-byte synthetic filenames. Generated quality queue jobs were installed and contributed insertion work. The owner metadata join remains independent of provider/network delivery.
+
+| Photos | Associations | Newly inserted photos in stage | Insertion stage seconds | Warm forward SQL median ms | Reverse SQL median ms | Photo/collection/association tables and indexes bytes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10,000 | 20,000 | 10,000 | 2.659 | 0.125 | 0.073 | 13,484,032 |
+| 100,000 | 200,000 | 90,000 | 29.501 | 0.138 | 0.068 | 131,710,976 |
+| 1,000,000 | 2,000,000 | 900,000 | 339.576 | 0.135 | 0.074 | 1,320,624,128 |
+
+Insertion stages totalled 371.735 seconds for the synthetic million-photo metadata fixture. These are database insertion timings. Image transfer, decoding, local analysis completion and user-visible import-to-ready were outside this measurement. Seven warm EXPLAIN ANALYZE BUFFERS samples supplied SQL medians and retained plans, using the default planner. Appropriate association indexes are present in both directions.
+
+A separate post-run measurement observed the complete database at 1,721,579,187 bytes, including 1,000,000 queued processing jobs whose relation and indexes occupied 388,890,624 bytes. The complete database figure includes other relations and PostgreSQL catalog overhead. It excludes original/preview files on providers and external backups. These observed totals must accompany the smaller three-relation retrieval footprint.
+
+Validated raw query plans and per-sample timings are retained in `evidence/event-collections-native.json`. The separate whole-database and job receipt is `evidence/event-collections-full-footprint.json`. No new benchmark was run against live Supabase.
+
+The measured million-photo fixture exceeds Supabase Free's published 500 MB database allowance, even before adding private provider-reference and processed-analysis growth. This run establishes indexed retrieval at that scale on the disposable PostgreSQL instance. The existing free project cannot be promised capacity for this fixture. No paid upgrade or billing activation was performed. Supabase's published allowance was checked on 11 December 2026. [Official pricing](https://supabase.com/pricing)

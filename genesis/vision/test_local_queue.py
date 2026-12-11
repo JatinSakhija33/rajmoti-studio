@@ -103,6 +103,8 @@ class QueueTests(unittest.TestCase):
                 self.queue.source("linked.jpg")
         if os.name != "nt":
             self.assertEqual(self.queue.database.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(self.queue.database.parent.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(self.queue.previews.stat().st_mode & 0o777, 0o700)
 
     def test_perceptual_candidates_are_review_only_and_event_scoped(self):
         self.queue.enqueue(self.event, [self.asset])

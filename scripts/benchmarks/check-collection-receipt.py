@@ -40,7 +40,7 @@ def main():
     args.output.write_text(json.dumps(result, indent=2))
     for row in result["receipts"]:
         if row.get("stage") == "query":
-            print(json.dumps({"photos": row["photos"], "associations": row["associations"], "forwardMedianSqlMs": row["forward"]["medianSqlMs"], "reverseMedianSqlMs": row["reverse"]["medianSqlMs"], "totalMetadataBytes": sum(relation["totalBytes"] for relation in row["relations"])}))
+            print(json.dumps({"photos": row["photos"], "associations": row["associations"], "forwardMedianSqlMs": row["forward"]["medianSqlMs"], "reverseMedianSqlMs": row["reverse"]["medianSqlMs"], "totalMetadataBytes": sum(relation["totalBytes"] for relation in row["relations"]), "fullDatabaseBytes": row.get("fullDatabaseBytes"), "processingJobCount": row.get("processingJobCount"), "processingJobBytes": row.get("processingJobBytes")}))
 
 
 if __name__ == "__main__":

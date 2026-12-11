@@ -22,7 +22,7 @@ import { studioConnected, backendUrl } from "@/lib/backend-mode";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 type Provider = "drive" | "onedrive";
-type ProviderSetup = { canConnect: boolean; missing: string[] };
+type ProviderSetup = { canConnect: boolean; missing: string[]; callbackPath?: string | null };
 type OwnerConnections = {
   orders: "ready" | "binding-missing" | "unavailable";
   giftPhotoStorage: boolean;
@@ -193,7 +193,15 @@ export function ConnectionStatus() {
       setConnecting(null);
     }
   }
-  const callback = setup ? window.location.origin + "/api/storage/callback/" + setup : "";
+  const providerCallback = setup
+    ? cloud.data?.privateDelivery?.providers[setup]?.callbackPath
+    : undefined;
+  const callbackPath =
+    setup && providerCallback !== null
+      ? providerCallback ||
+        (setup === "drive" ? "/api/event-drive-callback" : "/api/storage/callback/onedrive")
+      : "";
+  const callback = callbackPath ? window.location.origin + callbackPath : "";
   const missing = setup
     ? cloud.data?.privateDelivery?.providers[setup]?.missing || [
         "Private gallery server configuration and schema validation",

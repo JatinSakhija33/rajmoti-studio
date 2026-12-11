@@ -862,6 +862,7 @@ export function PrivateProviderEvents() {
                 <label key={a.id} className="flex gap-2 text-sm">
                   <input
                     type="checkbox"
+                    aria-label={"Select photograph " + a.filename}
                     checked={chosen.includes(a.id)}
                     disabled={
                       archived ||

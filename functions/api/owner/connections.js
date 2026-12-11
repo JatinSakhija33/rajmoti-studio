@@ -1,4 +1,4 @@
-import { oauthConfiguration } from "../../_lib/storage-connections.js";
+import { oauthConfiguration, driveCallbackPath } from "../../_lib/storage-connections.js";
 import { failure, json, requireOwner } from "../../_lib/security.js";
 
 export async function onRequestGet({ request, env }) {
@@ -56,7 +56,13 @@ export async function onRequestGet({ request, env }) {
     if (!catalogueReady) missing.push("Server event catalogue configuration");
     if (!encryptionReady) missing.push("Server-only storage encryption key");
     if (!oauthReady) missing.push("Provider OAuth application configuration");
-    providers[provider] = { canConnect: missing.length === 0, missing };
+    let callbackPath = null;
+    try {
+      callbackPath = provider === "drive" ? driveCallbackPath(env) : "/api/storage/callback/onedrive";
+    } catch {
+      // An invalid server override must be corrected before showing a setup URL.
+    }
+    providers[provider] = { canConnect: missing.length === 0, missing, callbackPath };
   }
   return json({
     orders,

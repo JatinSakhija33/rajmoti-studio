@@ -33,6 +33,6 @@ A workspace restart removed temporary unpublished worktrees during integration. 
 
 ## Deployment boundary
 
-A read-only official Supabase dashboard query on 11 December observed PostgreSQL17.12,43 public tables,43 with RLS, zero canonical event tables, zero storage buckets, one existing verified allowed admin and no other admin roles. Connector access denied that project, while the dashboard session was authenticated. Existing migration history is not assumed applied in production. Never replay historical migrations blindly against this project. Capture a fresh restricted schema/function backup and reconcile the ledger before applying only reviewed additive changes.
+A read-only official Supabase dashboard query on 11 December observed PostgreSQL 17.12, 43 public tables, 43 with RLS, zero canonical event tables, zero storage buckets, one existing verified allowed admin and no other admin roles. Connector access denied that project, while the dashboard session was authenticated. Existing migration history is not assumed applied in production. Never replay historical migrations blindly against this project. Capture a fresh restricted schema/function backup and reconcile the ledger before applying only reviewed additive changes.
 
 Synthetic provider and local browser results do not establish live Drive/OneDrive throughput, account quota or Cloudflare deployment readiness. Keep the production site unchanged until exact-head acceptance and configuration validation are complete.

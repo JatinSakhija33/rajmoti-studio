@@ -1,0 +1,56 @@
+{
+  "synthetic": true,
+  "transport": "authenticated loopback HTTP private sink",
+  "cloudProviderMeasured": false,
+  "count": 50,
+  "originalBytes": 29747639,
+  "providerOriginalObjects": 50,
+  "previewBytes": 3671742,
+  "previewObjects": 50,
+  "originalsUnchanged": true,
+  "transferSeconds": 0.2769,
+  "importToAnalysisReadySeconds": 4.0537,
+  "worker": {
+    "processed": 50,
+    "cacheHits": 0,
+    "failed": 0,
+    "inventory": {
+      "files": 50,
+      "hashed": 50,
+      "fingerprintHits": 0,
+      "bytesHashed": 29747639
+    },
+    "localQueue": {
+      "done": 50
+    },
+    "workers": 1,
+    "seconds": 3.7767,
+    "biometrics": false
+  },
+  "warmInventory": {
+    "files": 50,
+    "hashed": 0,
+    "fingerprintHits": 50,
+    "bytesHashed": 0
+  },
+  "warmInventorySeconds": 0.0118,
+  "cacheReuseSeconds": 0.0033,
+  "cacheHit": true,
+  "requests": {
+    "upload": 50,
+    "ping": 1,
+    "claim": 51,
+    "finish": 50,
+    "complete": 1
+  },
+  "committedResults": 50,
+  "peakRssKiB": 58128,
+  "host": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.12.16",
+    "pillow": "13.0.0",
+    "numpy": "2.3.5",
+    "cpuCount": 9
+  },
+  "biometrics": false
+}

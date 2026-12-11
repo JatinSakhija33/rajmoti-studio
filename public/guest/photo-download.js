@@ -144,7 +144,7 @@ export async function downloadPrivatePhoto(url, options = {}) {
     } catch (error) {
       await response?.body?.cancel().catch(() => {});
       if (options.signal?.aborted) throw new DOMException("Download cancelled", "AbortError");
-      if (error.status || failures >= 3 || chunkBytes <= MIN_CHUNK_BYTES) throw error;
+      if (error.status || retries >= 3 || chunkBytes <= MIN_CHUNK_BYTES) throw error;
       failures++;
       retries++;
       chunkBytes = Math.max(MIN_CHUNK_BYTES, Math.floor(chunkBytes / 2));

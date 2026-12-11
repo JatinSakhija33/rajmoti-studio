@@ -62,11 +62,12 @@ Workspace maintenance removed the first unpublished worktrees. Source was recons
 | Node 22 `--import ./tests/json-imports.mjs --test tests/event-workspace-ui.test.mjs tests/private-photo-download.test.mjs` | 7 passed, 0 failed, 0 skipped |
 | `npm run typecheck` | Passed |
 | `npm run build` | Passed, 15.55 seconds, existing large-chunk warnings |
+| Recovered-source `tests/event-qr-browser.mjs` with real Chromium | Valid 1800×2190 PNG, 158,420 bytes, stable locator with no embedded authorization |
 | Virtual 10 MiB at 128 kbit/s fixture | 20 range requests, 640 virtual seconds, maximum 32 seconds and six 5-second guard rechecks per segment |
 | Interrupted transfer fixture | Two retries reduced ranges to 128 KiB and completed with stable ETag |
 | Negative delivery fixtures | 403 revocation, 412 identity change and malformed ranges rejected without partial files |
 
-The bandwidth fixture executes the real downloader with synthetic numerical time. It is not a live provider performance claim. Actual three-sample low-bandwidth browser measurements against integrated source are supplied by the release role. `tests/event-qr-browser.mjs` exercises real Chromium PNG generation on loopback and records dimensions/signature when a browser binary is available. Its recovered-source execution result must be recorded in the release report.
+The bandwidth fixture executes the real downloader with synthetic numerical time. It is not a live provider performance claim. Actual three-sample low-bandwidth browser measurements against integrated source are supplied by the release role. `tests/event-qr-browser.mjs` exercises real Chromium PNG generation on loopback and records dimensions/signature when a browser binary is available. Its recovered-source result is recorded above.
 
 ## Remaining configuration and limitations
 

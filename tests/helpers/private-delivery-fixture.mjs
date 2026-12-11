@@ -30,7 +30,8 @@ export async function privateDeliveryFixture() {
     if (url.pathname === "/auth/v1/user")
       return Response.json({
         id: bearer === "Bearer qa-admin" ? OWNER : CUSTOMER,
-        email: bearer === "Bearer qa-admin" ? "rajmotistudio@gmail.com" : "customer@example.invalid",
+        email:
+          bearer === "Bearer qa-admin" ? "rajmotistudio@gmail.com" : "customer@example.invalid",
         email_confirmed_at: bearer === "Bearer qa-admin" ? "2026-12-01T00:00:00Z" : null,
       });
     if (url.pathname === "/rest/v1/user_roles")
@@ -87,6 +88,7 @@ export async function privateDeliveryFixture() {
         "genesis_models",
         "event_face_index_shards",
         "event_analysis_results",
+        "event_worker_sessions",
       ].includes(table)
     )
       throw Error("Unimplemented fixture REST path " + url.pathname);
@@ -119,7 +121,23 @@ export async function privateDeliveryFixture() {
     const fields = select === "*" ? "*" : select.split(",").map(identifier).join(",");
     const method = init.method || "GET";
     let statement;
-    if (method === "PATCH") {
+    if (method === "POST") {
+      const body = JSON.parse(init.body);
+      const keys = Object.keys(body);
+      const values = keys.map((key) =>
+        body[key] && typeof body[key] === "object" ? JSON.stringify(body[key]) : body[key],
+      );
+      parameters.push(...values);
+      statement =
+        "insert into public." +
+        identifier(table) +
+        " (" +
+        keys.map(identifier).join(",") +
+        ") values (" +
+        keys.map((_, index) => "$" + (index + 1)).join(",") +
+        ") returning " +
+        fields;
+    } else if (method === "PATCH") {
       const body = JSON.parse(init.body),
         updates = Object.entries(body).map(([key, value]) => {
           parameters.push(value && typeof value === "object" ? JSON.stringify(value) : value);
@@ -195,7 +213,7 @@ export async function privateDeliveryFixture() {
       p_request: crypto.randomUUID(),
     });
   }
-  async function approvedAssets(eventId, count = 1) {
+  async function approvedAssets(eventId, count = 1, bytes = 3) {
     await role(db, "postgres");
     const connection = crypto.randomUUID();
     await db.query(
@@ -208,12 +226,12 @@ export async function privateDeliveryFixture() {
         derivative = crypto.randomUUID();
       assets.push(id);
       await db.query(
-        "insert into public.event_media_assets(id,event_id,sha256,bytes,filename,mime,review_state) values($1,$2,$3,3,'synthetic.jpg','image/jpeg','approved')",
-        [id, eventId, await hashSecret(id)],
+        "insert into public.event_media_assets(id,event_id,sha256,bytes,filename,mime,review_state) values($1,$2,$3,$4,'synthetic.jpg','image/jpeg','approved')",
+        [id, eventId, await hashSecret(id), bytes],
       );
       await db.query(
-        "insert into public.event_media_derivatives(id,event_id,asset_id,kind,recipe_version,private_object_key,bytes) values($1,$2,$3,'thumbnail','test',$4,3)",
-        [derivative, eventId, id, "private:" + id],
+        "insert into public.event_media_derivatives(id,event_id,asset_id,kind,recipe_version,private_object_key,bytes) values($1,$2,$3,'thumbnail','test',$4,$5)",
+        [derivative, eventId, id, "private:" + id, bytes],
       );
       await db.query(
         "insert into public.event_asset_locations(event_id,asset_id,provider,object_id,connection_id,derivative_id,provider_version,verified_at,verification_method,availability) values($1,$2,'drive',$3,$4,null,'1',now(),'readback_sha256','verified'),($1,$2,'drive',$5,$4,$6,'1',now(),'readback_sha256','verified')",

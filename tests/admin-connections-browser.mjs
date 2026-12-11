@@ -64,7 +64,7 @@ try {
     }),
   );
   await page.goto(base + "/auth");
-  await page.getByLabel("Email", { exact: true }).fill("owner@example.invalid");
+  await page.getByLabel("Email", { exact: true }).fill("rajmotistudio@gmail.com");
   await page.getByLabel("Password", { exact: true }).fill("synthetic-browser-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL("**/admin");
@@ -84,7 +84,7 @@ try {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("heading", { name: "Connect Google Drive", exact: true }).waitFor();
   await dialog.getByText("Provider OAuth application configuration", { exact: true }).waitFor();
-  assert.equal(await dialog.locator("code").textContent(), base + "/api/storage/callback/drive");
+  assert.equal(await dialog.locator("code").textContent(), base + "/api/event-drive-callback");
   await dialog.getByRole("button", { name: "Copy redirect URL" }).waitFor();
   assert.equal(await dialog.locator("input").count(), 0);
   await page.keyboard.press("Escape");
@@ -151,7 +151,7 @@ try {
   assert.equal(authorization.searchParams.get("code_challenge_method"), "S256");
   assert.equal(
     authorization.searchParams.get("redirect_uri"),
-    base + "/api/storage/callback/drive",
+    base + "/api/event-drive-callback",
   );
   assert.ok(authorization.searchParams.get("state").length >= 32);
   await page.goto(base + "/admin/settings?tab=connections");

@@ -12,6 +12,18 @@ import * as connections from "../../functions/api/owner/storage-connections.js";
 import * as assets from "../../functions/api/owner/events/[eventId]/assets.js";
 import * as uploads from "../../functions/api/owner/events/[eventId]/uploads/[uploadId].js";
 import * as activity from "../../functions/api/owner/events/[eventId]/activity.js";
+import * as projects from "../../functions/api/owner/event-projects-v2.js";
+import * as storage from "../../functions/api/owner/events/[eventId]/storage.js";
+import * as collections from "../../functions/api/owner/events/[eventId]/collections.js";
+import * as collectionAssets from "../../functions/api/owner/events/[eventId]/collections/[collectionId]/assets.js";
+import * as collectionPublication from "../../functions/api/owner/events/[eventId]/collections/[collectionId]/publication.js";
+import * as collectionInvitations from "../../functions/api/owner/events/[eventId]/collections/[collectionId]/invitations.js";
+import * as reverseCollections from "../../functions/api/owner/events/[eventId]/assets/[assetId]/collections.js";
+import * as worker from "../../functions/api/owner/events/[eventId]/worker.js";
+import * as studioWorker from "../../functions/api/studio/worker.js";
+import * as analysis from "../../functions/api/owner/events/[eventId]/analysis.js";
+import * as ownerPreview from "../../functions/api/owner/events/[eventId]/assets/[assetId]/preview.js";
+import * as ownerDownload from "../../functions/api/owner/events/[eventId]/assets/[assetId]/download.js";
 import { onRequest as middleware } from "../../functions/_middleware.js";
 import * as publicEvent from "../../functions/e/[publicCode].js";
 import * as matches from "../../functions/api/guest/matches.js";
@@ -29,8 +41,44 @@ export async function privateGalleryServer() {
   const routes = [
     [/^\/api\/owner\/connections$/, coreConnections, []],
     [/^\/api\/owner\/genesis$/, genesis, []],
+    [/^\/api\/studio\/worker$/, studioWorker, []],
     [/^\/api\/guest\/downloads$/, downloads, []],
     [/^\/api\/owner\/events$/, ownerEvents, []],
+    [/^\/api\/owner\/event-projects-v2$/, projects, []],
+    [/^\/api\/owner\/events\/([^/]+)\/storage$/, storage, ["eventId"]],
+    [/^\/api\/owner\/events\/([^/]+)\/worker$/, worker, ["eventId"]],
+    [/^\/api\/owner\/events\/([^/]+)\/analysis$/, analysis, ["eventId"]],
+    [/^\/api\/owner\/events\/([^/]+)\/collections$/, collections, ["eventId"]],
+    [
+      /^\/api\/owner\/events\/([^/]+)\/collections\/([^/]+)\/assets$/,
+      collectionAssets,
+      ["eventId", "collectionId"],
+    ],
+    [
+      /^\/api\/owner\/events\/([^/]+)\/collections\/([^/]+)\/publication$/,
+      collectionPublication,
+      ["eventId", "collectionId"],
+    ],
+    [
+      /^\/api\/owner\/events\/([^/]+)\/collections\/([^/]+)\/invitations$/,
+      collectionInvitations,
+      ["eventId", "collectionId"],
+    ],
+    [
+      /^\/api\/owner\/events\/([^/]+)\/assets\/([^/]+)\/collections$/,
+      reverseCollections,
+      ["eventId", "assetId"],
+    ],
+    [
+      /^\/api\/owner\/events\/([^/]+)\/assets\/([^/]+)\/preview$/,
+      ownerPreview,
+      ["eventId", "assetId"],
+    ],
+    [
+      /^\/api\/owner\/events\/([^/]+)\/assets\/([^/]+)\/download$/,
+      ownerDownload,
+      ["eventId", "assetId"],
+    ],
     [/^\/api\/owner\/storage-connections$/, connections, []],
     [/^\/api\/owner\/events\/([^/]+)\/assets$/, assets, ["eventId"]],
     [/^\/api\/owner\/events\/([^/]+)\/activity$/, activity, ["eventId"]],

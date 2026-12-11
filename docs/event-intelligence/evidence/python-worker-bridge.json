@@ -1,0 +1,32 @@
+{
+  "synthetic": true,
+  "realPythonClient": true,
+  "realHttpHandlers": true,
+  "realMigratedSql": true,
+  "providerHttpSynthetic": true,
+  "originalsUnchanged": true,
+  "analysisWhileArchivePending": true,
+  "canonicalHashAndProviderIdVerified": true,
+  "publicationUnchanged": true,
+  "r2Configured": false,
+  "biometrics": false,
+  "worker": {
+    "processed": 1,
+    "cacheHits": 0,
+    "failed": 0,
+    "inventory": {
+      "files": 1,
+      "hashed": 1,
+      "fingerprintHits": 0,
+      "bytesHashed": 631
+    },
+    "localQueue": {
+      "done": 1
+    },
+    "workers": 1,
+    "seconds": 0.1155,
+    "biometrics": false,
+    "priority": "nice_5"
+  },
+  "workerHttpRequests": 5
+}

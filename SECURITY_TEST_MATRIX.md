@@ -81,3 +81,7 @@ The CI aggregate job blocks when any required suite fails. Repository branch-rul
 Live Drive and OneDrive concurrency, physical phones, actual Asus i5, consented recognition precision/recall, cloud IAM deployment, production schema drift, existing tenant usage backfill and automated retention cleanup remain untested. See `docs/genesis/ENGINEERING_LEDGER.md` for verified run results.
 
 Selected-project verification and current limitations are recorded in `docs/SUPABASE_PROJECT.md`. Native regressions additionally reject client TRUNCATE, profile/settings over-read and email-based registration escalation. The synthetic admin browser check exercises both actual OAuth initiation handlers while intercepting provider navigation locally.
+
+## Event intelligence regression extension, 11 December 2026
+
+Exact verified-email eligibility plus existing roles, profile-only registration, demo-admin denial, event-isolated associations, source-grant revocation, immutable public locators and photo identity, private upload/deduplication/lease recovery, expired invitations, unauthorized downloads and worker hash/lease/scope checks are covered by the new native and browser regressions. The existing 34-check classifications retain their stated source/live boundaries. Provider MFA, real account configuration, production edge behavior and hardware accuracy remain untested. A similarity result never grants photo access.

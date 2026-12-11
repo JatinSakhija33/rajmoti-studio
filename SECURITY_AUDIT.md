@@ -1,5 +1,15 @@
 # Production security audit
 
+## Event intelligence review on 11 December 2026
+
+Draft PR33 extends the existing site on `feat/event-intelligence-20261211`. Verified Auth email eligibility is restricted to jatinsakhija@gmail.com, rajmotistudio@gmail.com and pankajsakhija44@gmail.com, together with an existing administrator role. Browser checks, fresh server Auth validation, Cloudflare Access identity and SQL role predicates enforce the same boundary. Public registration creates a profile and grants no administrator role.
+
+The review branch promotes additive normalized event, collection, private-provider, shared physical-object and scoped non-biometric worker migrations. Full native PostgreSQL17 migration/contract rehearsal and a real Python-to-HTTP-to-SQL ingestion test passed. Private provider and browser adversarial tests use synthetic data. Those new migrations and admin restrictions have not been applied to production in this pass. The earlier 9 December live access repair remains separately documented below.
+
+Private event archival and local processing use Drive/OneDrive connection metadata in Supabase without a mandatory R2 binding. Existing commerce and legacy gallery compatibility retain their current storage paths. R2 activation, public provider sharing and biometric identification remain disabled. Real account throughput, OAuth console configuration, studio Windows performance and Cloudflare deployment validation remain untested.
+
+A workspace restart removed unpublished temporary worktrees. Specialists recovered source from retained work and reran tests. Fresh results and actual million-photo evidence are linked in `docs/event-intelligence/RELEASE_ACCEPTANCE.md`. Lost pre-restart raw outputs are excluded from final acceptance.
+
 ## Review scope and deployment status
 
 Reviewed on 9 December 2026 for `JatinSakhija33/rajmoti-studio` and `https://rajmotistudio.in`.
