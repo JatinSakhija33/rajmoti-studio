@@ -28,10 +28,14 @@ export async function onRequestPost({ request, env }) {
     const body = await readLimitedJson(request, 180000);
     if (!body.action || body.action === "create") {
       const project = parseProject(body);
-      const event = await catalogue.rpc("event_create_project_v2", {
+      const event = await catalogue.rpc("event_create_project_v3", {
         p_name: project.name,
         p_date: project.event_date || null,
         p_request: uuid(body.clientRequestId),
+        p_customer: project.customer_id,
+        p_booking: project.booking_id,
+        p_due: project.due_on,
+        p_notes: project.notes,
       });
       return json({ ...event, publicUrl: "https://rajmotistudio.in/e/" + event.public_code }, 201);
     }

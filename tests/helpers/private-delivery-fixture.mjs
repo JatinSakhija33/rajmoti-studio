@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { supabaseFixture } from "./supabase-fixture.mjs";
 import { hashSecret } from "../../functions/_lib/event-catalogue.js";
 export const OWNER = "00000000-0000-4000-8000-000000000001";
@@ -11,15 +10,7 @@ export async function role(db, name, id = "") {
 export async function privateDeliveryFixture() {
   const diagnostics = [];
   const db = await supabaseFixture();
-  await db.exec(
-    await readFile(new URL("../../docs/event-v2/schema-candidate.sql", import.meta.url), "utf8"),
-  );
-  const extension = await readFile(
-    new URL("../../docs/private-delivery/schema-rehearsal.sql", import.meta.url),
-    "utf8",
-  );
-  await db.exec(extension);
-  await db.exec(extension);
+  // Full migration history owns the canonical schema.
   await db.exec(
     `insert into auth.users(id,email) values('${OWNER}','owner@example.invalid'),('${CUSTOMER}','customer@example.invalid');insert into public.user_roles(user_id,role) values('${OWNER}','admin');`,
   );

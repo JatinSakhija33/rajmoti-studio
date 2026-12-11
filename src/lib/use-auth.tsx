@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { verifiedAdminIdentity } from "./admin-access";
 import { liveBackend, backendConfigured } from "./backend-mode";
 type Auth = {
   user: User | null;
@@ -60,23 +61,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     let active = true;
-    Promise.resolve(supabase.rpc("has_role", { _user_id: userId, _role: "admin" }))
-      .then(({ data, error }) => {
-        if (active) {
-          setAdmin(!error && data === true);
-          setChecked(userId);
-        }
-      })
-      .catch(() => {
+    setAdmin(false);
+    setChecked(null);
+    void (async () => {
+      const { data, error } = await supabase.auth.getUser();
+      if (error || data.user?.id !== userId || !verifiedAdminIdentity(data.user)) {
         if (active) {
           setAdmin(false);
           setChecked(userId);
         }
-      });
+        return;
+      }
+      const result = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+      if (active) {
+        setAdmin(!result.error && result.data === true);
+        setChecked(userId);
+      }
+    })().catch(() => {
+      if (active) {
+        setAdmin(false);
+        setChecked(userId);
+      }
+    });
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, session?.access_token, session?.user.email, session?.user.email_confirmed_at]);
   const value: Auth = liveBackend
     ? {
         session,

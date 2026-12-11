@@ -11,7 +11,7 @@ export async function supabaseFixture({hardened = true} = {}) {
     CREATE ROLE service_role NOLOGIN BYPASSRLS;
     CREATE SCHEMA auth;
     CREATE SCHEMA storage;
-    CREATE TABLE auth.users (id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb DEFAULT '{}');
+    CREATE TABLE auth.users (id uuid PRIMARY KEY, email text, email_confirmed_at timestamptz, confirmed_at timestamptz, raw_user_meta_data jsonb DEFAULT '{}');
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
       $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     GRANT USAGE ON SCHEMA auth, public, storage TO anon, authenticated, service_role;
@@ -24,7 +24,7 @@ export async function supabaseFixture({hardened = true} = {}) {
   `);
   const directory = new URL('../../supabase/migrations/', import.meta.url);
   for (const name of (await readdir(directory)).sort()) {
-    if (!hardened && name.startsWith('20261209')) continue;
+    if (!hardened && ((name.startsWith('20261209') || name.startsWith('20261211')) || name.startsWith('20261211160000'))) continue;
     try { await db.exec(await readFile(new URL(name, directory), 'utf8')); }
     catch (error) { await db.close(); throw Error(`Migration ${name}: ${error.message}`); }
   }
