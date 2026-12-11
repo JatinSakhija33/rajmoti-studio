@@ -1,3 +1,4 @@
+import { inspectSharedVariant, finishSharedVariant } from "./shared-storage-uploads.js";
 import { ownerCatalogue, EventCatalogue, uuid, deliveryError } from "./event-catalogue.js";
 import { storageForLocation, openTokens, sealTokens } from "./storage-connections.js";
 import { verifyReadback } from "./provider-ingest.js";
@@ -12,7 +13,9 @@ export async function ownerUpload(request, env, eventId, uploadId) {
     catalogue = new EventCatalogue(env);
   uuid(eventId);
   uuid(uploadId);
-  const project = (await owner.request("event_projects?id=eq." + eventId + "&select=id"))[0];
+  const project = (
+    await owner.request("event_projects?id=eq." + eventId + "&select=id,lifecycle")
+  )[0];
   if (!project) throw deliveryError("Event unavailable.", 404);
   const session = (
     await catalogue.request(
@@ -27,7 +30,7 @@ export async function ownerUpload(request, env, eventId, uploadId) {
     provider: connection.provider,
     connection_id: session.connection_id,
   });
-  return { owner, catalogue, session, storage };
+  return { owner, catalogue, session, storage, archived: project.lifecycle === "archived" };
 }
 export async function withUploadLease(upload, env, action) {
   const { catalogue, session } = upload;
@@ -64,9 +67,14 @@ export async function withUploadLease(upload, env, action) {
   }
 }
 function variantDetails(session, variant) {
-  if(session.upload_kind==='index'){
-    if(variant!=='index')throw deliveryError('Use the index upload variant');
-    return {bytes:Number(session.expected_bytes),mime:'application/octet-stream',hash:session.expected_sha256,extension:'.bin'};
+  if (session.upload_kind === "index") {
+    if (variant !== "index") throw deliveryError("Use the index upload variant");
+    return {
+      bytes: Number(session.expected_bytes),
+      mime: "application/octet-stream",
+      hash: session.expected_sha256,
+      extension: ".bin",
+    };
   }
 
   if (variant === "original")
@@ -88,6 +96,15 @@ function variantDetails(session, variant) {
 export async function inspectVariant(upload, variant, state, save, initialize = true) {
   const { storage, session, catalogue } = upload,
     details = variantDetails(session, variant);
+  if (upload.archived) initialize = false;
+  if (session.use_shared_objects && variant !== "index")
+    return inspectSharedVariant(
+      upload,
+      upload.catalogue.env,
+      variant,
+      details,
+      initialize && !upload.archived,
+    );
   const root = (
     await catalogue.request(
       "event_storage_roots?event_id=eq." +
@@ -181,6 +198,12 @@ export async function readChunk(request, length, max) {
 export async function verifyUploadedVariant(upload, result, variant) {
   const { storage } = upload,
     { metadata, details } = result;
+  if (result.sharedObject?.state === "verified")
+    return finishSharedVariant(upload, result, {
+      file_id: metadata.id,
+      bytes: details.bytes,
+      version: metadata.version,
+    });
   const response = await storage.openRead({
     file_id: metadata.id,
     bytes: details.bytes,
@@ -206,5 +229,9 @@ export async function verifyUploadedVariant(upload, result, variant) {
     digest(prepareJpegPreview(verified.head)) !== verified.sha256
   )
     throw deliveryError("Regenerate this preview without sensitive metadata.", 415);
-  return { file_id: metadata.id, bytes: details.bytes, version: metadata.version };
+  return finishSharedVariant(upload, result, {
+    file_id: metadata.id,
+    bytes: details.bytes,
+    version: metadata.version,
+  });
 }

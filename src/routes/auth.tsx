@@ -129,7 +129,7 @@ function AuthPage() {
             {mode === "signin"
               ? "Sign in to manage the studio."
               : mode === "signup"
-                ? "For studio staff only."
+                ? "Rajmoti staff access requires verified email and owner approval."
                 : "We'll email you a reset link."}
           </p>
           <form onSubmit={onSubmit} className="space-y-5">

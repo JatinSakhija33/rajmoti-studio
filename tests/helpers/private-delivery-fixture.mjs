@@ -12,7 +12,7 @@ export async function privateDeliveryFixture() {
   const db = await supabaseFixture();
   // Full migration history owns the canonical schema.
   await db.exec(
-    `insert into auth.users(id,email) values('${OWNER}','owner@example.invalid'),('${CUSTOMER}','customer@example.invalid');insert into public.user_roles(user_id,role) values('${OWNER}','admin');`,
+    `insert into auth.users(id,email,email_confirmed_at) values('${OWNER}','rajmotistudio@gmail.com','2026-12-01T00:00:00Z'),('${CUSTOMER}','customer@example.invalid',NULL);insert into public.user_roles(user_id,role) values('${OWNER}','admin');`,
   );
   const env = {
     EVENT_ENGINE_V2_ENABLED: "true",
@@ -30,7 +30,8 @@ export async function privateDeliveryFixture() {
     if (url.pathname === "/auth/v1/user")
       return Response.json({
         id: bearer === "Bearer qa-admin" ? OWNER : CUSTOMER,
-        email: "owner@example.invalid",
+        email: bearer === "Bearer qa-admin" ? "rajmotistudio@gmail.com" : "customer@example.invalid",
+        email_confirmed_at: bearer === "Bearer qa-admin" ? "2026-12-01T00:00:00Z" : null,
       });
     if (url.pathname === "/rest/v1/user_roles")
       return Response.json(bearer === "Bearer qa-admin" ? [{ role: "admin" }] : []);
@@ -77,6 +78,9 @@ export async function privateDeliveryFixture() {
         "event_media_assets",
         "event_delivery_audit",
         "storage_connections",
+        "event_storage_objects",
+        "event_media_derivatives",
+        "event_asset_locations",
         "upload_sessions",
         "event_storage_roots",
         "photographer_tenants",

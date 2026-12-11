@@ -30,11 +30,19 @@ export class DriveStorage extends ProviderHttp {
     ).storageQuota;
   }
   async getMetadata(id) {
-    return checkedMetadata(
-      await this.json(API + "files/" + fileId(id) + "?fields=" + encodeURIComponent(FIELDS), {
-        operation: "metadata",
-      }),
+    const item = await this.json(
+      API + "files/" + fileId(id) + "?fields=" + encodeURIComponent(FIELDS),
+      { operation: "metadata" },
     );
+    if (
+      !Array.isArray(item.permissions) ||
+      item.permissions.some((permission) => ["anyone", "domain"].includes(permission.type))
+    )
+      throw providerError(
+        "This Drive file has public or unverified permissions. Keep the photograph private.",
+        409,
+      );
+    return checkedMetadata(item);
   }
   async ensureEventRoot(eventId, parentId, reservedId) {
     fileId(parentId);
@@ -178,11 +186,12 @@ export class DriveStorage extends ProviderHttp {
     const response = await this.request(privateTransferUrl(session.url, "drive"), {
       method: "PUT",
       operation: "inspect_upload",
+      retrySafe: true,
       headers: { "Content-Length": "0", "Content-Range": "bytes */" + session.bytes },
-      acceptable: [308, 404],
+      acceptable: [308, 404, 410],
     });
     return {
-      status: response.status,
+      status: response.status === 410 ? 404 : response.status,
       received: response.headers.get("Range"),
       file: response.ok ? checkedMetadata(await response.json()) : null,
     };
@@ -234,7 +243,8 @@ export class DriveStorage extends ProviderHttp {
       root.trashed ||
       root.mimeType !== "application/vnd.google-apps.folder" ||
       !root.capabilities?.canAddChildren ||
-      root.permissions?.some((p) => ["anyone", "domain"].includes(p.type))
+      !Array.isArray(root.permissions) ||
+      root.permissions.some((p) => ["anyone", "domain"].includes(p.type))
     )
       throw providerError("Choose a private writable Drive root.", 409);
     return { writable: true, privateRoot: true, quota: await this.getQuota() };

@@ -29,7 +29,7 @@ function update({ productId = "FRM-001", revision = null, prices = { "FRM-001-02
 
 test("catalogue prices are anonymous-readable, admin-writable and concurrency-safe", async (t) => {
   t.mock.method(globalThis, "fetch", async (url, options) => {
-    if (url.endsWith("/auth/v1/user")) return Response.json({ id: "fixture-owner" });
+    if (url.endsWith("/auth/v1/user")) return Response.json({ id: "fixture-owner", email: "rajmotistudio@gmail.com", email_confirmed_at: "2026-12-01T00:00:00Z" });
     const role = options.headers.Authorization === "Bearer studio-admin" ? "admin" : "user";
     return Response.json([{ role }]);
   });

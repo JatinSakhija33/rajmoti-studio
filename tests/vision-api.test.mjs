@@ -14,7 +14,7 @@ test("owner-only report import, preview and persisted decisions",async t=>{
  t.after(()=>{globalThis.fetch=originalFetch;});
  globalThis.fetch=async (url,options)=>{
   if(!String(url).startsWith("https://test.invalid/"))throw Error("Unexpected fetch");
-  if(String(url).includes("/auth/v1/user"))return Response.json({id:"owner"});
+  if(String(url).includes("/auth/v1/user"))return Response.json({id:"owner",email:"rajmotistudio@gmail.com",email_confirmed_at:"2026-12-01T00:00:00Z"});
   if(String(url).includes("/rest/v1/user_roles"))return Response.json(options.headers.Authorization==="Bearer admin"?[{role:"admin"}]:[]);
   throw Error("Unexpected auth route");
  };

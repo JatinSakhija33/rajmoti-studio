@@ -67,7 +67,7 @@ test("admin can upload new original and edited copy without overwriting, and rea
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
   globalThis.fetch = async (url) => String(url).includes("/auth/v1/user")
-    ? Response.json({ id: userId, email: "owner@example.com" })
+    ? Response.json({ id: userId, email: "rajmotistudio@gmail.com", email_confirmed_at: "2026-12-01T00:00:00Z" })
     : Response.json([{ role: "admin" }]);
   const bucket = storage();
   const e = { ...env, STUDIO_PRIVATE_FILES: bucket };
@@ -99,7 +99,7 @@ test("invalid image bytes and unexpected paths are refused", async (t) => {
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; });
   globalThis.fetch = async (url) => String(url).includes("/auth/v1/user")
-    ? Response.json({ id: userId }) : Response.json([{ role: "admin" }]);
+    ? Response.json({ id: userId, email: "rajmotistudio@gmail.com", email_confirmed_at: "2026-12-01T00:00:00Z" }) : Response.json([{ role: "admin" }]);
   const e = { ...env, STUDIO_PRIVATE_FILES: storage() };
   const upload = await onRequestPost({
     request: makeUpload({ mime: "image/jpeg", content: Uint8Array.from([0, 0, 0, 0]) }), env: e,

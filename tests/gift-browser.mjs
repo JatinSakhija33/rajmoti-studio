@@ -13,8 +13,8 @@ await page.route('https://qa-auth.invalid/**', async route => {
  const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:8789','Access-Control-Allow-Headers':'*','Content-Type':'application/json'};
  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
  let data=[];
- if(url.pathname==='/auth/v1/token')data={access_token:'qa-admin',token_type:'bearer',expires_in:3600,refresh_token:'synthetic-refresh',user:{id:'10000000-0000-4000-8000-000000000001',email:'owner@example.invalid',aud:'authenticated',role:'authenticated'}};
- else if(url.pathname==='/auth/v1/user')data={id:'10000000-0000-4000-8000-000000000001',email:'owner@example.invalid'};
+ if(url.pathname==='/auth/v1/token')data={access_token:'qa-admin',token_type:'bearer',expires_in:3600,refresh_token:'synthetic-refresh',user:{id:'10000000-0000-4000-8000-000000000001',email:'rajmotistudio@gmail.com',email_confirmed_at:'2026-12-01T00:00:00Z',aud:'authenticated',role:'authenticated'}};
+ else if(url.pathname==='/auth/v1/user')data={id:'10000000-0000-4000-8000-000000000001',email:'rajmotistudio@gmail.com',email_confirmed_at:'2026-12-01T00:00:00Z'};
  else if(url.pathname==='/rest/v1/rpc/has_role')data=true;
  else if(url.pathname.includes('/rpc/'))data=0;
  return route.fulfill({status:200,headers,body:JSON.stringify(data)});

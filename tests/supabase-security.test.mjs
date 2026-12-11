@@ -5,9 +5,9 @@ import {supabaseFixture} from './helpers/supabase-fixture.mjs';
 const admin = '10000000-0000-4000-8000-000000000001';
 const customer = '10000000-0000-4000-8000-000000000002';
 async function seed(db) {
-  await db.exec(`INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
-    ('${admin}','owner@example.invalid','{}'),
-    ('${customer}','customer@example.invalid','{"role":"admin"}');
+  await db.exec(`INSERT INTO auth.users(id,email,email_confirmed_at,raw_user_meta_data) VALUES
+    ('${admin}','jatinsakhija@gmail.com','2026-12-01T00:00:00Z','{}'),
+    ('${customer}','customer@example.invalid',NULL,'{"role":"admin"}');
     INSERT INTO public.user_roles(user_id,role) VALUES ('${admin}','admin');
     INSERT INTO public.customers(customer_name,phone) VALUES ('Synthetic client','9876543210');
     INSERT INTO storage.objects(bucket_id,name) VALUES ('gift-order-photos','private.jpg');`);

@@ -47,6 +47,12 @@ export async function openTokens(env, binding, envelope) {
     throw deliveryError("Stored authorization cannot be opened. Reconnect the account.", 503);
   }
 }
+export function driveCallbackPath(env) {
+  const path = env.EVENT_DRIVE_CALLBACK_PATH || "/api/event-drive-callback";
+  if (!["/api/storage/callback/drive", "/api/event-drive-callback"].includes(path))
+    throw deliveryError("Choose one of the registered studio Drive callbacks.", 503);
+  return path;
+}
 export function oauthConfiguration(env, provider, origin) {
   providerName(provider);
   const microsoft = provider === "onedrive";
@@ -61,7 +67,8 @@ export function oauthConfiguration(env, provider, origin) {
   return {
     clientId,
     clientSecret,
-    redirectUri: origin + "/api/storage/callback/" + provider,
+    redirectUri:
+      origin + (provider === "drive" ? driveCallbackPath(env) : "/api/storage/callback/onedrive"),
     authorizeUrl: microsoft ? base + "authorize" : "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: microsoft ? base + "token" : "https://oauth2.googleapis.com/token",
     scope: microsoft
@@ -91,8 +98,13 @@ export async function exchangeProviderTokens(
       429,
       retrySeconds(response.headers.get("Retry-After")),
     );
-  if (!response.ok)
-    throw deliveryError("Provider authorization failed. Reconnect the account.", 503);
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw Object.assign(
+      deliveryError("Provider authorization failed. Reconnect the account.", 401),
+      { reconnect: detail.error === "invalid_grant" || detail.error === "invalid_client" },
+    );
+  }
   const result = await response.json();
   if (!result.access_token)
     throw deliveryError("Provider did not return usable authorization.", 503);
@@ -109,10 +121,31 @@ export async function connectionToken(env, catalogue, connection) {
   });
   if (!claimed) throw deliveryError("Storage authorization is refreshing. Retry shortly.", 503, 2);
   const tokens = await openTokens(env, binding, claimed.encrypted_tokens);
-  const next = await exchangeProviderTokens(env, connection.provider, {
-    grant_type: "refresh_token",
-    refresh_token: tokens.refresh_token,
-  });
+  let next;
+  try {
+    next = await exchangeProviderTokens(env, connection.provider, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+    });
+  } catch (error) {
+    await catalogue
+      .request(
+        "storage_connections?id=eq." +
+          connection.id +
+          "&refresh_lease=eq." +
+          claimed.refresh_lease +
+          "&token_revision=eq." +
+          claimed.token_revision,
+        "PATCH",
+        {
+          refresh_lease: null,
+          refresh_lease_until: null,
+          ...(error.reconnect ? { status: "reconnect_required" } : {}),
+        },
+      )
+      .catch(() => {});
+    throw error;
+  }
   const expires = new Date(
     Date.now() + Math.min(86400, Math.max(60, Number(next.expires_in) || 3600)) * 1000,
   ).toISOString();

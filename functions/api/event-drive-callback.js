@@ -1,7 +1,8 @@
+import { onRequestGet as normalizedDriveCallback } from "./storage/callback/[provider].js";
 import * as g from "../_lib/event-galleries.js";
 import {sameDriveAccount} from "../_lib/event-recovery.js";
 const clear="rajmoti_drive_state=; Path=/api/event-drive-callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
-export async function onRequestGet({request,env}){
+export async function onRequestGet({request,env}){if(/^[a-f0-9]{64}$/.test(new URL(request.url).searchParams.get("state")||""))return normalizedDriveCallback({request,env,params:{provider:"drive"}});
  let stage="configuration";
  const redirect=status=>new Response(null,{status:303,headers:{...g.privateHeaders,Location:"/admin/events?drive="+status+(status==="failed"?"&reason="+stage:""),"Set-Cookie":clear}});
  try{

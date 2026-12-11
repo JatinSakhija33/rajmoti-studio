@@ -50,9 +50,11 @@ export async function onRequestPost({ request, env, params }) {
       await owner.request(
         "event_projects?id=eq." +
           id +
-          "&select=id,original_connection_id,archive_folder_state&limit=1",
+          "&select=id,lifecycle,original_connection_id,archive_folder_state&limit=1",
       )
     )[0];
+    if (project?.lifecycle === "archived")
+      throw deliveryError("Restore the archived event before adding photographs.", 409);
     if (!project?.original_connection_id || project.archive_folder_state !== "ready")
       throw deliveryError("Choose private storage and finish its folder setup first.", 409);
     await owner.rpc(
@@ -70,8 +72,13 @@ export async function onRequestPost({ request, env, params }) {
         p_preview_mime: body.previewMime || "image/jpeg",
       },
     );
+    const canonical = await owner.rpc("event_link_shared_upload_v1", { p_session: operationId });
     return json(
-      { uploadId: operationId, statusUrl: "/api/owner/events/" + id + "/uploads/" + operationId },
+      {
+        uploadId: operationId,
+        assetId: canonical.asset_id,
+        statusUrl: "/api/owner/events/" + id + "/uploads/" + operationId,
+      },
       201,
     );
   } catch (error) {

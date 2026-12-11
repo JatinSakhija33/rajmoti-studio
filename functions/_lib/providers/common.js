@@ -49,14 +49,47 @@ export class ProviderHttp {
     fetcher = fetch,
     onRequest = () => {},
     onThrottle = async () => {},
+    readRetries = 1,
+    retryBudgetMs = 1500,
+    sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   }) {
     this.provider = provider;
     this.token = token;
     this.fetcher = fetcher;
     this.onRequest = onRequest;
     this.onThrottle = onThrottle;
+    this.readRetries = Math.min(2, Math.max(0, Number(readRetries) || 0));
+    this.retryBudgetMs = Math.min(5000, Math.max(0, Number(retryBudgetMs) || 0));
+    this.sleep = sleep;
   }
-  async request(url, { operation = "read", authenticated = true, acceptable = [], ...init } = {}) {
+  async request(url, options = {}) {
+    const safe =
+      !options.method ||
+      options.method === "GET" ||
+      options.method === "HEAD" ||
+      options.retrySafe === true;
+    let waited = 0;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.requestOnce(url, options);
+      } catch (error) {
+        const milliseconds = error.retryAfter ? error.retryAfter * 1000 : 250 * 2 ** attempt;
+        if (
+          !safe ||
+          attempt >= this.readRetries ||
+          ![429, 503].includes(error.status) ||
+          waited + milliseconds > this.retryBudgetMs
+        )
+          throw error;
+        waited += milliseconds;
+        await this.sleep(milliseconds);
+      }
+    }
+  }
+  async requestOnce(
+    url,
+    { operation = "read", authenticated = true, acceptable = [], retrySafe, ...init } = {},
+  ) {
     const headers = new Headers(init.headers);
     if (authenticated) headers.set("Authorization", "Bearer " + (await this.token()));
     const started = performance.now();
@@ -78,20 +111,40 @@ export class ProviderHttp {
       await this.onThrottle(after);
       throw providerError("Storage provider is busy. Retry after the indicated delay.", 429, after);
     }
+    if (response.status === 507) {
+      await response.body?.cancel();
+      throw providerError("Storage account quota is exhausted. Free space before retrying.", 507);
+    }
     if (response.status === 403 && this.provider === "drive") {
       const error = await response.json().catch(() => ({}));
       if (
         error.error?.errors?.some((item) =>
-          ["rateLimitExceeded", "userRateLimitExceeded", "downloadQuotaExceeded"].includes(
-            item.reason,
-          ),
+          [
+            "rateLimitExceeded",
+            "userRateLimitExceeded",
+            "downloadQuotaExceeded",
+            "dailyLimitExceeded",
+          ].includes(item.reason),
         )
       ) {
         const after = retrySeconds(response.headers.get("Retry-After"));
         await this.onThrottle(after);
         throw providerError("Drive is throttling delivery. Retry later.", 429, after);
       }
-      throw providerError("Drive access was denied. Ask the studio to check the connection.", 503);
+      if (
+        error.error?.errors?.some((item) =>
+          [
+            "storageQuotaExceeded",
+            "teamDriveFileLimitExceeded",
+            "activeItemCreationLimitExceeded",
+          ].includes(item.reason),
+        )
+      )
+        throw providerError(
+          "Google Drive storage quota is exhausted. Free space before retrying.",
+          507,
+        );
+      throw providerError("Drive access was denied. Ask the studio to check the connection.", 403);
     }
     if (!response.ok && !acceptable.includes(response.status)) {
       await response.body?.cancel();
@@ -99,7 +152,15 @@ export class ProviderHttp {
         response.status === 401
           ? "Reconnect the storage account."
           : "Storage provider rejected this operation.",
-        response.status === 404 ? 404 : response.status === 412 ? 409 : 503,
+        response.status === 404
+          ? 404
+          : response.status === 412
+            ? 409
+            : response.status === 401
+              ? 401
+              : response.status >= 500
+                ? 503
+                : response.status,
       );
     }
     return response;

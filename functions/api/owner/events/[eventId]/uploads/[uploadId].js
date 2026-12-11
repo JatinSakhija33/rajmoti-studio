@@ -71,6 +71,13 @@ export async function onRequestPut({ request, env, params }) {
           : { assetId: upload.session.canonical_asset_id }),
       });
     }
+    if (upload.archived) {
+      await request.body?.cancel();
+      throw deliveryError(
+        "Restore the archived event before transferring more bytes. Existing progress is preserved.",
+        409,
+      );
+    }
     return await withUploadLease(upload, env, async ({ transfer, save }) => {
       const current = await inspectVariant(upload, variant, transfer, save);
       if (current.complete || offset < current.offset) {
@@ -132,9 +139,11 @@ export async function onRequestPost({ request, env, params }) {
         thumbnail = await verifyUploadedVariant(upload, preview, "preview");
       await checkpoint({ state: "verified" });
       const assetId = await upload.catalogue.rpc(
-        upload.session.quota_reservation_id
-          ? "event_commit_processed_asset_v3"
-          : "event_commit_processed_asset_v2",
+        upload.session.use_shared_objects
+          ? "event_commit_shared_asset_v1"
+          : upload.session.quota_reservation_id
+            ? "event_commit_processed_asset_v3"
+            : "event_commit_processed_asset_v2",
         {
           p_session: upload.session.id,
           p_original: archived,

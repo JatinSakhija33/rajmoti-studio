@@ -34,6 +34,10 @@ jobs:
           SECURITY_DIST_DIR=security-results/browser-dist node --import ./tests/json-imports.mjs tests/gift-browser.mjs
           SECURITY_DIST_DIR=security-results/browser-dist node --import ./tests/json-imports.mjs tests/private-gallery-browser.mjs
           SECURITY_DIST_DIR=security-results/browser-dist node --import ./tests/json-imports.mjs tests/admin-connections-browser.mjs
+      - name: Reject demo administration with forged stored privileges
+        run: |
+          VITE_DATA_MODE=demo npm run build -- --outDir security-results/admin-demo-dist
+          node tests/admin-demo-browser.mjs
       - name: Synthetic gateway benchmark
         run: node --import ./tests/json-imports.mjs scripts/benchmarks/local-gallery.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -72,6 +76,42 @@ jobs:
       - uses: actions/checkout@v4
       - run: psql -v ON_ERROR_STOP=1 -f docs/event-v2/test-bootstrap.sql -f docs/event-v2/schema-candidate.sql -f docs/event-v2/test-constraints.sql -f docs/private-delivery/schema-rehearsal.sql -f docs/private-delivery/schema-rehearsal.sql -f docs/genesis/schema-rehearsal.sql -f docs/genesis/schema-rehearsal.sql
       - run: python3 scripts/genesis/test_quota_concurrency.py
+  event-intelligence-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable-ci-only
+      EVENT_TEST_DATABASE_DISPOSABLE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Rehearse complete additive migration history and contracts
+        run: bash scripts/event-intelligence/rehearse-postgres.sh
+      - name: Measure actual 10k, 100k and million-photo indexed collection queries
+        run: |
+          mkdir -p security-results
+          psql -v ON_ERROR_STOP=1 -f docs/event-intelligence/benchmark-collections.sql > security-results/event-collections-native.log
+          python3 scripts/benchmarks/check-collection-receipt.py security-results/event-collections-native.log --output security-results/event-collections-native.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: event-intelligence-postgres-evidence
+          path: security-results/event-collections-native.*
+          retention-days: 7
   python-ai-contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -143,6 +183,7 @@ jobs:
       [
         application,
         postgres-contracts,
+        event-intelligence-postgres,
         python-ai-contracts,
         secrets,
         static-security,

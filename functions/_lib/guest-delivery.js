@@ -110,6 +110,23 @@ export function downloadName(value) {
   );
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
+export async function representationTag(asset, location, variant) {
+  const value = JSON.stringify([
+    asset.id,
+    asset.event_id,
+    asset.sha256,
+    variant,
+    location.provider,
+    location.connection_id,
+    location.file_id || location.object_id,
+    location.provider_version,
+    Number(location.bytes),
+  ]);
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+  );
+  return '"' + Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("") + '"';
+}
 export function byteRange(value, size) {
   if (!value) return null;
   const match = /^bytes=(\d*)-(\d*)$/.exec(value);
@@ -128,17 +145,24 @@ export function byteRange(value, size) {
     throw deliveryError("Invalid byte range", 416);
   return { header: `bytes=${start}-${end}`, start, end };
 }
-function guardedStream(upstream, recheck, abort, expectedBytes) {
+export function guardedStream(upstream, recheck, abort, expectedBytes, { maxRechecks = 20 } = {}) {
   const reader = upstream.getReader();
   let bytes = 0,
     lastCheck = 0,
     checked = false,
-    transferred = 0;
+    transferred = 0,
+    rechecks = 0;
   return new ReadableStream({
     async pull(controller) {
       try {
         if (!checked || bytes >= 1024 * 1024 || Date.now() - lastCheck >= 5000) {
+          if (rechecks >= maxRechecks)
+            throw deliveryError(
+              "Transfer check budget reached. Resume the authorized download from its confirmed byte range.",
+              503,
+            );
           await recheck();
+          rechecks++;
           checked = true;
           bytes = 0;
           lastCheck = Date.now();
@@ -183,6 +207,9 @@ export async function deliverGuestAsset(
   const authorized = await authorize();
   if (!authorized) throw deliveryError("This photograph is unavailable for this guest.", 404);
   const { asset, location } = authorized;
+  const etag = await representationTag(asset, location, variant);
+  if (request.headers.has("If-Match") && request.headers.get("If-Match") !== etag)
+    throw deliveryError("Photograph version changed. Restart this download.", 412);
   if (variant === "preview" && !["image/jpeg", "image/png", "image/webp"].includes(location.mime))
     throw deliveryError("A processed preview is not ready.", 404);
   const range =
@@ -198,6 +225,9 @@ export async function deliverGuestAsset(
     );
   }
   const headers = new Headers(privateHeaders);
+  headers.set("ETag", etag);
+  headers.set("X-Photo-Bytes", String(location.bytes));
+  if (variant === "original") headers.set("Accept-Ranges", "bytes");
   headers.set(
     "Content-Type",
     variant === "preview"

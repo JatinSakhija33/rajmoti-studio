@@ -154,7 +154,7 @@ for (const previewMime of ["image/jpeg", "image/webp"])
         assert.equal(
           (
             await f.db.query(
-              "select count(*)::int as count from public.event_media_assets where event_id=$1",
+              "select count(*)::int as count from public.event_media_assets where event_id=$1 and ingestion_state='ready'",
               [event.id],
             )
           ).rows[0].count,
@@ -179,7 +179,7 @@ for (const previewMime of ["image/jpeg", "image/webp"])
         assert.equal(rows.length, 1);
         assert.equal(rows[0].review_state, "unreviewed");
         const audit = await f.db.query(
-          "select actor_id from public.event_delivery_audit where action='processed_asset' and event_id=$1",
+          "select actor_id from public.event_delivery_audit where action='shared_processed_asset' and event_id=$1",
           [event.id],
         );
         assert.equal(audit.rows[0].actor_id, OWNER);

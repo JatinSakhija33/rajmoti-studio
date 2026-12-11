@@ -95,19 +95,23 @@ test('Cloudflare owner JWT requires trusted algorithm, issuer, audience, expiry 
   const {requireOwner}=await import('../functions/_lib/security.js');
   const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
   const kid=crypto.randomUUID(), jwk={...await crypto.subtle.exportKey('jwk',pair.publicKey),kid};
-  const env={CF_ACCESS_ISSUER:'https://synthetic-owner.cloudflareaccess.com',CF_ACCESS_AUD:'synthetic-audience',OWNER_EMAILS:'owner@example.invalid'};
+  const env={CF_ACCESS_ISSUER:'https://synthetic-owner.cloudflareaccess.com',CF_ACCESS_AUD:'synthetic-audience',OWNER_EMAILS:'rajmotistudio@gmail.com',SUPABASE_URL:'https://synthetic-admin-db.invalid',SUPABASE_SERVICE_ROLE_KEY:'synthetic-server-only-key'};
   const encode=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
-  const claims={iss:env.CF_ACCESS_ISSUER,aud:['synthetic-audience'],email:'owner@example.invalid',exp:Math.floor(Date.now()/1000)+90};
+  const claims={iss:env.CF_ACCESS_ISSUER,aud:['synthetic-audience'],email:'rajmotistudio@gmail.com',exp:Math.floor(Date.now()/1000)+90};
   async function token(payload=claims,alg='RS256') {
     const data=encode({alg,kid})+'.'+encode(payload);
     return data+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,new TextEncoder().encode(data))).toString('base64url');
   }
   const previous=globalThis.fetch;
-  globalThis.fetch=async url=>{assert.equal(String(url),env.CF_ACCESS_ISSUER+'/cdn-cgi/access/certs');return Response.json({keys:[jwk]});};
+  let databaseAdmin=true;
+  globalThis.fetch=async (url,init)=>{if(String(url)===env.CF_ACCESS_ISSUER+'/cdn-cgi/access/certs')return Response.json({keys:[jwk]});assert.equal(String(url),env.SUPABASE_URL+'/rest/v1/rpc/rajmoti_admin_email_allowed');assert.equal(JSON.parse(init.body)._email,'rajmotistudio@gmail.com');return Response.json(databaseAdmin);};
   const check=value=>requireOwner(new Request('http://localhost/api/owner/orders',{headers:{'Cf-Access-Jwt-Assertion':value}}),env);
   try {
     const valid=await token();
-    assert.equal(await check(valid),'owner@example.invalid');
+    assert.equal(await check(valid),'rajmotistudio@gmail.com');
+    databaseAdmin=false;await assert.rejects(check(valid));databaseAdmin=true;
+    env.OWNER_EMAILS+=',outsider@example.invalid';
+    await assert.rejects(check(await token({...claims,email:'outsider@example.invalid'})));
     for (const bad of [await token(claims,'none'),await token(claims,'HS256'),await token({...claims,iss:'https://other.cloudflareaccess.com'}),await token({...claims,aud:['other']}),await token({...claims,exp:1}),await token({...claims,email:'outsider@example.invalid'}),valid.slice(0,valid.lastIndexOf('.')+1)+Buffer.alloc(256).toString('base64url')]) {
       await assert.rejects(check(bad));
     }

@@ -28,15 +28,15 @@ export class OneDriveStorage extends ProviderHttp {
     return (await this.json(this.base() + "?$select=id,quota", { operation: "quota" })).quota;
   }
   async getMetadata(id) {
-    return checkedMetadata(
-      await this.json(
-        this.base() +
-          "items/" +
-          fileId(id) +
-          "?$select=id,name,size,file,folder,eTag,parentReference",
-        { operation: "metadata" },
-      ),
+    const item = await this.json(
+      this.base() +
+        "items/" +
+        fileId(id) +
+        "?$select=id,name,size,file,folder,eTag,parentReference",
+      { operation: "metadata" },
     );
+    await this.assertPrivatePermissions(id);
+    return checkedMetadata(item);
   }
   async ensureEventRoot(eventId, parentId) {
     const name = "Rajmoti-" + eventId;
@@ -159,6 +159,7 @@ export class OneDriveStorage extends ProviderHttp {
       { operation: "metadata" },
     );
     checkReadVersion(checkedMetadata(item), location);
+    await this.assertPrivatePermissions(location.file_id);
     let url = privateTransferUrl(item["@microsoft.graph.downloadUrl"], "onedrive");
     for (let redirects = 0; redirects < 3; redirects++) {
       const response = await this.request(url, {
@@ -193,19 +194,43 @@ export class OneDriveStorage extends ProviderHttp {
       acceptable: [404],
     });
   }
+  async assertPrivatePermissions(id) {
+    const path = new URL(this.base() + "items/" + fileId(id) + "/permissions");
+    let cursor = path.href;
+    for (let page = 0; page < 3; page++) {
+      const response = await this.json(cursor, { operation: "permissions" });
+      if (
+        !Array.isArray(response.value) ||
+        response.value.some(
+          (permission) =>
+            permission.link && ["anonymous", "organization"].includes(permission.link.scope),
+        )
+      )
+        throw providerError(
+          "OneDrive permissions are public or unverifiable. Keep the photograph private.",
+          409,
+        );
+      if (!response["@odata.nextLink"]) return;
+      const next = new URL(response["@odata.nextLink"]);
+      if (
+        next.origin !== path.origin ||
+        next.pathname !== path.pathname ||
+        next.username ||
+        next.password ||
+        next.hash
+      )
+        throw providerError("OneDrive permission cursor is invalid.", 409);
+      cursor = next.href;
+    }
+    throw providerError("OneDrive permissions need review before this file can be delivered.", 409);
+  }
   async healthCheck(rootId) {
     const root = await this.json(
       this.base() + "items/" + fileId(rootId) + "?$select=id,folder,shared",
       { operation: "health" },
     );
-    const permissions = await this.json(this.base() + "items/" + fileId(rootId) + "/permissions", {
-      operation: "permissions",
-    });
-    if (
-      !root.folder ||
-      permissions.value?.some((p) => p.link && ["anonymous", "organization"].includes(p.link.scope))
-    )
-      throw providerError("Choose a private OneDrive application folder.", 409);
+    if (!root.folder) throw providerError("Choose a private OneDrive application folder.", 409);
+    await this.assertPrivatePermissions(rootId);
     return { privateRoot: true, quota: await this.getQuota() };
   }
 }

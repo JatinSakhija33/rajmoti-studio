@@ -17,6 +17,7 @@ test("OneDrive capability URLs stay server-side and never receive OAuth bearer c
     token: async () => "synthetic-provider-secret",
     fetcher: async (url, options) => {
       calls.push({ url, headers: options.headers });
+      if (url.includes("/permissions")) return Response.json({ value: [] });
       if (url.startsWith("https://graph.microsoft.com/"))
         return Response.json({
           id: "photo",
@@ -26,7 +27,7 @@ test("OneDrive capability URLs stay server-side and never receive OAuth bearer c
           eTag: "version-1",
           "@microsoft.graph.downloadUrl": "https://files.1drv.com/private-capability",
         });
-      if (calls.length === 2)
+      if (url === "https://files.1drv.com/private-capability")
         return new Response(null, {
           status: 302,
           headers: { Location: "https://tenant.sharepoint.com/private-bytes" },
@@ -42,9 +43,10 @@ test("OneDrive capability URLs stay server-side and never receive OAuth bearer c
     { range: "bytes=0-1" },
   );
   assert.equal(result.status, 206);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.equal(calls[0].headers.get("Authorization"), "Bearer synthetic-provider-secret");
-  for (const call of calls.slice(1)) {
+  assert.equal(calls[1].headers.get("Authorization"), "Bearer synthetic-provider-secret");
+  for (const call of calls.slice(2)) {
     assert.equal(call.headers.has("Authorization"), false);
     assert.equal(call.headers.get("Range"), "bytes=0-1");
   }
@@ -63,15 +65,17 @@ test("provider transfer addresses block arbitrary origins, credentials and redir
     driveId: "test",
     token: async () => "secret",
     fetcher: async (url) =>
-      url.startsWith("https://graph.microsoft.com/")
-        ? Response.json({
-            id: "photo",
-            size: 3,
-            eTag: "1",
-            file: {},
-            "@microsoft.graph.downloadUrl": "https://attacker.test/capture",
-          })
-        : assert.fail("External capability request must be rejected"),
+      url.includes("/permissions")
+        ? Response.json({ value: [] })
+        : url.startsWith("https://graph.microsoft.com/")
+          ? Response.json({
+              id: "photo",
+              size: 3,
+              eTag: "1",
+              file: {},
+              "@microsoft.graph.downloadUrl": "https://attacker.test/capture",
+            })
+          : assert.fail("External capability request must be rejected"),
   });
   await assert.rejects(storage.openRead({ file_id: "photo", bytes: 3 }), /not permitted/);
 });

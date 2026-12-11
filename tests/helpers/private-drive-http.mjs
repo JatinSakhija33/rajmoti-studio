@@ -11,15 +11,33 @@ export function privateDriveHttp(previous) {
     calls.push({ path: url.pathname, method });
     if (headers.get("Authorization") !== "Bearer synthetic-provider-token")
       throw Error("Provider request omitted server authorization");
+    if (url.pathname === "/drive/v3/about")
+      return Response.json({
+        storageQuota: { limit: "5000000000000", usage: "0" },
+        user: { permissionId: "synthetic-account", displayName: "Synthetic Drive" },
+      });
     if (url.pathname === "/drive/v3/files/generateIds")
       return Response.json({ ids: [crypto.randomUUID()] });
     if (url.pathname === "/drive/v3/files") {
+      if (method === "POST") {
+        const metadata = JSON.parse(init.body);
+        const file = {
+          ...metadata,
+          id: metadata.id || crypto.randomUUID(),
+          size: 0,
+          trashed: false,
+          permissions: [{ type: "user" }],
+          capabilities: { canAddChildren: true },
+        };
+        files.set(file.id, file);
+        return Response.json({ id: file.id });
+      }
       const query = url.searchParams.get("q") || "",
         name = /name='([^']+)'/.exec(query)?.[1];
       return Response.json({
         files: [...files.values()]
           .filter((file) => file.name === name)
-          .map(({ content, ...file }) => file),
+          .map(({ content, ...file }) => ({ permissions: [{ type: "user" }], ...file })),
       });
     }
     if (url.pathname === "/upload/drive/v3/files") {
@@ -65,20 +83,34 @@ export function privateDriveHttp(previous) {
         mimeType: session.mimeType,
         version: "1",
         parents: session.parents,
+        permissions: [{ type: "user" }],
         content,
       };
       files.set(file.id, file);
       sessions.delete(url.href);
       const { content: ignored, ...metadata } = file;
-      return Response.json(metadata);
+      return Response.json({ permissions: [{ type: "user" }], ...metadata });
     }
     const id = url.pathname.split("/").at(-1),
       file = files.get(id);
     if (!file) return new Response(null, { status: 404 });
-    if (url.searchParams.get("alt") === "media")
+    if (url.searchParams.get("alt") === "media") {
+      const range = /^bytes=(\d+)-(\d+)$/.exec(headers.get("Range") || "");
+      if (range) {
+        const start = Number(range[1]),
+          end = Number(range[2]);
+        return new Response(file.content.slice(start, end + 1), {
+          status: 206,
+          headers: {
+            "Content-Length": String(end - start + 1),
+            "Content-Range": `bytes ${start}-${end}/${file.size}`,
+          },
+        });
+      }
       return new Response(file.content, { headers: { "Content-Length": String(file.size) } });
+    }
     const { content: ignored, ...metadata } = file;
-    return Response.json(metadata);
+    return Response.json({ permissions: [{ type: "user" }], ...metadata });
   };
   return { fetcher, files, sessions, calls };
 }
