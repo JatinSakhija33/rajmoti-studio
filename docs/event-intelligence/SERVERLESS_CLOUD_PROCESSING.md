@@ -1,35 +1,66 @@
 # Serverless Cloud Processing Architecture (Studio PC Off)
 
 ## Objective
-Ensure verified event uploads are processed automatically (thumbnails, EXIF, dHash duplicate detection, sharpness/exposure scoring) **even when the Rajmoti Studio PC and laptop are switched off**, while reusing existing `event_processing_jobs`, `event_media_assets`, `event_collections`, and `/api/studio/worker` contracts—with **biometric identification disabled**.
+Process verified event photographs automatically (quality scoring, dHash duplicate detection, EXIF metadata, preview reuse/generation) **even when the Rajmoti Studio PC and laptop are switched off**, reusing `event_processing_jobs`, `event_media_assets`, `event_collections`, and `/api/studio/cloud-worker` with **biometric identification disabled (`biometrics: false`)**.
 
 ---
 
-## 1. Cheapest Viable Serverless CPU Architecture & Google AI Pro Credits
+## 1. Architecture Decision & Rejected Alternatives
 
-| Option | Always-Free / Included Allowance | Google AI Pro Credit Eligibility | Payment Card Required? | Notes |
-|---|---|---|---|---|
-| **Google Cloud Run (Request-based CPU)** *(Recommended once approved)* | **180,000 vCPU-sec + 360,000 GiB-sec + 2M requests/month Always Free** | **Yes** — Google AI Pro includes **$10 USD/month** in Google Cloud / GenAI developer credits (accumulating up to 12 months), usable on Cloud Run pay-as-you-go | Yes (Cloud Billing account required to claim credits / deploy) | Scales to zero (`$0` idle); 1,000 photos (~0.35s CPU each) uses ~350 vCPU-sec (< 0.2% of free tier) |
-| **GitHub Actions Dispatched CPU Runner** *(Zero-card fallback)* | **2,000 min/month** free (private repo) / **unlimited** (public repo) | N/A | **No** | Triggered via `workflow_dispatch` or `repository_dispatch`; ~15–25s cold start per batch |
-| **Cloudflare Pages Functions** *(Already deployed)* | **100,000 requests/day Free** | N/A | Already active (no R2) | Orchestrates uploads, DB state, Drive transfers, and webhook dispatch; delegates heavy pixel decoding to the CPU runner |
-
----
-
-## 2. Automatic Processing Flow (Implemented)
-
-1. **Verified Upload Commit** (`POST /api/owner/events/:eventId/uploads/:uploadId`):
-   - Commits original Drive file ID + SHA-256 + preview into `event_media_assets`.
-   - PostgreSQL trigger `event_enqueue_media_job_v1` (and explicit `event_enqueue_quality_v1` RPC) guarantees a persistent `'queued'` row in `event_processing_jobs`.
-   - If `CLOUD_PROCESSOR_URL` and `CLOUD_PROCESSOR_SECRET` are configured, Cloudflare dispatches a non-blocking `waitUntil` `POST ${CLOUD_PROCESSOR_URL}/process-event` wake-up with `{ eventId, assetId, reason: "verified_upload", biometrics: false }`.
-2. **On-Demand Cloud Dispatch** (`POST /api/owner/events/:eventId/worker` with `action: "dispatch_cloud"`):
-   - Allows the owner to re-trigger cloud processing for queued/retried jobs at any time from `/admin/events`.
-3. **Persistent Retries & Lease Fencing**:
-   - Claims jobs via `event_claim_worker_job_v1`, renews via `event_heartbeat_worker_job_v1`, and commits non-biometric `genesis-media-v1` results via `event_finish_worker_job_v1` (which rejects `faces`, `embeddings`, `identities`, `people`, or `assignments` fields at the SQL boundary).
+| Option | Status | Decision & Rationale |
+|---|---|---|
+| **Google Cloud Run (Request-based CPU) + `genesis/vision/Dockerfile`** | **Selected** | Scales to `$0` when idle; **180,000 vCPU-sec + 360,000 GiB-sec + 2M requests/month Always Free**; **Google AI Pro** includes **$10 USD/month** Google Cloud/GenAI developer credits usable on Cloud Run. Runs bounded synchronous batches (`maxJobs <= 25`) inside the HTTP request lifecycle so request-based CPU throttling never kills background threads. |
+| **GitHub Actions Hosted Runners** | **Rejected** | Hosted runner terms prohibit unrelated production application workloads. |
+| **Cloudflare R2 + Paid GPU Workers** | **Rejected** | Unnecessary recurring cost; R2 and paid GPU services are not activated. |
 
 ---
 
-## 3. Approval Gate
-No paid service, R2 bucket, or Google Cloud Billing payment method has been activated. To activate Google Cloud Run with your Google AI Pro developer credits:
-1. Claim the $10/month developer credits in Google AI Studio under your Google AI Pro account.
-2. Deploy `genesis/vision` as a Cloud Run CPU service (`--memory=512Mi --cpu=1 --min-instances=0 --max-instances=2`).
-3. Set `CLOUD_PROCESSOR_URL` and `CLOUD_PROCESSOR_SECRET` in Cloudflare Pages Production variables.
+## 2. Implemented Components
+
+1. **Portable Cloud Container (`genesis/vision/cloud_worker.py` + `genesis/vision/Dockerfile`):**
+   - Python 3.12-slim + pinned `Pillow==13.0.0`, `numpy==2.3.5`, `pyvips[binary]==3.2.0` (`ThreadingHTTPServer`, zero second web framework).
+   - `GET /health`: returns `{ ok: true, mode: "quality-only", biometrics: false }`.
+   - `POST /process-event`: constant-time bearer auth (`CLOUD_PROCESSOR_SECRET`), per-event in-flight coalescing (`202` if already running), bounded synchronous batch (`CLOUD_WORKER_MAX_BATCH=25`, `CLOUD_WORKER_EVENT_BUDGET=5000`), `OPENBLAS_NUM_THREADS=1`.
+   - **Preview Reuse:** When `X-Rajmoti-Media-Variant: preview` is returned, analyzes the validated 480px preview directly (`analyze_preview_bytes`) instead of downloading 15 MB+ originals.
+2. **Cloudflare Cloud Worker API (`functions/api/studio/cloud-worker.js`):**
+   - Constant-time auth against `CLOUD_PROCESSOR_SECRET`.
+   - Actions: `claim` (`event_claim_worker_job_v1`), `fetch_media` (prefers validated `thumbnail` derivative in `event_media_derivatives`, falls back to original in `event_asset_locations`), `heartbeat`, `finish` (`safeMediaResult` + `event_finish_worker_job_v1`), and `fail`.
+3. **Honest Dispatch & Notification Coalescing (`functions/api/owner/events/[eventId]/uploads/[uploadId].js`):**
+   - Persists job via `event_enqueue_quality_v1`.
+   - Coalesces per-event notifications within a 15-second active window (`queued_coalesced`) so 5,000 uploads do not trigger 5,000 executions.
+   - Reports honest states: `queued` (no cloud URL), `dispatched` (only on confirmed `200`/`202` handshake), or `queued_dispatch_failed` (on timeout/5xx — never fakes success; job remains queued for reconciliation).
+
+---
+
+## 3. Measured Results (PGlite PostgreSQL + Python 3.12)
+
+- **Python `genesis/vision/test_cloud_worker.py`:** `1/1 OK` in `0.640s` (health, 401 fail-closed, preview reuse without original decode, `biometrics: false`).
+- **Node `tests/cloud-worker.test.mjs`:**
+  - Honest dispatch (`queued_dispatch_failed` on 502, `dispatched` on 202, `queued_coalesced` on subsequent uploads).
+  - Concurrent worker claim safety (2 parallel workers claim distinct jobs).
+  - Preview derivative reuse (`X-Rajmoti-Media-Variant: preview`).
+  - Scale insert + indexed collection association + 24-item keyset retrieval:
+    - **100 photos:** `59.75 ms`
+    - **1,000 photos:** `398.90 ms`
+    - **5,000 photos:** `1,858.29 ms`
+
+---
+
+## 4. Reproducible Cloud Run Deployment Commands (Owner Approval Required Before Billing)
+
+```bash
+# Build & push container (after owner links Cloud Billing / claims Google AI Pro credits)
+gcloud builds submit genesis/vision --tag gcr.io/<PROJECT_ID>/rajmoti-cloud-worker
+
+# Deploy with strict CPU/concurrency/cost caps (min-instances=0 -> $0 idle)
+gcloud run deploy rajmoti-cloud-worker \
+  --image gcr.io/<PROJECT_ID>/rajmoti-cloud-worker \
+  --region asia-south1 \
+  --cpu 1 --memory 512Mi \
+  --min-instances 0 --max-instances 2 \
+  --concurrency 2 --timeout 300 \
+  --no-allow-unauthenticated \
+  --set-env-vars CLOUD_WORKER_MAX_BATCH=25,CLOUD_WORKER_EVENT_BUDGET=5000 \
+  --set-secrets CLOUD_PROCESSOR_SECRET=CLOUD_PROCESSOR_SECRET:latest
+```
+Then set `CLOUD_PROCESSOR_URL` and `CLOUD_PROCESSOR_SECRET` in Cloudflare Pages Production variables.

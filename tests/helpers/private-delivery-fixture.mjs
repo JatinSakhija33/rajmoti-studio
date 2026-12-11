@@ -35,7 +35,13 @@ export async function privateDeliveryFixture() {
         email_confirmed_at: bearer === "Bearer qa-admin" ? "2026-12-01T00:00:00Z" : null,
       });
     if (url.pathname === "/rest/v1/user_roles")
-      return Response.json(bearer === "Bearer qa-admin" ? [{ role: "admin" }] : []);
+      return Response.json(
+        bearer === "Bearer qa-admin"
+          ? [{ role: "admin" }]
+          : bearer === "Bearer synthetic-service-only"
+            ? [{ user_id: OWNER, role: "admin" }]
+            : [],
+      );
     if (url.pathname.startsWith("/rest/v1/rpc/")) {
       const name = url.pathname.split("/").at(-1);
       if (!/^[a-z0-9_]+$/.test(name)) throw Error("Unsafe fixture RPC name");

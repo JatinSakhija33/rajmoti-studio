@@ -1,4 +1,5 @@
 import { verifyIndexUpload } from "../../../../../_lib/index-upload.js";
+import { ensureCloudWorkerSession } from "../../../../../_lib/event-worker.js";
 import { assertOrigin, json } from "../../../../../_lib/security.js";
 import { privateFailure, deliveryError } from "../../../../../_lib/event-catalogue.js";
 import {
@@ -152,7 +153,7 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
         },
       );
 
-      // Ensure persistent quality processing job exists and trigger cloud CPU worker if configured.
+      // Ensure persistent quality processing job exists, coalesce notifications, and report honest dispatch state.
       let processingState = "queued";
       await upload.catalogue
         .rpc("event_enqueue_quality_v1", { p_event: params.eventId, p_limit: 500 })
@@ -162,24 +163,53 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
         try {
           const target = new URL(env.CLOUD_PROCESSOR_URL);
           if (target.protocol === "https:") {
-            const wake = fetch(target.origin + "/process-event", {
-              method: "POST",
-              headers: {
-                Authorization: "Bearer " + env.CLOUD_PROCESSOR_SECRET,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                eventId: params.eventId,
-                assetId,
-                reason: "verified_upload",
-                biometrics: false,
-              }),
-            }).catch(() => {});
-            if (typeof waitUntil === "function") waitUntil(wake);
-            processingState = "cloud_dispatched";
+            // Coalesce per-event notifications so 5,000 uploads don't trigger 5,000 executions.
+            const active = await upload.catalogue
+              .request(
+                "event_worker_sessions?" +
+                  new URLSearchParams({
+                    event_id: "eq." + params.eventId,
+                    revoked_at: "is.null",
+                    last_seen_at: "gt." + new Date(Date.now() - 15_000).toISOString(),
+                    select: "id",
+                    limit: "1",
+                  }),
+              )
+              .catch(() => []);
+
+            if (Array.isArray(active) && active.length > 0) {
+              processingState = "queued_coalesced";
+            } else {
+              const dispatchRes = await fetch(target.origin + "/process-event", {
+                method: "POST",
+                headers: {
+                  Authorization: "Bearer " + env.CLOUD_PROCESSOR_SECRET,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  eventId: params.eventId,
+                  assetId,
+                  reason: "verified_upload",
+                  biometrics: false,
+                }),
+                signal: AbortSignal.timeout(2500),
+              });
+              if (dispatchRes.ok) {
+                processingState = "dispatched";
+                await ensureCloudWorkerSession(
+                  upload.catalogue,
+                  params.eventId,
+                  env.CLOUD_PROCESSOR_SECRET,
+                  true,
+                ).catch(() => {});
+              } else {
+                processingState = "queued_dispatch_failed";
+              }
+            }
           }
         } catch {
-          /* Leave job persistently queued in PostgreSQL for retry or worker claim. */
+          // Never report dispatched if the handshake failed or timed out; job stays persistently queued.
+          processingState = "queued_dispatch_failed";
         }
       }
 
