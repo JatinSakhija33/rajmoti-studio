@@ -65,6 +65,12 @@ test("provider setup reports configuration without exposing credentials or requi
     assert.equal(response.status, 200);
     assert.equal(status.privateDelivery.providers.drive.canConnect, true);
     assert.equal(status.privateDelivery.providers.onedrive.canConnect, true);
+    assert.equal(status.privateDelivery.checks.databaseSchema.ready, true);
+    assert.equal(status.privateDelivery.checks.serverCatalogue.ready, true);
+    assert.equal(status.privateDelivery.checks.featureFlag.ready, true);
+    assert.equal(status.privateDelivery.checks.encryption.ready, true);
+    assert.equal(status.privateDelivery.checks.googleOAuth.ready, true);
+    assert.equal(status.privateDelivery.checks.microsoftOAuth.ready, true);
     for (const secret of [
       env.SUPABASE_SERVICE_ROLE_KEY,
       env.EVENT_GALLERY_SECRET,
@@ -77,6 +83,45 @@ test("provider setup reports configuration without exposing credentials or requi
       env: { ...env, EVENT_ONEDRIVE_TENANT: "invalid-tenant" },
     });
     assert.equal((await missing.json()).privateDelivery.providers.onedrive.canConnect, false);
+  } finally {
+    restore();
+    database.close();
+  }
+});
+
+test("database schema readiness probe fails closed when required event tables are missing", async () => {
+  const restore = stubExternalServices(),
+    database = fixture();
+  const baseFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes("/rest/v1/event_collections")) {
+      return new Response(JSON.stringify({ code: "PGRST205", message: "Could not find the table" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return baseFetch(input, init);
+  };
+  try {
+    const env = {
+      ...database.env,
+      EVENT_ENGINE_V2_ENABLED: "true",
+      SUPABASE_SERVICE_ROLE_KEY: "synthetic-service-secret",
+      EVENT_GALLERY_SECRET: "synthetic-encryption-material-".repeat(3),
+      EVENT_DRIVE_CLIENT_ID: "synthetic-client-id",
+      EVENT_DRIVE_CLIENT_SECRET: "synthetic-drive-client-secret",
+    };
+    const response = await onRequestGet({
+      request: request("/api/owner/connections", null, true, "GET"),
+      env,
+    });
+    const status = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(status.privateDelivery.enabled, false);
+    assert.equal(status.privateDelivery.checks.databaseSchema.ready, false);
+    assert.equal(status.privateDelivery.checks.databaseSchema.missingTables.includes("event_collections"), true);
+    assert.equal(status.privateDelivery.providers.drive.canConnect, false);
   } finally {
     restore();
     database.close();

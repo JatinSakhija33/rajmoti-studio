@@ -175,7 +175,19 @@ export function PrivateProviderEvents() {
   const [loading, setLoading] = useState(true);
   const [readiness, setReadiness] = useState<{
     studioPhotoStorage: boolean;
-    privateDelivery: { providers: Record<string, { canConnect: boolean; missing: string[] }> };
+    privateDelivery: {
+      enabled?: boolean;
+      providers: Record<string, { canConnect: boolean; missing: string[]; callbackPath?: string | null }>;
+      checks?: {
+        databaseSchema?: { ready: boolean; checked: boolean; missingTables: string[]; error?: string | null };
+        serverCatalogue?: { ready: boolean; missingEnv: string[] };
+        featureFlag?: { ready: boolean; envVar: string };
+        encryption?: { ready: boolean; version: string; envVar: string };
+        googleOAuth?: { ready: boolean; callbackPath?: string | null };
+        microsoftOAuth?: { ready: boolean; callbackPath?: string | null };
+        workerConnectivity?: { ready: boolean; activeWorkers: number };
+      };
+    };
   } | null>(null);
   const [health, setHealth] = useState<Record<string, string>>({});
   const [assetCursor, setAssetCursor] = useState<string | null>(null);
@@ -465,11 +477,103 @@ export function PrivateProviderEvents() {
         </p>
       </header>
       {!enabled && (
-        <p role="status" className="text-sm">
-          {loading
-            ? "Checking event workspace…"
-            : "Private event schema and server configuration are required. R2 is optional."}
-        </p>
+        <div
+          role="status"
+          className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-stone-900"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium">
+              {loading
+                ? "Checking event workspace…"
+                : "Event intelligence setup checklist — complete the pending items below to activate. R2 is optional."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="studio-secondary !bg-white text-xs"
+                disabled={busy || loading}
+                onClick={() =>
+                  void perform(async () => {
+                    await refresh();
+                  })
+                }
+              >
+                Re-check readiness
+              </button>
+              <a href="/admin/settings?tab=connections" className="studio-secondary !bg-white text-xs">
+                Open Connect workspace
+              </a>
+            </div>
+          </div>
+          {!loading && readiness?.privateDelivery?.checks && (
+            <ul className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  label: "Database schema",
+                  ready: readiness.privateDelivery.checks.databaseSchema?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.databaseSchema?.ready
+                    ? "All 7 event tables verified"
+                    : readiness.privateDelivery.checks.databaseSchema?.missingTables?.length
+                      ? "Missing: " + readiness.privateDelivery.checks.databaseSchema.missingTables.slice(0, 3).join(", ")
+                      : "Apply Dec 11 migrations",
+                },
+                {
+                  label: "Server catalogue credentials",
+                  ready: readiness.privateDelivery.checks.serverCatalogue?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.serverCatalogue?.ready
+                    ? "Supabase server bindings present"
+                    : "Missing: " + (readiness.privateDelivery.checks.serverCatalogue?.missingEnv?.join(", ") || "server keys"),
+                },
+                {
+                  label: "Feature flag",
+                  ready: readiness.privateDelivery.checks.featureFlag?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.featureFlag?.ready
+                    ? "EVENT_ENGINE_V2_ENABLED=true"
+                    : "Set EVENT_ENGINE_V2_ENABLED=true",
+                },
+                {
+                  label: "Storage encryption",
+                  ready: readiness.privateDelivery.checks.encryption?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.encryption?.ready
+                    ? "Key " + readiness.privateDelivery.checks.encryption.version + " ready"
+                    : "Set " + (readiness.privateDelivery.checks.encryption?.envVar || "EVENT_GALLERY_SECRET"),
+                },
+                {
+                  label: "Google OAuth",
+                  ready: readiness.privateDelivery.checks.googleOAuth?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.googleOAuth?.ready
+                    ? "Drive client configured"
+                    : "Add Google Drive OAuth client",
+                },
+                {
+                  label: "Microsoft OAuth (Optional)",
+                  ready: readiness.privateDelivery.checks.microsoftOAuth?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.microsoftOAuth?.ready
+                    ? "OneDrive client configured"
+                    : "Optional: add OneDrive OAuth client",
+                },
+                {
+                  label: "Worker connectivity",
+                  ready: readiness.privateDelivery.checks.workerConnectivity?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.workerConnectivity?.ready
+                    ? readiness.privateDelivery.checks.workerConnectivity.activeWorkers + " active worker(s)"
+                    : "Connect local worker when ready",
+                },
+              ].map((item) => (
+                <li
+                  key={item.label}
+                  className={`rounded-xl border p-2.5 ${item.ready ? "border-emerald-200 bg-emerald-50/70 text-emerald-950" : "border-amber-200 bg-white text-stone-800"}`}
+                >
+                  <div className="flex items-center justify-between gap-2 font-semibold">
+                    <span>{item.label}</span>
+                    <span>{item.ready ? "Ready" : "Pending"}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] opacity-85">{item.detail}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
       <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
         {[
