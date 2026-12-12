@@ -2,7 +2,12 @@
 create schema cron;
 create schema net;
 create schema vault;
-create view vault.decrypted_secrets as select 'cloud_reconcile_secret' as name,repeat('x',32) as decrypted_secret;
+create table vault.secrets(name text primary key, secret text not null check (secret ~ '^[0-9a-f]{64}$'));
+create view vault.decrypted_secrets as select name, secret as decrypted_secret from vault.secrets;
+create function vault.create_secret(text,text,text) returns void language sql as
+$$ insert into vault.secrets(name,secret) values($2,$1) $$;
+\ir provision-scheduler-key.sql
+\ir provision-scheduler-key.sql
 create table cron.commands(command text);
 create function cron.schedule(text,text,text) returns void language sql as
 $$ insert into cron.commands values ($3) $$;
@@ -11,7 +16,7 @@ create function net.http_post(url text,headers jsonb,body jsonb,timeout_millisec
 returns void language plpgsql as $$
 begin
   if url<>'https://staging.rajmotistudio.in/api/studio/reconcile'
-     or headers->>'Authorization' is distinct from 'Bearer '||repeat('x',32)
+     or headers->>'Authorization' is distinct from ('Bearer '||(select decrypted_secret from vault.decrypted_secrets where name='cloud_reconcile_secret'))
      or timeout_milliseconds<>70000 then raise exception 'Unexpected scheduler request'; end if;
   insert into net.requests values(body);
 end $$;

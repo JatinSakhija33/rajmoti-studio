@@ -272,8 +272,20 @@ try {
   assert.match(zip.suggestedFilename(), /\.zip$/);
   await zip.saveAs(resolve(out, "synthetic-selection.zip"));
   report.push("Multi-select streams an authorized ZIP through a native form download");
-  await guestPage.getByRole("button", { name: "Load more photographs" }).click();
+  await guestPage.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await guestPage.waitForFunction(() => document.querySelectorAll(".photo").length === 27);
+  assert.equal(await guestPage.locator("#more").isHidden(), true);
+  report.push("Scrolling loads the second page automatically");
+
+  const manualPage = await guestContext.newPage();
+  await manualPage.addInitScript(() => {
+    Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true } });
+  });
+  await manualPage.goto(publicUrl);
+  await manualPage.waitForFunction(() => document.querySelectorAll(".photo").length === 24);
+  await manualPage.getByRole("button", { name: "Load more photographs" }).click();
+  await manualPage.waitForFunction(() => document.querySelectorAll(".photo").length === 27);
+  await manualPage.close();
   report.push("Second cursor page adds the final three authorized assets without duplicates");
   for (const width of [320, 768]) {
     await guestPage.setViewportSize({ width, height: 900 });
