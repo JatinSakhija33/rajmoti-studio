@@ -1,72 +1,40 @@
-# Serverless Cloud Processing Architecture (Studio PC Off)
+# Private cloud processing | Development review, 12 December 2026
 
-## Objective
-Process verified event photographs automatically (quality scoring, dHash duplicate detection, EXIF metadata, preview reuse/generation) **even when the Rajmoti Studio PC and laptop are switched off**, reusing `event_processing_jobs`, `event_media_assets`, `event_collections`, and `/api/studio/cloud-worker` with **biometric identification disabled (`biometrics: false`)**.
+The existing Docker HTTP worker runs quality analysis only. PostgreSQL owns job eligibility, identity, leases, attempts and completion. The studio PC may be off. Commercial onboarding and biometric processing stay disabled.
 
----
+## Request and recovery contract
 
-## 1. Architecture Decision & Rejected Alternatives
+- Upload preparation can queue local work. The verified transition also inserts the required quality job in the asset transaction. The unique event, asset, kind and recipe key preserves an existing result. A failed insert rolls the transition back. Cloud claims require a ready asset and verified original on a connected provider outside its cooldown.
+- Upload notification is a latency optimization. A timeout, HTTP 202, 429 or 503 leaves the response in queued_dispatch_pending. A 200 handshake reports dispatched. Only a database commit establishes completion. The legacy continue action returns status and never calls the processor.
+- One HTTP request runs one bounded drain inside an isolated Python child. Each iteration claims a single job. The batch size defaults to 25. A failed or empty claim ends the drain. The request stops claiming at 90% of the default 240-second deadline. Linux terminates the child at the hard limit. The 5,000-job event guard still applies.
+- The default semaphore permits one drain per worker process. Keep a single instance for this pilot. Saturated requests receive 429 and Retry-After. The event guard is process-local. SQL serializes claims, so multiple processes cannot own the same live lease.
+- The event creator must have exactly one creation audit record and still be an approved administrator. Missing provenance needs review. Session upserts preserve identity across expiry and reject revoked sessions. Explicit revoke covers the cloud session. Pairing a local worker only supersedes prior local pairings.
+- fetch_media requires eventId, assetId, jobId and leaseToken. A service-only SQL lookup binds the active cloud session, event, running job, current lease and verified location. Drive and OneDrive receive the recorded byte count and provider_version. SHA-256 covers the original and each fetched thumbnail.
+- The original limit is 25 MiB and 40 MP for a configured cloud worker, 10 MiB locally. JPEG/PNG above 12 MP, WebP above 4 MP and originals above 10 MiB use the verified private preview for quality analysis. First analysis still reads and hashes the full original for metadata. Same-source recorded metadata can avoid that read. Preview input is limited to 300 KiB and 4 MP. The decoder writes a temporary JPEG up to 480 px. Preview-derived quality has lower detail than full-resolution analysis. The WebP header reader depends on the pinned Pillow 13 implementation.
+- A 416 MiB address-space ceiling applies to the drain child. The parent, HTTP threads and container overhead also use memory. The deadline and lease expiry recover from a terminated decoder. The 90-second lease renews every 30 seconds. Jobs that exhaust attempts require operator retry.
 
-| Option | Status | Decision & Rationale |
-|---|---|---|
-| **Google Cloud Run (Request-based CPU) + `genesis/vision/Dockerfile`** | **Selected** | Scales to `$0` when idle; **180,000 vCPU-sec + 360,000 GiB-sec + 2M requests/month Always Free**; **Google AI Pro** includes **$10 USD/month** Google Cloud/GenAI developer credits usable on Cloud Run. Runs bounded synchronous batches (`maxJobs <= 25`) inside the HTTP request lifecycle so request-based CPU throttling never kills background threads. |
-| **GitHub Actions Hosted Runners** | **Rejected** | Hosted runner terms prohibit unrelated production application workloads. |
-| **Cloudflare R2 + Paid GPU Workers** | **Rejected** | Unnecessary recurring cost; R2 and paid GPU services are not activated. |
+## One optional schedule
 
----
+The selected Free project's Extensions page listed pg_cron 1.6.4 and pg_net 0.20.4 as available for installation. No live configuration was changed. After separate review, rehearse the four 20261212 migrations on a matching staging schema before enabling the schedule. Pause dispatch during rollout and update Pages and Docker together because the old worker omits lease credentials.
 
-## 2. Implemented Components
+1. Verify pg_cron, pg_net and Vault are installed. Provision a fresh random scheduler-only value of at least 32 characters as cloud_reconcile_secret in Vault and CLOUD_RECONCILE_SECRET in Pages. Keep the processor credential separate. Keep the service role inside Pages.
+2. Review scripts/event-intelligence/install-cloud-reconciliation.sql. It pins the production Pages endpoint. For staging, substitute an approved isolated Pages URL and use isolated credentials. Apply once as the database operator. The migration itself installs no extensions or schedule.
+3. Every minute SQL checks up to 500 asset IDs for absent jobs, closes up to 50 exhausted expired leases and rotates across events with eligible jobs. A full repair pass takes approximately one minute per 500 assets. Normal verification enqueues immediately. No eligible work produces no HTTP call. Pages rechecks eligibility and session authority before contacting Render. A missed HTTP request leaves the next tick able to retry.
+4. Inspect cron.job_run_details and persisted processing counts. A successful schedule invocation means only that the SQL ran. Keep provider credentials, lease values, HTTP headers and exchanged media out of logs.
+5. To pause, run `select cron.unschedule('studio-quality-reconciliation');` as the installing operator and disable cloud dispatch. Preserve the additive schema, archived files and completed jobs. Keep prior versions of Pages and Docker paired. Review any files over the old 10 MiB limit before rolling back application support.
 
-1. **Portable Cloud Container (`genesis/vision/cloud_worker.py` + `genesis/vision/Dockerfile`):**
-   - Python 3.12-slim + pinned `Pillow==13.0.0`, `numpy==2.3.5`, `pyvips[binary]==3.2.0` (`ThreadingHTTPServer`, zero second web framework).
-   - `GET /health`: returns `{ ok: true, mode: "quality-only", biometrics: false }`.
-   - `POST /process-event`: constant-time bearer auth (`CLOUD_PROCESSOR_SECRET`), per-event in-flight coalescing (`202` if already running), bounded synchronous batch (`CLOUD_WORKER_MAX_BATCH=25`, `CLOUD_WORKER_EVENT_BUDGET=5000`), `OPENBLAS_NUM_THREADS=1`.
-   - **Preview Reuse:** When `X-Rajmoti-Media-Variant: preview` is returned, analyzes the validated 480px preview directly (`analyze_preview_bytes`) instead of downloading 15 MB+ originals.
-2. **Cloudflare Cloud Worker API (`functions/api/studio/cloud-worker.js`):**
-   - Constant-time auth against `CLOUD_PROCESSOR_SECRET`.
-   - Actions: `claim` (`event_claim_worker_job_v1`), `fetch_media` (prefers validated `thumbnail` derivative in `event_media_derivatives`, falls back to original in `event_asset_locations`), `heartbeat`, `finish` (`safeMediaResult` + `event_finish_worker_job_v1`), and `fail`.
-3. **Honest Dispatch & Notification Coalescing (`functions/api/owner/events/[eventId]/uploads/[uploadId].js`):**
-   - Persists job via `event_enqueue_quality_v1`.
-   - Coalesces per-event notifications within a 15-second active window (`queued_coalesced`) so 5,000 uploads do not trigger 5,000 executions.
-   - Reports honest states: `queued` (no cloud URL), `dispatched` (only on confirmed `200`/`202` handshake), or `queued_dispatch_failed` (on timeout/5xx — never fakes success; job remains queued for reconciliation).
+## Evidence
 
----
+At de62343 a real Python HTTP reproduction with 60 private preview jobs completed 25 and stranded 35 while reporting continuationDispatched=true. A fresh original run failed its first 25 reads because provider bytes were missing. Expired sessions returned HTTP 503 on a unique token hash. A 10,551,927-byte JPEG was rejected with HTTP 400.
 
-## 3. Measured Results (PGlite PostgreSQL + Python 3.12)
+On development, the real HTTP test completed 60/60 previews in three batches and 100/100 originals in four. It killed the worker before commit, expired the lease, checked stale reads and writes, restarted, retried after checksum failure, injected a late upload, simulated a cold dispatch timeout and removed a required job. The final original event had 104 completed jobs. Session expiry advanced by 150 seconds per original, covering 4 h 10 min of simulated aging. Native PostgreSQL 17 exercised 12 concurrent clients and 4 simulated hours. The large JPEG prepared with HTTP 201 and survived exact-byte verification and replay.
 
-- **Python `genesis/vision/test_cloud_worker.py`:** `1/1 OK` in `0.640s` (health, 401 fail-closed, preview reuse without original decode, `biometrics: false`).
-- **Node `tests/cloud-worker.test.mjs`:**
-  - Honest dispatch (`queued_dispatch_failed` on 502, `dispatched` on 202, `queued_coalesced` on subsequent uploads).
-  - Concurrent worker claim safety (2 parallel workers claim distinct jobs).
-  - Preview derivative reuse (`X-Rajmoti-Media-Variant: preview`).
-  - Scale insert + indexed collection association + 24-item keyset retrieval:
-    - **100 photos:** `59.75 ms`
-    - **1,000 photos:** `398.90 ms`
-    - **5,000 photos:** `1,858.29 ms`
+One isolated Linux loopback run used synthetic 3200 × 2400 files. Each timing includes a fresh drain and retrieval from the fixture. Linux child high-water figures can include inherited pre-exec memory.
 
----
+| Format | Original bytes | Seconds | Child peak KiB |
+| --- | ---: | ---: | ---: |
+| JPEG | 15,182,049 | 0.488 | 89,044 |
+| PNG | 23,049,735 | 0.493 | 110,496 |
+| WebP | 23,040,218 | 0.474 | 287,264 |
 
-## 4. Reproducible Cloud Run Deployment Commands (Artifact Registry — Owner Approval Required)
-
-```bash
-# 1. Create Artifact Registry repository (replaces deprecated gcr.io)
-gcloud artifacts repositories create rajmoti \
-  --repository-format=docker \
-  --location=asia-south1
-
-# 2. Build & push container (after owner links Cloud Billing / claims Google AI Pro credits)
-gcloud builds submit genesis/vision \
-  --tag asia-south1-docker.pkg.dev/<PROJECT_ID>/rajmoti/rajmoti-cloud-worker:latest
-
-# 3. Deploy with strict CPU/concurrency/cost caps (min-instances=0 -> $0 idle, IAM-authenticated)
-gcloud run deploy rajmoti-cloud-worker \
-  --image asia-south1-docker.pkg.dev/<PROJECT_ID>/rajmoti/rajmoti-cloud-worker:latest \
-  --region asia-south1 \
-  --cpu 1 --memory 512Mi \
-  --min-instances 0 --max-instances 2 \
-  --concurrency 2 --timeout 300 \
-  --no-allow-unauthenticated \
-  --set-env-vars CLOUD_WORKER_MAX_BATCH=25,CLOUD_WORKER_EVENT_BUDGET=5000 \
-  --set-secrets CLOUD_PROCESSOR_SECRET=CLOUD_PROCESSOR_SECRET:latest
-```
-Then set `CLOUD_PROCESSOR_URL`, `CLOUD_PROCESSOR_SECRET`, `CLOUD_PROCESSOR_SA_EMAIL`, and `CLOUD_PROCESSOR_SA_KEY` in Cloudflare Pages Production variables so Cloudflare mints Google OIDC ID tokens for `--no-allow-unauthenticated` alongside `X-Rajmoti-Worker-Secret`.
+Run npm test with the Python vision requirements installed. Run Python unittest discovery under genesis/vision and genesis/tests with the pinned AI test dependencies. Run scripts/event-intelligence/rehearse-postgres.sh only on a disposable loopback PostgreSQL database. Its cron, Vault and net fixtures execute the schedule body and capture outbound instructions locally. Live extension execution, provider latency, sustained real-time soak, Docker image startup, Render memory and cold-start behavior, and Cloudflare CPU headroom still need staging validation.
