@@ -1,4 +1,5 @@
 import { verifyIndexUpload } from "../../../../../_lib/index-upload.js";
+import { dispatchCloudProcessor } from "../../../../../_lib/cloud-dispatch.js";
 import { assertOrigin, json } from "../../../../../_lib/security.js";
 import { privateFailure, deliveryError } from "../../../../../_lib/event-catalogue.js";
 import {
@@ -109,7 +110,7 @@ export async function onRequestPut({ request, env, params }) {
     return privateFailure(error);
   }
 }
-export async function onRequestPost({ request, env, params }) {
+export async function onRequestPost({ request, env, params, waitUntil }) {
   try {
     assertOrigin(request);
     const upload = await ownerUpload(request, env, params.eventId, params.uploadId);
@@ -151,7 +152,23 @@ export async function onRequestPost({ request, env, params }) {
           p_lease: lease,
         },
       );
-      return json({ assetId, state: "verified", publication: "unreviewed" }, 201);
+
+      // Ensure persistent quality processing job exists, coalesce across instances, and report honest dispatch state.
+      await upload.catalogue
+        .rpc("event_enqueue_quality_v1", { p_event: params.eventId, p_limit: 500 })
+        .catch(() => {});
+
+      const processingState = await dispatchCloudProcessor(
+        upload.catalogue,
+        env,
+        params.eventId,
+        { assetId, reason: "verified_upload", coalesce: true, timeoutMs: 2500 },
+      );
+
+      return json(
+        { assetId, state: "verified", publication: "unreviewed", processing: processingState },
+        201,
+      );
     });
   } catch (error) {
     return privateFailure(error);

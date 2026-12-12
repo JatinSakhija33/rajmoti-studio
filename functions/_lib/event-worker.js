@@ -9,6 +9,53 @@ import { validateMetrics, VISION_VERSION } from "./vision-quality.js";
 export const MEDIA_RECIPE = "genesis-media-v1";
 export const WORKER_PROTOCOL = "rajmoti-event-worker-v1";
 export const LEASE_SECONDS = 90;
+
+export async function ensureCloudWorkerSession(catalogue, eventId, secret, touch = false) {
+  const tokenHash = await hashSecret("cloud:" + eventId + ":" + secret);
+  const existing = await catalogue.request(
+    "event_worker_sessions?" +
+      new URLSearchParams({
+        event_id: "eq." + eventId,
+        token_hash: "eq." + tokenHash,
+        revoked_at: "is.null",
+        expires_at: "gt." + new Date().toISOString(),
+        select: "id,event_id,owner_id,mode,expires_at,last_seen_at",
+        limit: "1",
+      }),
+  );
+  if (existing[0]) {
+    if (touch) {
+      await catalogue
+        .request(
+          "event_worker_sessions?id=eq." + existing[0].id,
+          "PATCH",
+          { last_seen_at: new Date().toISOString() },
+        )
+        .catch(() => {});
+    }
+    return existing[0];
+  }
+
+  const admins = await catalogue.request("user_roles?role=eq.admin&select=user_id&limit=1");
+  if (!admins[0]?.user_id) {
+    throw deliveryError("No approved studio administrator role found for cloud processing", 403);
+  }
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const created = await catalogue.request(
+    "event_worker_sessions",
+    "POST",
+    {
+      event_id: eventId,
+      owner_id: admins[0].user_id,
+      token_hash: tokenHash,
+      mode: "quality-only",
+      expires_at: expiresAt,
+      last_seen_at: new Date().toISOString(),
+    },
+    "return=representation",
+  );
+  return created[0];
+}
 export async function ownerEvent(request, env, eventId) {
   const owner = await ownerCatalogue(request, env),
     id = uuid(eventId);

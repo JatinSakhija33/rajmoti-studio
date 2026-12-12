@@ -7,6 +7,7 @@ import {
   deliveryError,
 } from "../../../../_lib/event-catalogue.js";
 import { ownerEvent, WORKER_PROTOCOL } from "../../../../_lib/event-worker.js";
+import { dispatchCloudProcessor } from "../../../../_lib/cloud-dispatch.js";
 export async function onRequestGet({ request, env, params }) {
   try {
     const { event, catalogue } = await ownerEvent(request, env, params.eventId);
@@ -25,6 +26,7 @@ export async function onRequestGet({ request, env, params }) {
     return json({
       mode: "quality-only",
       biometrics: false,
+      cloudProcessorConfigured: Boolean(env.CLOUD_PROCESSOR_URL && env.CLOUD_PROCESSOR_SECRET),
       processing: status.processing,
       worker: {
         connected: Boolean(
@@ -66,8 +68,24 @@ export async function onRequestPost({ request, env, params }) {
       );
       return json({ revoked: true });
     }
-    if (!["pair", "enqueue", "retry"].includes(body.action) || event.lifecycle === "archived")
+    if (!["pair", "enqueue", "retry", "dispatch_cloud"].includes(body.action) || event.lifecycle === "archived")
       throw deliveryError("Restore the event before starting local processing", 409);
+    if (body.action === "dispatch_cloud") {
+      if (!env.CLOUD_PROCESSOR_URL || !env.CLOUD_PROCESSOR_SECRET)
+        throw deliveryError("Serverless cloud processor is not configured yet.", 503);
+      const queued = await catalogue.rpc("event_enqueue_quality_v1", {
+        p_event: event.id,
+        p_limit: 500,
+      });
+      const dispatchState = await dispatchCloudProcessor(catalogue, env, event.id, {
+        reason: "manual_dispatch",
+        coalesce: false,
+        timeoutMs: 4000,
+      });
+      if (dispatchState === "queued_dispatch_failed")
+        throw deliveryError("Cloud processor dispatch failed. Queued jobs remain safe.", 502);
+      return json({ dispatched: true, dispatchState, queued, biometrics: false });
+    }
     if (body.action === "retry")
       return json({
         queued: await catalogue.rpc("event_retry_quality_v1", { p_event: event.id, p_limit: 500 }),
