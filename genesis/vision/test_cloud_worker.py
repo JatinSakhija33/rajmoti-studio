@@ -24,6 +24,18 @@ def make_jpeg_bytes(width: int = 800, height: int = 600) -> bytes:
 
 
 class CloudWorkerTests(unittest.TestCase):
+    def test_staging_cannot_use_production_callback(self):
+        live = "https://rajmotistudio.in/api/studio/cloud-worker"
+        stage = live.replace("://", "://staging.")
+        with patch.dict("os.environ", CLOUD_WORKER_STAGING_HOST="staging.rajmotistudio.in"):
+            self.assertEqual(cloud_worker.validate_worker_endpoint(stage), stage)
+            with self.assertRaises(ValueError):
+                cloud_worker.validate_worker_endpoint(live)
+        with patch.dict("os.environ", CLOUD_WORKER_STAGING_HOST="unknown.invalid"):
+            with self.assertRaises(ValueError):
+                cloud_worker.validate_worker_endpoint(live)
+
+
     def test_webp_metadata_checks_dimensions_without_allocating_a_decoder_canvas(self):
         encoded = io.BytesIO()
         exif = Image.Exif()

@@ -10,11 +10,12 @@ create table net.requests(body jsonb);
 create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds integer)
 returns void language plpgsql as $$
 begin
-  if url<>'https://rajmotistudio.in/api/studio/reconcile'
+  if url<>'https://staging.rajmotistudio.in/api/studio/reconcile'
      or headers->>'Authorization' is distinct from 'Bearer '||repeat('x',32)
      or timeout_milliseconds<>70000 then raise exception 'Unexpected scheduler request'; end if;
   insert into net.requests values(body);
 end $$;
+set studio.reconcile_origin='https://staging.rajmotistudio.in';
 \ir install-cloud-reconciliation.sql
 
 begin;

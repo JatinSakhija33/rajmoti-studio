@@ -50,9 +50,12 @@ slots = threading.BoundedSemaphore(MAX_CONCURRENCY)
 
 def validate_worker_endpoint(endpoint: str, allow_local: bool = False) -> str:
     parsed = urllib.parse.urlsplit(endpoint)
-    is_prod = (
+    staging = os.environ.get("CLOUD_WORKER_STAGING_HOST")
+    if staging is not None and staging != "staging.rajmotistudio.in":
+        raise ValueError("Unknown staging host")
+    is_trusted = (
         parsed.scheme == "https"
-        and parsed.hostname == "rajmotistudio.in"
+        and parsed.hostname == (staging or "rajmotistudio.in")
         and parsed.port in (None, 443)
     )
     is_local = (
@@ -61,7 +64,7 @@ def validate_worker_endpoint(endpoint: str, allow_local: bool = False) -> str:
         and parsed.hostname in ("127.0.0.1", "localhost")
     )
     if (
-        not (is_prod or is_local)
+        not (is_trusted or is_local)
         or parsed.path != "/api/studio/cloud-worker"
         or parsed.username
         or parsed.password
