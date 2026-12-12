@@ -98,6 +98,8 @@ export async function privateDeliveryFixture() {
         "event_face_index_shards",
         "event_analysis_results",
         "event_worker_sessions",
+        "guest_asset_grants",
+        "guest_album_selections",
       ].includes(table)
     )
       throw Error("Unimplemented fixture REST path " + url.pathname);
