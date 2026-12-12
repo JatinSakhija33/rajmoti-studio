@@ -15,10 +15,10 @@ The existing Docker HTTP worker runs quality analysis only. PostgreSQL owns job 
 
 ## One optional schedule
 
-The selected Free project's Extensions page listed pg_cron 1.6.4 and pg_net 0.20.4 as available for installation. No live configuration was changed. After separate review, rehearse the four 20261212 migrations on a matching staging schema before enabling the schedule. Pause dispatch during rollout and update Pages and Docker together because the old worker omits lease credentials.
+Follow the [V1 deployment checklist](V1_DEPLOYMENT.md) for the full migration order and matching Pages and Docker rollout. The older worker omits lease credentials.
 
-1. Verify pg_cron, pg_net and Vault are installed. Provision a fresh random scheduler-only value of at least 32 characters as cloud_reconcile_secret in Vault and CLOUD_RECONCILE_SECRET in Pages. Keep the processor credential separate. Keep the service role inside Pages.
-2. Review scripts/event-intelligence/install-cloud-reconciliation.sql. It pins the production Pages endpoint. For staging, substitute an approved isolated Pages URL and use isolated credentials. Apply once as the database operator. The migration itself installs no extensions or schedule.
+1. Verify pg_cron, pg_net and Vault. Use `scripts/event-intelligence/provision-scheduler-key.sql` in the reviewed environment and copy the dedicated Vault value directly to `CLOUD_RECONCILE_SECRET` in Pages.
+2. Set `studio.reconcile_origin` to the exact approved HTTPS origin in the install session. Apply `scripts/event-intelligence/install-cloud-reconciliation.sql` as the operator. The schedule pins the chosen origin at installation. Each environment needs its own credentials.
 3. Every minute SQL checks up to 500 asset IDs for absent jobs, closes up to 50 exhausted expired leases and rotates across events with eligible jobs. A full repair pass takes approximately one minute per 500 assets. Normal verification enqueues immediately. No eligible work produces no HTTP call. Pages rechecks eligibility and session authority before contacting Render. A missed HTTP request leaves the next tick able to retry.
 4. Inspect cron.job_run_details and persisted processing counts. A successful schedule invocation means only that the SQL ran. Keep provider credentials, lease values, HTTP headers and exchanged media out of logs.
 5. To pause, run `select cron.unschedule('studio-quality-reconciliation');` as the installing operator and disable cloud dispatch. Preserve the additive schema, archived files and completed jobs. Keep prior versions of Pages and Docker paired. Review any files over the old 10 MiB limit before rolling back application support.
