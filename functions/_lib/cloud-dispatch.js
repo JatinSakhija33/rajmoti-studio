@@ -1,5 +1,3 @@
-import { ensureCloudWorkerSession } from "./event-worker.js";
-
 const b64u = (bytes) =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)))
     .replaceAll("+", "-")
@@ -81,7 +79,7 @@ export async function dispatchCloudProcessor(
   catalogue,
   env,
   eventId,
-  { assetId = null, reason = "verified_upload", coalesce = true, timeoutMs = 2500 } = {},
+  { assetId = null, reason = "verified_upload", timeoutMs = 2500 } = {},
 ) {
   let origin;
   try {
@@ -90,24 +88,6 @@ export async function dispatchCloudProcessor(
     return "queued_dispatch_failed";
   }
   if (!origin) return "queued";
-
-  if (coalesce) {
-    const active = await catalogue
-      .request(
-        "event_worker_sessions?" +
-          new URLSearchParams({
-            event_id: "eq." + eventId,
-            revoked_at: "is.null",
-            last_seen_at: "gt." + new Date(Date.now() - 15_000).toISOString(),
-            select: "id",
-            limit: "1",
-          }),
-      )
-      .catch(() => []);
-    if (Array.isArray(active) && active.length > 0) {
-      return "queued_coalesced";
-    }
-  }
 
   try {
     const oidcToken = await mintCloudRunOidcToken(env, origin).catch(() => null);
@@ -119,6 +99,7 @@ export async function dispatchCloudProcessor(
     const res = await fetch(origin + "/process-event", {
       method: "POST",
       headers,
+      redirect: "error",
       body: JSON.stringify({
         eventId,
         ...(assetId ? { assetId } : {}),
@@ -127,27 +108,14 @@ export async function dispatchCloudProcessor(
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (res.ok) {
-      await ensureCloudWorkerSession(
-        catalogue,
-        eventId,
-        env.CLOUD_PROCESSOR_SECRET,
-        true,
-      ).catch(() => {});
-      return "dispatched";
-    }
+    await res.body?.cancel();
+    if (res.status === 200) return "dispatched";
+    if (res.status === 202 || res.status === 429 || res.status === 503)
+      return "queued_dispatch_pending";
     return "queued_dispatch_failed";
   } catch (error) {
-    if (error && (error.name === "TimeoutError" || error.name === "AbortError")) {
-      // Do not confuse a 2.5s cold-start timeout with confirmed processing failure.
-      await ensureCloudWorkerSession(
-        catalogue,
-        eventId,
-        env.CLOUD_PROCESSOR_SECRET,
-        true,
-      ).catch(() => {});
+    if (error?.name === "TimeoutError" || error?.name === "AbortError")
       return "queued_dispatch_pending";
-    }
     return "queued_dispatch_failed";
   }
 }

@@ -11,12 +11,9 @@ import {
   LEASE_SECONDS,
   ensureCloudWorkerSession,
 } from "../../_lib/event-worker.js";
-import { dispatchCloudProcessor } from "../../_lib/cloud-dispatch.js";
 import { storageForLocation } from "../../_lib/storage-connections.js";
 
-const MAX_EVENT_CLOUD_JOBS = 5000;
-
-function constantTimeEqual(a, b) {
+export function constantTimeEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length || a.length < 32)
     return false;
   let diff = 0;
@@ -39,128 +36,44 @@ export async function onRequestPost({ request, env }) {
     const session = await ensureCloudWorkerSession(catalogue, eventId, secret);
 
     if (body.action === "claim") {
-      // Enforce cumulative per-event processing budget in the database.
-      const status = await catalogue.rpc("event_worker_status_v1", { p_event: eventId });
-      const totalProcessed = Number(status?.processing?.done || 0);
-      if (totalProcessed >= MAX_EVENT_CLOUD_JOBS) {
-        return json({ job: null, budgetExhausted: true, biometrics: false });
-      }
-
       const job = await catalogue.rpc("event_claim_worker_job_v1", {
         p_event: eventId,
         p_worker: session.id,
         p_seconds: LEASE_SECONDS,
       });
-      if (job?.assetId) {
-        const existingMeta = await catalogue
-          .request(
-            "event_analysis_results?" +
-              new URLSearchParams({
-                event_id: "eq." + eventId,
-                asset_id: "eq." + job.assetId,
-                select: "metadata",
-                limit: "1",
-              }),
-          )
-          .catch(() => []);
-        if (existingMeta[0]?.metadata?.width && existingMeta[0]?.metadata?.height) {
-          job.originalMetadata = existingMeta[0].metadata;
-        }
-      }
+      if (job?.budgetExhausted)
+        return json({ job: null, budgetExhausted: true, biometrics: false });
       return json({ job, biometrics: false });
     }
 
+    // Older containers can still query status during a rolling update.
     if (body.action === "continue") {
       const status = await catalogue.rpc("event_worker_status_v1", { p_event: eventId });
-      const queued = Number(status?.processing?.queued || 0);
-      const done = Number(status?.processing?.done || 0);
-      if (queued <= 0 || done >= MAX_EVENT_CLOUD_JOBS) {
-        return json({ continued: false, queued, done, biometrics: false });
-      }
-      const dispatchState = await dispatchCloudProcessor(catalogue, env, eventId, {
-        reason: "batch_continuation",
-        coalesce: false,
-        timeoutMs: 2500,
-      });
       return json({
-        continued: dispatchState === "dispatched" || dispatchState === "queued_dispatch_pending",
-        dispatchState,
-        queued,
+        continued: false,
+        queued: status.processing.queued,
+        done: status.processing.done,
         biometrics: false,
       });
     }
 
     if (body.action === "fetch_media") {
-      const assetId = uuid(body.assetId);
-      const preferPreview = body.preferPreview === true;
-      let variant = "original";
-      let location = null;
-      let derivative = null;
-
-      if (preferPreview) {
-        const derivatives = await catalogue.request(
-          "event_media_derivatives?" +
-            new URLSearchParams({
-              event_id: "eq." + eventId,
-              asset_id: "eq." + assetId,
-              kind: "eq.thumbnail",
-              select: "id,mime,bytes",
-              order: "id.desc",
-              limit: "1",
-            }),
-        );
-        derivative = derivatives[0] || null;
-        if (derivative) {
-          const previewLocs = await catalogue.request(
-            "event_asset_locations?" +
-              new URLSearchParams({
-                event_id: "eq." + eventId,
-                asset_id: "eq." + assetId,
-                derivative_id: "eq." + derivative.id,
-                availability: "eq.verified",
-                select: "provider,object_id,connection_id,provider_version,verified_at",
-                order: "verified_at.desc",
-                limit: "1",
-              }),
-          );
-          if (previewLocs[0]?.object_id) {
-            location = previewLocs[0];
-            variant = "preview";
-          }
-        }
-      }
-
-      if (!location) {
-        const origLocs = await catalogue.request(
-          "event_asset_locations?" +
-            new URLSearchParams({
-              event_id: "eq." + eventId,
-              asset_id: "eq." + assetId,
-              derivative_id: "is.null",
-              availability: "eq.verified",
-              select: "provider,object_id,connection_id,provider_version,verified_at",
-              order: "verified_at.desc",
-              limit: "1",
-            }),
-        );
-        location = origLocs[0] || null;
-      }
-
-      if (!location?.object_id || !location.connection_id) {
-        throw deliveryError("Private asset location unavailable", 404);
-      }
-
-      const storage = await storageForLocation(env, catalogue, location);
-      const upstream = await storage.openRead({
-        file_id: location.object_id,
-        version: location.provider_version,
-        bytes: Number(derivative?.bytes || 0) || undefined,
+      const location = await catalogue.rpc("event_cloud_media_v1", {
+        p_event: eventId,
+        p_worker: session.id,
+        p_id: uuid(body.jobId),
+        p_token: uuid(body.leaseToken),
+        p_asset: uuid(body.assetId),
+        p_preview: body.preferPreview === true,
       });
+      if (!location) throw deliveryError("Active media lease required", 403);
+      const storage = await storageForLocation(env, catalogue, location);
+      const upstream = await storage.openRead(location);
       return new Response(upstream.body, {
-        status: 200,
         headers: {
-          "Content-Type": variant === "preview" ? derivative?.mime || "image/jpeg" : "application/octet-stream",
-          "X-Rajmoti-Media-Variant": variant,
+          "Content-Type": location.mime,
+          "X-Rajmoti-Media-Variant": location.variant,
+          "X-Rajmoti-Media-Sha256": location.sha256,
           "Cache-Control": "no-store",
         },
       });

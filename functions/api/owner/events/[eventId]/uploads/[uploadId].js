@@ -153,16 +153,12 @@ export async function onRequestPost({ request, env, params, waitUntil }) {
         },
       );
 
-      // Ensure persistent quality processing job exists, coalesce across instances, and report honest dispatch state.
-      await upload.catalogue
-        .rpc("event_enqueue_quality_v1", { p_event: params.eventId, p_limit: 500 })
-        .catch(() => {});
-
+      // Asset verification enqueues atomically. HTTP dispatch only reduces latency.
       const processingState = await dispatchCloudProcessor(
         upload.catalogue,
         env,
         params.eventId,
-        { assetId, reason: "verified_upload", coalesce: true, timeoutMs: 2500 },
+        { assetId, reason: "verified_upload", timeoutMs: 2500 },
       );
 
       return json(

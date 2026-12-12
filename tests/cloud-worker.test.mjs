@@ -92,7 +92,7 @@ test("cloud worker authenticates, reuses validated preview, handles concurrent w
       [conn.id, eventId],
     );
 
-    // 2. Upload 10 real synthetic JPEG photos and verify honest dispatch + coalescing
+    // 2. Upload 10 real synthetic JPEG photos and verify honest dispatch with no recent-session suppression
     const preview = prepareJpegPreview(syntheticJpeg);
     const prevHash = hash(preview);
     const assetIds = [];
@@ -144,13 +144,11 @@ test("cloud worker authenticates, reuses validated preview, handles concurrent w
 
       if (i === 0) {
         assert.equal(finBody.processing, "queued_dispatch_failed");
-      } else if (i === 1) {
-        assert.equal(finBody.processing, "dispatched");
       } else {
-        assert.equal(finBody.processing, "queued_coalesced");
+        assert.equal(finBody.processing, "queued_dispatch_pending");
       }
     }
-    assert.ok(webhookCalls <= 10 && webhookCalls >= 2);
+    assert.equal(webhookCalls, 10);
 
     // 3. Unauthorized cloud-worker request must fail closed
     const denied = await cloudWorker.onRequestPost({
@@ -192,14 +190,58 @@ test("cloud worker authenticates, reuses validated preview, handles concurrent w
       request: new Request("https://gallery.test/api/studio/cloud-worker", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + cloudSecret },
-        body: JSON.stringify({ eventId, action: "fetch_media", assetId: j1.assetId, preferPreview: true }),
+        body: JSON.stringify({
+          eventId,
+          action: "fetch_media",
+          assetId: j1.assetId,
+          jobId: j1.id,
+          leaseToken: j1.leaseToken,
+          preferPreview: true,
+        }),
       }),
       env,
     });
     assert.equal(mediaRes.status, 200);
     assert.equal(mediaRes.headers.get("X-Rajmoti-Media-Variant"), "preview");
 
-    // 5b. Continuation endpoint checks queued count (catches newly arrived photos) and dispatches next batch
+    assert.equal(mediaRes.headers.get("X-Rajmoti-Media-Sha256"), prevHash);
+    assert.equal(hash(new Uint8Array(await mediaRes.arrayBuffer())), prevHash);
+    const fetchMedia = (override) =>
+      cloudWorker.onRequestPost({
+        request: new Request("https://gallery.test/api/studio/cloud-worker", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + cloudSecret },
+          body: JSON.stringify({
+            eventId,
+            action: "fetch_media",
+            assetId: j1.assetId,
+            jobId: j1.id,
+            leaseToken: j1.leaseToken,
+            ...override,
+          }),
+        }),
+        env,
+      });
+    const original = await fetchMedia({});
+    assert.equal(original.status, 200);
+    assert.equal(hash(new Uint8Array(await original.arrayBuffer())), j1.sha256);
+    assert.equal((await fetchMedia({ jobId: undefined })).status, 400);
+    assert.equal((await fetchMedia({ leaseToken: undefined })).status, 400);
+    for (const override of [
+      { jobId: j2.id },
+      { assetId: j2.assetId },
+      { leaseToken: j2.leaseToken },
+      { eventId: crypto.randomUUID() },
+    ])
+      assert.equal((await fetchMedia(override)).status, 403);
+    await role(f.db, "postgres");
+    await f.db.query(
+      "update public.event_processing_jobs set lease_until=now()-interval '1 second' where id=$1",
+      [j1.id],
+    );
+    assert.equal((await fetchMedia({})).status, 403);
+
+    // Old containers can request status without triggering another worker.
     const contRes = await cloudWorker.onRequestPost({
       request: new Request("https://gallery.test/api/studio/cloud-worker", {
         method: "POST",
@@ -210,7 +252,8 @@ test("cloud worker authenticates, reuses validated preview, handles concurrent w
     });
     assert.equal(contRes.status, 200);
     const contBody = await contRes.json();
-    assert.equal(contBody.continued, true);
+    assert.equal(contBody.continued, false);
+    assert.equal(webhookCalls, 10);
     assert.ok(contBody.queued >= 8);
 
     // 6. Scale benchmark: 100, 1,000, and 5,000 synthetic assets enqueued & retrieved via indexed collections
@@ -244,7 +287,10 @@ test("cloud worker authenticates, reuses validated preview, handles concurrent w
         [eventId, collectionId, count],
       );
       const readRes = await collectionAssets.onRequestGet({
-        request: request(`/api/owner/events/${eventId}/collections/${collectionId}/assets?limit=24`, "GET"),
+        request: request(
+          `/api/owner/events/${eventId}/collections/${collectionId}/assets?limit=24`,
+          "GET",
+        ),
         env,
         params: { eventId, collectionId },
       });
@@ -253,7 +299,10 @@ test("cloud worker authenticates, reuses validated preview, handles concurrent w
       assert.equal(readBody.items.length, 24);
       scaleStats[count] = Math.round((performance.now() - start) * 100) / 100;
     }
-    console.log("Cloud Worker & Indexed Retrieval Scale Benchmarks (ms):", JSON.stringify(scaleStats));
+    console.log(
+      "Cloud Worker & Indexed Retrieval Scale Benchmarks (ms):",
+      JSON.stringify(scaleStats),
+    );
   } finally {
     globalThis.fetch = prevFetch;
     await f.close();
