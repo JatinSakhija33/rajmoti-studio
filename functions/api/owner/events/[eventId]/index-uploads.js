@@ -9,7 +9,7 @@ export async function onRequestPost({ request, env, params }) {
   try {
     const owner = await ownerCatalogue(request, env);
     assertOrigin(request);
-    if (env.EVENT_FACE_INDEXING_ENABLED !== "true" || env.GENESIS_QUOTAS_ENABLED !== "true")
+    if (env.EVENT_FACE_PRIVACY_ENABLED !== "true" || env.EVENT_FACE_INDEXING_ENABLED !== "true" || env.GENESIS_QUOTAS_ENABLED !== "true")
       throw deliveryError(
         "Private index uploads await validated model, tenant quotas and staging configuration.",
         503,
@@ -28,6 +28,8 @@ export async function onRequestPost({ request, env, params }) {
       body.filename.length > 255
     )
       throw deliveryError("Use a bounded verified-index manifest");
+    const [project] = await owner.request("event_projects?id=eq." + eventId + "&select=face_consent_enabled");
+    if (!project?.face_consent_enabled) throw deliveryError("Event consent is disabled.", 403);
     await owner.rpc("event_prepare_index_upload_v3", {
       p_id: id,
       p_event: eventId,

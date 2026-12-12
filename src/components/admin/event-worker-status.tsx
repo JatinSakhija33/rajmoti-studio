@@ -3,6 +3,7 @@ import { eventApi } from "@/lib/event-workspace-api";
 type Status = {
   mode: "quality-only";
   biometrics: false;
+  facePolicy?: { enabled: boolean; requests: number };
   worker: { connected: boolean; state: string; lastSeen: string | null };
   processing: { queued: number; running: number; done: number; failed: number };
 };
@@ -35,15 +36,20 @@ export function EventWorkerStatus({ eventId, archived }: { eventId: string; arch
       clearInterval(timer);
     };
   }, [endpoint]);
-  async function act(action: "pair" | "revoke" | "retry") {
+  async function act(action: "pair" | "revoke" | "retry" | "face_policy") {
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      const result = await eventApi<{ queued?: number }>(endpoint, { action });
-      if (action === "pair") {
+      const result = await eventApi<{ queued?: number }>(
+        endpoint,
+        action === "face_policy" ? { action, enabled: !status?.facePolicy?.enabled } : { action },
+      );
+      if (action === "face_policy") {
+        setMessage("Consent settings saved.");
+      } else if (action === "pair") {
         const url = URL.createObjectURL(
             new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }),
           ),
@@ -81,6 +87,24 @@ export function EventWorkerStatus({ eventId, archived }: { eventId: string; arch
           : "Available when worker is connected"}
         . Biometric processing is disabled.
       </p>
+      {status?.facePolicy && (
+        <div className="space-y-1 text-sm">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={status.facePolicy.enabled}
+              disabled={busy || (archived && !status.facePolicy.enabled)}
+              onChange={() => void act("face_policy")}
+            />
+            Allow individual face-search consent for this event
+          </label>
+          <p>
+            Turning this off retires existing indexes. Model approval and individual consent are
+            still required.
+          </p>
+          <p>Face data removal requests for review: {status.facePolicy.requests}</p>
+        </div>
+      )}
       {status && (
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {Object.entries(status.processing).map(([label, count]) => (

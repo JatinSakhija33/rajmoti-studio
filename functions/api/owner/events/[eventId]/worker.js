@@ -24,6 +24,9 @@ export async function onRequestGet({ request, env, params }) {
     const session = sessions[0],
       expired = session && Date.parse(session.expires_at) <= Date.now();
     return json({
+      ...(env.EVENT_FACE_PRIVACY_ENABLED === "true"
+        ? { facePolicy: await catalogue.rpc("event_face_policy_v1", { p_event: event.id }) }
+        : {}),
       mode: "quality-only",
       biometrics: false,
       cloudProcessorConfigured: Boolean(env.CLOUD_PROCESSOR_URL && env.CLOUD_PROCESSOR_SECRET),
@@ -59,6 +62,13 @@ export async function onRequestPost({ request, env, params }) {
     const { event, catalogue } = await ownerEvent(request, env, params.eventId);
     assertOrigin(request);
     const body = await readLimitedJson(request, 2048);
+    if (body.action === "face_policy") {
+      if (env.EVENT_FACE_PRIVACY_ENABLED !== "true" || typeof body.enabled !== "boolean")
+        throw deliveryError("Privacy controls unavailable", 403);
+      return json(await catalogue.rpc("event_face_policy_v1", {
+        p_event: event.id, p_enabled: body.enabled,
+      }));
+    }
     if (body.action === "revoke") {
       await catalogue.request(
         "event_worker_sessions?" +
