@@ -1,299 +1,407 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { privateDeliveryFixture, role } from "./helpers/private-delivery-fixture.mjs";
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { privateDeliveryFixture, role, OWNER } from "./helpers/private-delivery-fixture.mjs";
 import { privateDriveHttp } from "./helpers/private-drive-http.mjs";
 import { syntheticJpeg } from "./helpers/synthetic-photo.mjs";
-import { prepareJpegPreview } from "../functions/_lib/image-preview.js";
-import * as cloudWorker from "../functions/api/studio/cloud-worker.js";
+import { sealTokens } from "../functions/_lib/storage-connections.js";
+import { dispatchCloudProcessor } from "../functions/_lib/cloud-dispatch.js";
+import { onRequestPost as reconcile } from "../functions/api/studio/reconcile.js";
 import * as ownerEvents from "../functions/api/owner/events.js";
+import * as cloudWorker from "../functions/api/studio/cloud-worker.js";
 
-const hash = (value) =>
-  Array.from(sha256(value), (byte) => byte.toString(16).padStart(2, "0")).join("");
+const secret = "cloud-drainage-secret-".padEnd(32, "a");
+const workerUrl = "https://cloud-worker.invalid";
+const headers = { "Content-Type": "application/json", Authorization: "Bearer " + secret };
 
-function request(path, method = "GET", body) {
-  return new Request("https://gallery.test" + path, {
-    method,
-    headers: {
-      Origin: "https://gallery.test",
-      Authorization: "Bearer qa-admin",
-      ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
+// Bind an ephemeral loopback port and use the exact production Python handler.
+async function startWorker(endpoint) {
+  const child = spawn(
+    process.env.PYTHON || "python",
+    [
+      "-c",
+      `
+import os
+from cloud_worker import ThreadingHTTPServer, make_handler
+handler = make_handler(os.environ["CLOUD_PROCESSOR_SECRET"], os.environ["CLOUD_WORKER_ENDPOINT"], allow_local=True)
+with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+    print(server.server_port, flush=True)
+    server.serve_forever()
+`,
+    ],
+    {
+      detached: true,
+      cwd: new URL("../genesis/vision/", import.meta.url),
+      env: {
+        ...process.env,
+        CLOUD_PROCESSOR_SECRET: secret,
+        CLOUD_WORKER_ENDPOINT: endpoint,
+        CLOUD_WORKER_CONCURRENCY: "1",
+      },
+      stdio: ["ignore", "pipe", "inherit"],
     },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
+  );
+  const exited = once(child, "exit");
+  const [port] = await Promise.race([
+    once(child.stdout, "data"),
+    exited.then(() => {
+      throw Error("Python worker failed to start");
+    }),
+  ]);
+  return {
+    url: "http://127.0.0.1:" + Number(port) + "/process-event",
+    async stop() {
+      if (child.exitCode === null && child.signalCode === null) process.kill(-child.pid, "SIGKILL");
+      await exited;
+    },
+  };
 }
 
-test("autonomous 100-photo cloud drainage across 25-job batches with crash/lease-expiry & retry recovery", async () => {
+test("autonomous real Python HTTP worker drainage", { timeout: 180000 }, async () => {
   const f = await privateDeliveryFixture();
-  const prevFetch = globalThis.fetch;
-  const drive = privateDriveHttp(prevFetch);
-  const cloudSecret = "cloud-drainage-secret-".padEnd(32, "a");
+  const drive = privateDriveHttp(globalThis.fetch);
   const env = {
     ...f.env,
-    CLOUD_PROCESSOR_SECRET: cloudSecret,
-    CLOUD_PROCESSOR_URL: "https://cloud-worker.invalid",
+    CLOUD_PROCESSOR_SECRET: secret,
+    CLOUD_PROCESSOR_URL: workerUrl,
+    CLOUD_RECONCILE_SECRET: crypto.randomUUID(),
   };
-
-  let batchInvocations = 0;
-  let simulatedCrashDone = false;
-  let simulatedRetryDone = false;
-
-  async function runCloudBatch(eventId, maxJobs = 25) {
-    batchInvocations++;
-    let processed = 0;
-
-    for (let i = 0; i < maxJobs; i++) {
-      const claimRes = await cloudWorker.onRequestPost({
-        request: new Request("https://gallery.test/api/studio/cloud-worker", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + cloudSecret,
-          },
-          body: JSON.stringify({ eventId, action: "claim" }),
-        }),
-        env,
+  const connection = crypto.randomUUID();
+  let worker, workerId;
+  let serial = 0;
+  async function seed(eventId, count, previews = false) {
+    await role(f.db, "postgres");
+    for (let i = 0; i < count; i++) {
+      const id = crypto.randomUUID();
+      // Unique JPEG comment segments preserve the actual compressed image.
+      const content = Buffer.concat([
+        syntheticJpeg.slice(0, 2),
+        Buffer.from([255, 254, 0, 4, serial >> 8, serial++ & 255]),
+        syntheticJpeg.slice(2),
+      ]);
+      const digest = createHash("sha256").update(content).digest("hex");
+      drive.files.set(id, {
+        id,
+        name: id + ".jpg",
+        size: content.length,
+        content,
+        version: "1",
+        mimeType: "image/jpeg",
       });
-      assert.equal(claimRes.status, 200);
-      const { job } = await claimRes.json();
-      if (!job) break;
-
-      // Simulate worker crash + expired lease on first job of batch 1
-      if (!simulatedCrashDone) {
-        simulatedCrashDone = true;
-        await role(f.db, "postgres");
-        await f.db.query(
-          `update public.event_processing_jobs set lease_until = now() - interval '10 seconds' where id = $1`,
-          [job.id],
-        );
-        // Stale completion after lease expiry must be rejected (409)
-        const staleRes = await cloudWorker.onRequestPost({
-          request: new Request("https://gallery.test/api/studio/cloud-worker", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: "Bearer " + cloudSecret,
-            },
-            body: JSON.stringify({
-              eventId,
-              action: "finish",
-              jobId: job.id,
-              leaseToken: job.leaseToken,
-              result: {
-                schemaVersion: "genesis-media-v1",
-                recipe: "genesis-media-v1",
-                metricsSchema: "genesis-quality-v1",
-                eventId,
-                assetId: job.assetId,
-                sha256: job.sha256,
-                metrics: {
-                  dhash: "0123456789abcdef",
-                  laplacian: 120.5,
-                  regional: 95.2,
-                  tenengrad: 88.4,
-                  texture: 45.1,
-                  shadow: 0.02,
-                  highlight: 0.01,
-                  median: 128.0,
-                  contrast: 42.3,
-                },
-                metadata: { format: "JPEG", width: 4000, height: 3000, orientation: 1 },
-                preview: {
-                  recipe: "genesis-preview-jpeg-480-v1",
-                  sha256: job.sha256,
-                  bytes: 12000,
-                  width: 480,
-                  height: 360,
-                  mime: "image/jpeg",
-                },
-                modelVersions: { quality: "genesis-quality-v1", decoder: "Pillow-13.0.0", pretrainedModels: [] },
-              },
-            }),
-          }),
-          env,
-        });
-        assert.equal(staleRes.status, 409);
-        continue;
-      }
-
-      // Simulate transient failure + retry scheduling on second job
-      if (!simulatedRetryDone) {
-        simulatedRetryDone = true;
-        const failRes = await cloudWorker.onRequestPost({
-          request: new Request("https://gallery.test/api/studio/cloud-worker", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: "Bearer " + cloudSecret,
-            },
-            body: JSON.stringify({
-              eventId,
-              action: "fail",
-              jobId: job.id,
-              leaseToken: job.leaseToken,
-            }),
-          }),
-          env,
-        });
-        assert.equal(failRes.status, 200);
-        // Make retry immediately available in test without waiting 15s backoff
-        await role(f.db, "postgres");
-        await f.db.query(
-          `update public.event_processing_jobs set available_at = now() - interval '1 second' where id = $1`,
-          [job.id],
-        );
-        continue;
-      }
-
-      // Active lease renewal heartbeat
-      const hbRes = await cloudWorker.onRequestPost({
-        request: new Request("https://gallery.test/api/studio/cloud-worker", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + cloudSecret,
-          },
-          body: JSON.stringify({
-            eventId,
-            action: "heartbeat",
-            jobId: job.id,
-            leaseToken: job.leaseToken,
-          }),
-        }),
-        env,
+      await f.db.query(
+        "insert into public.event_media_assets(id,event_id,filename,mime,bytes,sha256,ingestion_state) values($1,$2,'drain.jpg','image/jpeg',$3,$4,'ready')",
+        [id, eventId, content.length, digest],
+      );
+      await f.db.query(
+        "insert into public.event_asset_locations(event_id,asset_id,provider,object_id,connection_id,provider_version,verified_at,verification_method,availability) values($1,$2,'drive',$3,$4,'1',now(),'readback_sha256','verified')",
+        [eventId, id, id, connection],
+      );
+      if (!previews) continue;
+      const derivative = crypto.randomUUID();
+      drive.files.set(derivative, {
+        id: derivative,
+        name: "preview.jpg",
+        size: content.length,
+        content,
+        version: "1",
+        mimeType: "image/jpeg",
       });
-      assert.equal(hbRes.status, 200);
-
-      // Commit non-biometric result
-      const finRes = await cloudWorker.onRequestPost({
-        request: new Request("https://gallery.test/api/studio/cloud-worker", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + cloudSecret,
-          },
-          body: JSON.stringify({
-            eventId,
-            action: "finish",
-            jobId: job.id,
-            leaseToken: job.leaseToken,
-            result: {
-              schemaVersion: "genesis-media-v1",
-              recipe: "genesis-media-v1",
-              metricsSchema: "genesis-quality-v1",
-              eventId,
-              assetId: job.assetId,
-              sha256: job.sha256,
-              metrics: {
-                dhash: "0123456789abcdef",
-                laplacian: 120.5,
-                regional: 95.2,
-                tenengrad: 88.4,
-                texture: 45.1,
-                shadow: 0.02,
-                highlight: 0.01,
-                median: 128.0,
-                contrast: 42.3,
-              },
-              metadata: { format: "JPEG", width: 4000, height: 3000, orientation: 1 },
-              preview: {
-                recipe: "genesis-preview-jpeg-480-v1",
-                sha256: job.sha256,
-                bytes: 12000,
-                width: 480,
-                height: 360,
-                mime: "image/jpeg",
-              },
-              modelVersions: { quality: "genesis-quality-v1", decoder: "Pillow-13.0.0", pretrainedModels: [] },
-            },
-          }),
-        }),
-        env,
-      });
-      assert.equal(finRes.status, 200);
-      processed++;
+      await f.db.query(
+        "insert into public.event_media_derivatives(id,event_id,asset_id,kind,recipe_version,private_object_key,bytes) values($1,$2,$3,'thumbnail',$4,$5,$6)",
+        [
+          derivative,
+          eventId,
+          id,
+          "guest-preview-v1:image/jpeg:" + digest,
+          "private:" + id,
+          content.length,
+        ],
+      );
+      await f.db.query(
+        "insert into public.event_asset_locations(event_id,asset_id,derivative_id,provider,object_id,connection_id,provider_version,verified_at,verification_method,availability) values($1,$2,$3,'drive',$4,$5,'1',now(),'readback_sha256','verified')",
+        [eventId, id, derivative, derivative, connection],
+      );
+      await f.db.query(
+        `insert into public.event_analysis_results(event_id,asset_id,kind,recipe_version,source_sha256,metrics,metadata,preview,model_versions,worker_session_id) values($1,$2,'quality','genesis-media-v1',$3,'{}','{"format":"JPEG","width":8,"height":6,"orientation":1}','{}','{}',$4)`,
+        [eventId, id, digest, workerId],
+      );
     }
-
-    // Trigger durable continuation check
-    const contRes = await cloudWorker.onRequestPost({
+  }
+  async function counts(eventId) {
+    await role(f.db, "postgres");
+    const { rows } = await f.db.query(
+      "select state,count(*)::int as n from public.event_processing_jobs where event_id=$1 group by state",
+      [eventId],
+    );
+    return Object.fromEntries(rows.map((r) => [r.state, r.n]));
+  }
+  function processEvent(eventId) {
+    return fetch(worker.url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ eventId, maxJobs: 25 }),
+    });
+  }
+  function api(body) {
+    return cloudWorker.onRequestPost({
       request: new Request("https://gallery.test/api/studio/cloud-worker", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + cloudSecret,
-        },
-        body: JSON.stringify({ eventId, action: "continue" }),
+        headers,
+        body: JSON.stringify(body),
       }),
       env,
     });
-    assert.equal(contRes.status, 200);
-    return { processed, cont: await contRes.json() };
   }
-
-  let pendingContinuation = false;
-  globalThis.fetch = async (input, init) => {
-    const url = String(input instanceof Request ? input.url : input);
-    if (url.startsWith("https://cloud-worker.invalid/process-event")) {
-      pendingContinuation = true;
-      return new Response(JSON.stringify({ accepted: true }), {
-        status: 202,
-        headers: { "Content-Type": "application/json" },
+  async function createEvent() {
+    const created = await ownerEvents.onRequestPost({
+      env,
+      request: new Request("https://gallery.test/api/owner/events", {
+        method: "POST",
+        headers: { ...headers, Origin: "https://gallery.test", Authorization: "Bearer qa-admin" },
+        body: JSON.stringify({ name: "Autonomous drain", clientRequestId: crypto.randomUUID() }),
+      }),
+    });
+    assert.equal(created.status, 201);
+    return created.json();
+  }
+  async function eligible() {
+    await role(f.db, "postgres");
+    return (await f.db.query("select public.event_reconcile_quality_v1() as event_id")).rows[0]
+      .event_id;
+  }
+  function wake(eventId, key = env.CLOUD_RECONCILE_SECRET) {
+    return reconcile({
+      env,
+      request: new Request("https://gallery.test/api/studio/reconcile", {
+        method: "POST",
+        headers: { ...headers, Authorization: "Bearer " + key },
+        body: JSON.stringify({ eventId }),
+      }),
+    });
+  }
+  async function recover(eventId) {
+    assert.equal(await eligible(), eventId);
+    const response = await wake(eventId);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).dispatchState, "dispatched");
+  }
+  let ageSession = null;
+  let agedJobs = 0;
+  let stopAtFinish = false;
+  let lateEvent = null;
+  const interrupted = Promise.withResolvers();
+  const onShutdown = Promise.withResolvers();
+  let nestedCalls = 0;
+  const server = createServer(async (req, res) => {
+    try {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      const body = JSON.parse(raw);
+      if (body.action === "continue") nestedCalls++;
+      if (body.action === "finish" && stopAtFinish) {
+        interrupted.resolve(body);
+        return; // Lost before commit. The test terminates the entire worker process group.
+      }
+      const response = await cloudWorker.onRequestPost({
+        request: new Request("https://gallery.test" + req.url, {
+          method: req.method,
+          headers: req.headers,
+          body: raw,
+        }),
+        env,
       });
+      if (body.eventId === ageSession && body.action === "finish" && response.ok) {
+        // Advance session age, not the DB clock or the worker's lease. 100 * 150s = 4h10m.
+        await role(f.db, "postgres");
+        const aged = await f.db.query(
+          "update public.event_worker_sessions set expires_at=expires_at-interval '150 seconds' where event_id=$1 and is_cloud returning id",
+          [body.eventId],
+        );
+        assert.equal(aged.rows.length, 1);
+        agedJobs++;
+      }
+      if (
+        body.action === "claim" &&
+        body.eventId === lateEvent &&
+        !(await response.clone().json()).job
+      ) {
+        lateEvent = null;
+        // Insert after the last empty claim, before the process-event response.
+        await seed(body.eventId, 1);
+        onShutdown.resolve(await processEvent(body.eventId));
+      }
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      res.end(Buffer.from(await response.arrayBuffer()));
+    } catch (error) {
+      interrupted.reject(error);
+      onShutdown.reject(error);
+      res.destroy();
+    }
+  });
+  let coldStart = false;
+  let wakeCount = 0;
+  globalThis.fetch = async (input, init) => {
+    if (String(input) === workerUrl + "/process-event") {
+      wakeCount++;
+      if (coldStart) {
+        // Model Render's cold-start latency exceeding the caller's deadline.
+        await once(init.signal, "abort");
+        throw init.signal.reason;
+      }
+      return drive.fetcher(worker.url, init);
     }
     return drive.fetcher(input, init);
   };
-
   try {
-    await role(f.db, "postgres");
-    const createdRes = await ownerEvents.onRequestPost({
-      request: request("/api/owner/events", "POST", {
-        name: "100-Photo Autonomous Drainage",
-        clientRequestId: crypto.randomUUID(),
-      }),
-      env,
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const endpoint = "http://127.0.0.1:" + server.address().port + "/api/studio/cloud-worker";
+    worker = await startWorker(endpoint);
+    const tokens = await sealTokens(f.env, "drive:" + connection, {
+      access_token: "synthetic-provider-token",
     });
-    assert.equal(createdRes.status, 201);
-    const { id: eventId } = await createdRes.json();
-
-    // Seed 100 verified assets (trigger automatically enqueues 100 persistent jobs)
-    const start = performance.now();
     await role(f.db, "postgres");
     await f.db.query(
-      `insert into public.event_media_assets(event_id,filename,mime,bytes,sha256,ingestion_state,review_state)
-       select $1, 'drain-'||g||'.jpg', 'image/jpeg', 2048000, encode(sha256(('drain-'||g)::bytea),'hex'), 'ready', 'unreviewed'
-       from generate_series(1, 100) as g`,
-      [eventId],
+      "insert into public.storage_connections(id,provider,account_id,display_name,root_id,encrypted_tokens,token_expires_at,created_by) values($1,'drive','test','Synthetic Drive','root',$2,now()+interval '1 hour',$3)",
+      [connection, JSON.stringify(tokens), OWNER],
     );
-
-    // Run autonomous continuation loop starting with batch 1 (max 25 per invocation)
-    pendingContinuation = true;
-    while (pendingContinuation) {
-      pendingContinuation = false;
-      const { cont } = await runCloudBatch(eventId, 25);
-      assert.equal(cont.biometrics, false);
-    }
-
-    const elapsedMs = Math.round((performance.now() - start) * 100) / 100;
-
-    // Verify all 100 jobs drained completely across multiple bounded batches
+    const { id: eventId } = await createEvent();
     await role(f.db, "postgres");
-    const counts = (
-      await f.db.query(
-        `select state, count(*)::int as c from public.event_processing_jobs where event_id=$1 group by state`,
-        [eventId],
-      )
-    ).rows;
-    const byState = Object.fromEntries(counts.map((r) => [r.state, r.c]));
-    assert.equal(byState.done, 100);
-    assert.equal(byState.queued || 0, 0);
-    assert.equal(byState.failed || 0, 0);
-    assert.ok(batchInvocations >= 4, `Expected >=4 bounded batches of 25, got ${batchInvocations}`);
-
-    console.log(
-      `100-Photo Autonomous Drainage: 100/100 done across ${batchInvocations} batches in ${elapsedMs}ms (crash+retry recovered)`,
+    workerId = crypto.randomUUID();
+    await f.db.query(
+      "insert into public.event_worker_sessions(id,event_id,owner_id,token_hash,expires_at) values($1,$2,$3,repeat('a',64),now()+interval '1 hour')",
+      [workerId, eventId, OWNER],
     );
+    const { id: originals } = await createEvent();
+    for (const [id, count, previews] of [
+      [eventId, 60, true],
+      [originals, 100, false],
+    ]) {
+      if (id === originals) ageSession = id;
+      await seed(id, count, previews);
+      const result = await processEvent(id);
+      const summary = await result.json();
+      assert.equal(result.status, 200);
+      assert.deepEqual(await counts(id), { done: count });
+      assert.equal(summary.processed, count);
+      assert.equal(summary.failed, 0);
+      assert.equal(summary.biometrics, false);
+      assert.equal(summary.previewReused, previews ? count : 0);
+      assert.equal(summary.originalDecoded, previews ? 0 : count);
+      assert.equal(summary.batches, Math.ceil(count / 25));
+      assert.equal(summary.continuationDispatched, false);
+      assert.equal(nestedCalls, 0);
+      assert.equal(wakeCount, 0);
+      console.log(count, "processed in", summary.batches, "batches", summary.seconds, "seconds");
+    }
+    ageSession = null;
+    assert.equal(agedJobs, 100);
+    const sessions = await f.db.query(
+      "select distinct worker_session_id from public.event_processing_jobs where event_id=$1",
+      [originals],
+    );
+    assert.equal(sessions.rows.length, 1);
+    assert.ok(sessions.rows[0].worker_session_id);
+    await f.db.query(
+      "update public.event_worker_sessions set expires_at=now()-interval '1 hour' where id=$1",
+      [sessions.rows[0].worker_session_id],
+    );
+    assert.equal(await eligible(), null);
+
+    assert.equal((await wake(eventId, secret)).status, 401);
+    assert.deepEqual(await (await wake(eventId)).json(), { dispatched: false });
+    assert.equal(wakeCount, 0);
+    await seed(originals, 1);
+    stopAtFinish = true;
+    const running = processEvent(originals);
+    const finish = await Promise.race([
+      interrupted.promise,
+      running.then(async (response) => {
+        throw Error("Worker stopped before finish: " + (await response.text()));
+      }),
+    ]);
+    const { jobId, leaseToken } = finish;
+    assert.equal(
+      (await api({ eventId: originals, action: "heartbeat", jobId, leaseToken })).status,
+      200,
+    );
+    for (const id of [eventId, originals]) {
+      const busy = await processEvent(id);
+      assert.equal(busy.status, 429);
+      assert.ok(Number(busy.headers.get("Retry-After")) > 0);
+      assert.equal((await busy.json()).coalesced, id === originals);
+    }
+    const lost = assert.rejects(running);
+    await worker.stop();
+    await lost;
+    stopAtFinish = false;
+    worker = await startWorker(endpoint);
+    assert.equal(await eligible(), null, "Live lease must not dispatch");
+    await f.db.query(
+      "update public.event_processing_jobs set lease_until=now()-interval '1 second' where id=$1",
+      [jobId],
+    );
+    assert.equal((await api(finish)).status, 409);
+    assert.equal(
+      (
+        await api({
+          eventId: originals,
+          action: "fetch_media",
+          jobId,
+          leaseToken,
+          assetId: finish.result.assetId,
+        })
+      ).status,
+      403,
+    );
+    await recover(originals);
+    assert.deepEqual(await counts(originals), { done: 101 });
+    assert.equal((await api(finish)).status, 409);
+
+    // Damage a synthetic provider response without changing byte length.
+    await seed(originals, 1);
+    const file = [...drive.files.values()].at(-1);
+    file.content[6] ^= 1;
+    const retry = await (await processEvent(originals)).json();
+    assert.equal(retry.failed, 1);
+    assert.deepEqual(await counts(originals), { done: 101, queued: 1 });
+    assert.equal(await eligible(), null, "Retry not due");
+    file.content[6] ^= 1;
+    await f.db.query(
+      "update public.event_processing_jobs set available_at=now()-interval '1 second' where state='queued'",
+    );
+    await recover(originals);
+    assert.deepEqual(await counts(originals), { done: 102 });
+
+    lateEvent = originals;
+    const draining = await processEvent(originals);
+    assert.equal(draining.status, 200);
+    assert.equal((await onShutdown.promise).status, 429);
+    assert.deepEqual(await counts(originals), { done: 102, queued: 1 });
+    await recover(originals);
+    assert.deepEqual(await counts(originals), { done: 103 });
+
+    await seed(originals, 1);
+    coldStart = true;
+    assert.equal(
+      await dispatchCloudProcessor(f.catalogue, env, originals, { timeoutMs: 25 }),
+      "queued_dispatch_pending",
+    );
+    coldStart = false;
+    assert.deepEqual(await counts(originals), { done: 103, queued: 1 });
+    await f.db.exec("delete from public.event_processing_jobs where state='queued'");
+    await recover(originals);
+    assert.deepEqual(await counts(originals), { done: 104 });
+    assert.equal(await eligible(), null);
+    assert.equal(nestedCalls, 0);
+    assert.equal(wakeCount, 5);
   } finally {
-    globalThis.fetch = prevFetch;
+    await worker?.stop();
+    server.closeAllConnections();
+    server.close();
     await f.close();
   }
 });
