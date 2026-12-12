@@ -48,3 +48,15 @@ Check for later reviewed migrations separately. Recheck admin and customer acces
 Each distinct fresh upload currently costs at least `ceil(original MiB / 1.25) + 4` Pages requests for preparation, status, chunks, one preview and finalization. Worker claim, original fetch and result add three, plus one for a large photo's preview. Thus 5,000 × 25 MiB would take at least 140,000 calls before guest traffic or retries. Free Pages Functions and Workers share 100,000 requests per UTC day. Check existing use, CPU and provider quotas at every step. Split oversized rehearsals across UTC days. Keep Render idle between events and watch workspace usage and suspension notices. [Pages pricing](https://developers.cloudflare.com/pages/functions/pricing/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
 
 To pause automated processing, unschedule with `select cron.unschedule('studio-quality-reconciliation');` as the installing operator, remove the Pages processor URL and redeploy. Previously verified original and preview pairs can still be approved and published manually. Large new originals above 10 MiB require the configured worker. If access is in doubt, pause publication, revoke invitations, disable `EVENT_ENGINE_V2_ENABLED` and redeploy. Restore prior Pages and Render versions together with matching settings. Preserve the migrated database, private files, encryption keys and pending jobs. Check role access, guest denial, storefront and checkout. Review files over 10 MiB before reverting to the older upload limits.
+
+## Basic monitoring
+
+Apply `scripts/event-intelligence/install-monitor.sql` after the V1 scheduler with the same explicit session origin. Every 15 minutes Supabase verifies the Pages configuration response and records aggregate failed jobs, overdue jobs and reconciliation activity. This adds 96 Pages requests per day. It leaves idle Render workers asleep. The probe checks deployment configuration only. Cloudflare function logs contain route group and status for 429 and 5xx failures or a fixed exception category. Keep log access restricted.
+
+Review as the operator before each event and during delivery.
+
+```sql
+select * from studio_monitor.samples order by sampled_at desc limit 12;
+```
+
+The newest Pages sample awaits the next tick. Investigate a gap over 30 minutes, a failed Pages check, a missing scheduler success, or any overdue or failed job. Check Cron history, worker status and the storage connection before retrying. The SQL retains 14 days of aggregate samples. This is a manual review monitor. To pause checks run `select cron.unschedule('studio-readiness');`.

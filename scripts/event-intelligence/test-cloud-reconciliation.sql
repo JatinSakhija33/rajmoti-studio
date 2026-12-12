@@ -53,3 +53,28 @@ begin
     raise exception 'Client privilege escaped'; end if;
 end $test$;
 rollback;
+
+-- Rehearse monitoring against a captured response, without outbound HTTP.
+create table cron.job(jobid bigint,jobname text,active boolean);
+create table cron.job_run_details(jobid bigint,status text,end_time timestamptz);
+create table net._http_response(id bigint,status_code int,timed_out boolean,error_msg text,content text);
+create sequence net.ids;
+create function net.http_get(url text,timeout_milliseconds integer) returns bigint language sql as
+$$ select nextval('net.ids') $$;
+\ir install-monitor.sql
+begin;
+do $test$
+declare tick text;
+begin
+  select command into strict tick from cron.commands where command like '%studio_monitor.samples%';
+  execute tick;
+  update studio_monitor.samples set sampled_at=now()-interval '15 minutes';
+  insert into net._http_response values (1,200,false,null,'{"genesis":"configured"}');
+  execute tick;
+  update studio_monitor.samples set sampled_at=now()-interval '15 minutes';
+  execute tick;
+  if (select pages_ok from studio_monitor.samples where request_id=1) is distinct from true
+    or (select pages_ok from studio_monitor.samples where request_id=2) is distinct from false
+    then raise exception 'Uptime monitor failed'; end if;
+end $test$;
+rollback;

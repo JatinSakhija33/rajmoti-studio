@@ -53,7 +53,16 @@ function structuredData(page) {
 
 export async function onRequest(context) {
   const { request } = context;
-  const original = await context.next();
+  const route = new URL(request.url).pathname.match(/^\/api\/(guest|studio|owner)(?:\/|$)/)?.[1];
+  let original;
+  try {
+    original = await context.next();
+  } catch (error) {
+    if (route) console.error("studio_api_exception", route);
+    throw error;
+  }
+  if (route && (original.status >= 500 || original.status === 429))
+    console.error("studio_api_error", route, original.status);
   const headers = new Headers(original.headers);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
