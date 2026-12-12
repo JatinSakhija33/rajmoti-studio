@@ -15,6 +15,25 @@ ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 DATETIME = re.compile(r"^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$")
 
 
+def image_metadata(source):
+    if getattr(source, "n_frames", 1) != 1:
+        raise ValueError("Unsupported image format or animation")
+    # PNG.getexif loads the full raster when EXIF is absent. Read only header metadata.
+    return checked_metadata(source.format, source.width, source.height, Image.Image.getexif(source))
+
+
+def checked_metadata(fmt, width, height, exif):
+    if fmt not in ALLOWED_FORMATS or width * height > MAX_PIXELS or min(width, height) < 3:
+        raise ValueError("Unsupported original dimensions")
+    metadata = {"format": fmt, "width": width, "height": height, "orientation": int(exif.get(274, 1))}
+    if not 1 <= metadata["orientation"] <= 8:
+        raise ValueError("Unsupported EXIF orientation")
+    captured = exif.get(36867)
+    if isinstance(captured, str) and DATETIME.fullmatch(captured):
+        metadata["exifDatetimeOriginal"] = captured
+    return metadata
+
+
 def process_bytes(data, preview_path, expected_sha256=None):
     if not 0 < len(data) <= MAX_BYTES:
         raise ValueError("Unsupported original size")
@@ -27,16 +46,7 @@ def process_bytes(data, preview_path, expected_sha256=None):
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
         with Image.open(io.BytesIO(data)) as source:
-            if source.format not in ALLOWED_FORMATS or getattr(source, "n_frames", 1) != 1:
-                raise ValueError("Unsupported image format or animation")
-            if source.width * source.height > MAX_PIXELS or min(source.size) < 3:
-                raise ValueError("Unsupported original dimensions")
-            metadata = {"format": source.format, "width": source.width, "height": source.height, "orientation": int(source.getexif().get(274, 1))}
-            if not 1 <= metadata["orientation"] <= 8:
-                raise ValueError("Unsupported EXIF orientation")
-            captured = source.getexif().get(36867)
-            if isinstance(captured, str) and DATETIME.fullmatch(captured):
-                metadata["exifDatetimeOriginal"] = captured
+            metadata = image_metadata(source)
             source.draft("RGB", (1024, 1024))
             oriented = ImageOps.exif_transpose(source).convert("RGB")
             metrics = analyze_image(oriented)
