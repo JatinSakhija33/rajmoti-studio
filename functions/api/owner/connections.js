@@ -35,7 +35,8 @@ async function probeDatabaseSchema(backendUrl, serviceRoleKey) {
   await Promise.all(
     REQUIRED_SCHEMA_TABLES.map(async (table) => {
       try {
-        const res = await fetch(`${backendUrl}/rest/v1/${table}?select=id&limit=1`, {
+        const column = table === "event_collection_assets" ? "collection_id" : "id";
+        const res = await fetch(`${backendUrl}/rest/v1/${table}?select=${column}&limit=1`, {
           method: "GET",
           headers,
         });
