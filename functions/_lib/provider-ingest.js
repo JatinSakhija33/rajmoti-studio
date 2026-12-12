@@ -88,8 +88,11 @@ export async function putAndVerify(
 
 /** Hash provider bytes with a bounded header sample and footer. No whole original buffer. */
 export async function verifyReadback(body, expectedBytes, { captureLimit = 256 * 1024 } = {}) {
-  const reader = body.getReader(),
-    hash = sha256.create(),
+  // Workers can hash natively. Feed one chunk at a time to preserve backpressure.
+  const native =
+      typeof crypto.DigestStream === "function" ? new crypto.DigestStream("SHA-256") : null,
+    hash = native ? native.getWriter() : sha256.create(),
+    reader = body.getReader(),
     head = new Uint8Array(Math.min(expectedBytes, captureLimit));
   let total = 0,
     copied = 0,
@@ -101,7 +104,6 @@ export async function verifyReadback(body, expectedBytes, { captureLimit = 256 *
       total += next.value.byteLength;
       if (total > expectedBytes)
         throw deliveryError("Provider bytes exceed the expected size.", 409);
-      hash.update(next.value);
       const count = Math.min(head.length - copied, next.value.length);
       if (count) {
         head.set(next.value.subarray(0, count), copied);
@@ -114,15 +116,20 @@ export async function verifyReadback(body, expectedBytes, { captureLimit = 256 *
         joined.set(next.value, tail.length);
         tail = joined.slice(-32);
       }
+      if (native) await hash.write(next.value);
+      else hash.update(next.value);
     }
     if (total !== expectedBytes) throw deliveryError("Provider read-back is incomplete.", 409);
+    if (native) await hash.close();
+    const checksum = native ? new Uint8Array(await native.digest) : hash.digest();
     return {
-      sha256: Array.from(hash.digest(), (v) => v.toString(16).padStart(2, "0")).join(""),
+      sha256: Array.from(checksum, (v) => v.toString(16).padStart(2, "0")).join(""),
       head: head.subarray(0, copied),
       tail,
       bytes: total,
     };
   } catch (error) {
+    if (native) await Promise.allSettled([hash.abort(), native.digest]);
     await reader.cancel().catch(() => {});
     throw error;
   } finally {
