@@ -79,12 +79,16 @@ export async function onRequestPost({ request, env, params }) {
       });
       const dispatchState = await dispatchCloudProcessor(catalogue, env, event.id, {
         reason: "manual_dispatch",
-        coalesce: false,
         timeoutMs: 4000,
       });
       if (dispatchState === "queued_dispatch_failed")
         throw deliveryError("Cloud processor dispatch failed. Queued jobs remain safe.", 502);
-      return json({ dispatched: true, dispatchState, queued, biometrics: false });
+      return json({
+        dispatched: dispatchState === "dispatched",
+        dispatchState,
+        queued,
+        biometrics: false,
+      });
     }
     if (body.action === "retry")
       return json({
@@ -114,7 +118,7 @@ export async function onRequestPost({ request, env, params }) {
       expiresAt = new Date(Date.now() + 30 * 60000).toISOString();
     await catalogue.request(
       "event_worker_sessions?" +
-        new URLSearchParams({ event_id: "eq." + event.id, revoked_at: "is.null" }),
+        new URLSearchParams({ event_id: "eq." + event.id, is_cloud: "eq.false", revoked_at: "is.null" }),
       "PATCH",
       { revoked_at: new Date().toISOString() },
     );

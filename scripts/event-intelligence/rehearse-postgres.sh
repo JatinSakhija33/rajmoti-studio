@@ -10,3 +10,4 @@ done
 for contract in docs/event-intelligence/test-*.sql; do
  [[ "$contract" == "docs/event-intelligence/test-bootstrap.sql" ]] || psql -v ON_ERROR_STOP=1 -f "$contract"
 done
+python3 scripts/event-intelligence/test-cloud-sessions.py
