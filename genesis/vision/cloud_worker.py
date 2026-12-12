@@ -10,6 +10,7 @@ Designed for Cloud Run request-based CPU allocation:
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -202,31 +203,44 @@ def _original_metadata(data):
     return checked_metadata("WEBP", *size, exif)
 
 
-def _analyze_job(endpoint, secret, event_id, job, out_path):
+@contextmanager
+def _measure(totals, stage):
+    started = time.monotonic()
+    try:
+        yield
+    finally:
+        totals[stage] += time.monotonic() - started
+
+
+def _analyze_job(endpoint, secret, event_id, job, out_path, timings):
     metadata = job.get("originalMetadata")
-    data, variant = _fetch_media(endpoint, secret, event_id, job, bool(metadata))
+    with _measure(timings, "fetchAndVerify"):
+        data, variant = _fetch_media(endpoint, secret, event_id, job, bool(metadata))
     if variant == "original":
         metadata = _original_metadata(data)
         pixels = metadata["width"] * metadata["height"]
         limit = MAX_PREVIEW_PIXELS if metadata["format"] == "WEBP" else MAX_DECODE_PIXELS
         if len(data) <= MAX_BYTES and pixels <= limit:
-            return process_bytes(data, out_path, expected_sha256=job["sha256"]), False
+            with _measure(timings, "qualityAndPreview"):
+                return process_bytes(data, out_path, expected_sha256=job["sha256"]), False
         # Large originals have already been hashed. Only decode a verified private derivative.
         del data
-        data, variant = _fetch_media(endpoint, secret, event_id, job, True)
+        with _measure(timings, "fetchAndVerify"):
+            data, variant = _fetch_media(endpoint, secret, event_id, job, True)
     if variant != "preview" or not metadata or metadata["width"] * metadata["height"] > MAX_PIXELS:
         raise ValueError("Verified preview and original metadata required")
     preview = _original_metadata(data)
     if preview["format"] not in ("JPEG", "WEBP") or preview["width"] * preview["height"] > MAX_PREVIEW_PIXELS:
         raise ValueError("Unsupported preview")
-    result = process_bytes(data, out_path)
+    with _measure(timings, "qualityAndPreview"):
+        result = process_bytes(data, out_path)
     result["sha256"] = job["sha256"]
     result["metadata"] = metadata
     return result, True
 
 
 def _process_single_job(
-    endpoint: str, processor_secret: str, event_id: str, job: dict, out_path: Path
+    endpoint: str, processor_secret: str, event_id: str, job: dict, out_path: Path, timings: dict
 ) -> tuple[bool, bool]:
     """Process one claimed job with active 30s lease renewal. Returns (succeeded, preview_reused)."""
     job_id = job["id"]
@@ -255,24 +269,25 @@ def _process_single_job(
     hb_thread = threading.Thread(target=renew_lease, daemon=True)
     hb_thread.start()
     try:
-        result, preview_reused = _analyze_job(endpoint, processor_secret, event_id, job, out_path)
+        result, preview_reused = _analyze_job(endpoint, processor_secret, event_id, job, out_path, timings)
 
         if lease_lost:
             return False, False
 
         result["eventId"] = event_id
         result["assetId"] = asset_id
-        fin_status, fin_body = _api_post(
-            endpoint,
-            processor_secret,
-            {
-                "eventId": event_id,
-                "action": "finish",
-                "jobId": job_id,
-                "leaseToken": lease_token,
-                "result": result,
-            },
-        )
+        with _measure(timings, "finish"):
+            fin_status, fin_body = _api_post(
+                endpoint,
+                processor_secret,
+                {
+                    "eventId": event_id,
+                    "action": "finish",
+                    "jobId": job_id,
+                    "leaseToken": lease_token,
+                    "result": result,
+                },
+            )
         return (fin_status == 200 and bool(fin_body.get("completed"))), preview_reused
     except Exception:
         _api_post(
@@ -303,13 +318,15 @@ def run_bounded_batch(
     uuid.UUID(event_id)
     batch_size = max(1, min(max_jobs, MAX_BATCH_CAP))
     started = time.monotonic()
+    timings = dict.fromkeys(("claim", "fetchAndVerify", "qualityAndPreview", "finish"), 0.0)
     processed = failed = preview_reused = batches = 0
     more_may_remain = True
     for index in range(MAX_EVENT_BUDGET):
         if time.monotonic() >= deadline:
             break
-        status, claimed = _api_post(worker_endpoint, processor_secret,
-                                    {"eventId": event_id, "action": "claim"})
+        with _measure(timings, "claim"):
+            status, claimed = _api_post(worker_endpoint, processor_secret,
+                                        {"eventId": event_id, "action": "claim"})
         if status != 200:
             failed += 1
             break
@@ -321,7 +338,7 @@ def run_bounded_batch(
             batches += 1
         output = Path(out_dir) / "preview.jpg"
         try:
-            ok, reused = _process_single_job(worker_endpoint, processor_secret, event_id, job, output)
+            ok, reused = _process_single_job(worker_endpoint, processor_secret, event_id, job, output, timings)
         finally:
             output.unlink(missing_ok=True)
         if ok:
@@ -340,6 +357,7 @@ def run_bounded_batch(
         "continuationDispatched": False,
         "biometrics": False,
         "seconds": round(time.monotonic() - started, 4),
+        "stageMs": {name: round(seconds * 1000, 3) for name, seconds in timings.items()},
     }
 
 
@@ -419,6 +437,9 @@ def make_handler(processor_secret: str, trusted_endpoint: str, allow_local: bool
                 with lock:
                     in_flight_events.discard(event_id)
                     slots.release()
+            # Dispatchers may disconnect early. Keep only aggregate timings in Render logs.
+            fields = ("processed", "failed", "seconds", "stageMs", "peakRssKiB")
+            print(json.dumps({key: summary[key] for key in fields}), flush=True)
             _json_response(self, 200, summary)
 
     return CloudWorkerHandler

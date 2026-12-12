@@ -191,6 +191,10 @@ class CloudWorkerTests(unittest.TestCase):
                 self.assertEqual(summary["failed"], 0)
                 self.assertEqual(summary["previewReused"], 1)
                 self.assertFalse(summary["biometrics"])
+                timings = summary["stageMs"]
+                self.assertEqual(set(timings), {"claim", "fetchAndVerify", "qualityAndPreview", "finish"})
+                self.assertTrue(all(ms > 0 for ms in timings.values()))
+                self.assertLessEqual(sum(timings.values()), summary["seconds"] * 1000 + 1)
 
             self.assertEqual(state["claimed"], 2)
             self.assertEqual(state["continued"], 0)
