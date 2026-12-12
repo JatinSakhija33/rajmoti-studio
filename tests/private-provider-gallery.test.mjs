@@ -314,6 +314,7 @@ test("in-flight streams reauthorize at bounded byte intervals and cancel upstrea
     rpc: async () =>
       ++checks <= 2
         ? {
+            context: { expires_at: new Date(Date.now() + 60000).toISOString() },
             asset: { filename: "synthetic.jpg", mime: "image/jpeg" },
             location: { bytes: 3 * 1024 * 1024, mime: "image/jpeg" },
           }
@@ -392,5 +393,114 @@ test("owner connection listing uses granted metadata columns and withholds encry
     assert.deepEqual(f.diagnostics, []);
   } finally {
     await f.close();
+  }
+});
+
+test("a 24-hour invitation yields at most one hour of private media access, including ZIP", async (t) => {
+  const { onRequestPost: redeem } = await import("../functions/api/guest/session.js");
+  const { guestArchive, prepareArchivePermit, verifyArchivePermit } =
+    await import("../functions/_lib/guest-archive.js");
+  const f = await privateDeliveryFixture();
+  try {
+    const event = await f.event();
+    const { assets } = await f.approvedAssets(event.id);
+    await f.publish(event.id, assets);
+    const invitation = "f".repeat(64);
+    const session = await f.ownerRpc("event_issue_invitation_v2", {
+      p_event: event.id,
+      p_assets: assets,
+      p_invite_hash: await hashSecret(invitation),
+      p_expires: new Date(Date.now() + 86400000).toISOString(),
+    });
+    const response = await redeem({
+      request: new Request("https://gallery.test/api/guest/session", {
+        method: "POST",
+        headers: { Origin: "https://gallery.test", "Content-Type": "application/json" },
+        body: JSON.stringify({ event: event.public_code, invitation }),
+      }),
+      env: f.env,
+    });
+    assert.equal(response.status, 200);
+    const cookie = response.headers.get("Set-Cookie");
+    assert.match(
+      cookie,
+      /^__Host-rajmoti_guest=[a-f0-9]{64}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600$/,
+    );
+    const request = guestRequest(cookie.split(";")[0]);
+    await role(f.db, "postgres");
+    const duration = await f.db.query(
+      "select extract(epoch from expires_at-redeemed_at)::int as seconds from public.guest_sessions where id=$1",
+      [session],
+    );
+    assert.equal(duration.rows[0].seconds, 3600);
+    const permit = await prepareArchivePermit(request, f.env, assets, f.catalogue);
+    const clock = t.mock.method(Date, "now", () => Number(permit.split(".")[0]) * 1000);
+    await assert.rejects(verifyArchivePermit(request, f.env, assets, permit, f.catalogue), {
+      status: 403,
+    });
+    clock.mock.restore();
+    await role(f.db, "postgres");
+    await f.db.query("update public.guest_sessions set expires_at=now() where id=$1", [session]);
+    const options = {
+      catalogue: f.catalogue,
+      openStorage: () => assert.fail("Expired session reached provider"),
+    };
+    for (const variant of ["preview", "original"]) {
+      await assert.rejects(deliverGuestAsset(request, f.env, assets[0], variant, options), {
+        status: 404,
+      });
+    }
+    await assert.rejects(guestArchive(request, f.env, assets, options), { status: 403 });
+    await assert.rejects(prepareArchivePermit(request, f.env, assets, f.catalogue), {
+      status: 403,
+    });
+    await assert.rejects(verifyArchivePermit(request, f.env, assets, permit, f.catalogue), {
+      status: 403,
+    });
+  } finally {
+    await f.close();
+  }
+});
+
+test("a stalled provider cannot release guest bytes after expiry or the revocation interval", async (t) => {
+  const start = Date.now();
+  let now = start;
+  t.mock.method(Date, "now", () => now);
+  for (const delay of [1000, 5000]) {
+    now = start;
+    let calls = 0;
+    let canceled = false;
+    const record = {
+      context: { expires_at: new Date(start + (delay === 1000 ? 1000 : 60000)).toISOString() },
+      asset: { filename: "synthetic.jpg", mime: "image/jpeg" },
+      location: { bytes: 1, mime: "image/jpeg" },
+    };
+    const catalogue = { rpc: async () => (++calls <= 2 ? record : null) };
+    const openStorage = async () => ({
+      openRead: async () =>
+        new Response(
+          new ReadableStream(
+            {
+              pull(controller) {
+                now += delay;
+                controller.enqueue(Uint8Array.of(42));
+              },
+              cancel() {
+                canceled = true;
+              },
+            },
+            { highWaterMark: 0 },
+          ),
+        ),
+    });
+    const response = await deliverGuestAsset(
+      guestRequest("__Host-rajmoti_guest=" + "a".repeat(64)),
+      { EVENT_ENGINE_V2_ENABLED: "true" },
+      crypto.randomUUID(),
+      "original",
+      { catalogue, openStorage },
+    );
+    await assert.rejects(response.body.getReader().read(), { status: 403 });
+    assert.equal(canceled, true);
   }
 });
