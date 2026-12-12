@@ -106,6 +106,8 @@ async function preview(file: File, mime = "image/webp") {
       canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.width * ratio));
     canvas.height = Math.max(1, Math.round(image.height * ratio));
+    if (image.width * image.height > 40_000_000 || Math.min(canvas.width, canvas.height) < 3)
+      throw Error("Choose a photograph up to 40 MP with a preview at least 3 pixels per side.");
     const context = canvas.getContext("2d");
     if (!context) throw Error("Preview processing is unavailable.");
     context.fillStyle = "#fff";
@@ -299,10 +301,10 @@ export function PrivateProviderEvents() {
       for (const file of files) {
         if (
           !file.size ||
-          file.size > 10 * 1024 * 1024 ||
+          file.size > 25 * 1024 * 1024 ||
           !["image/jpeg", "image/png", "image/webp"].includes(file.type)
         )
-          throw Error("Choose JPEG, PNG or WebP originals up to 10 MB.");
+          throw Error("Choose JPEG, PNG or WebP originals up to 25 MiB.");
         setNotice("Preparing " + file.name);
         let queued = await prepareQueuedUpload(event.id, file);
         if (queued.state !== "verified" || !queued.assetId) {
@@ -332,7 +334,7 @@ export function PrivateProviderEvents() {
         (await queuedEventUploads(event.id)).filter((row) => row.state !== "verified"),
       );
       await loadAssets();
-      setNotice("Archive transfer verified. Local quality processing is tracked separately.");
+      setNotice("Archive transfer verified. Quality processing is tracked separately.");
     });
   }
   async function refresh() {
@@ -905,8 +907,9 @@ export function PrivateProviderEvents() {
                 </p>
               )}
               <p>
-                Upload JPEG, PNG or WebP originals up to 10 MB each. Previews are processed before
-                upload. Keep this page open. Re-select the same files after interruption.
+                Upload still JPEG, PNG or WebP photographs up to 40 MP and 25 MiB each. Originals
+                over 10 MiB need the cloud quality worker and use a private preview for analysis.
+                Keep this page open. Re-select the same files after interruption.
               </p>
               <div
                 className="rounded-xl border-2 border-dashed border-stone-300 p-4"

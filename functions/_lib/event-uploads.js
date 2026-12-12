@@ -195,6 +195,16 @@ export async function readChunk(request, length, max) {
     reader.releaseLock();
   }
 }
+// APNG requires acTL before IDAT. Reject an ambiguous header beyond our bounded sample.
+function stillPng(head) {
+  const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  for (let offset = 8; offset + 8 <= head.length; offset += 12 + view.getUint32(offset)) {
+    const type = String.fromCharCode(...head.subarray(offset + 4, offset + 8));
+    if (type === "acTL") return false;
+    if (type === "IDAT") return true;
+  }
+  return false;
+}
 export async function verifyUploadedVariant(upload, result, variant) {
   const { storage } = upload,
     { metadata, details } = result;
@@ -217,10 +227,25 @@ export async function verifyUploadedVariant(upload, result, variant) {
   });
   if (verified.sha256 !== details.hash)
     throw deliveryError("Provider checksum mismatch. The photograph remains unpublished.", 409);
-  imageInfo(verified.head, details.mime, variant === "preview" ? 4_000_000 : 40_000_000, {
-    size: verified.bytes,
-    tail: verified.tail,
-  });
+  const { width, height } = imageInfo(
+    verified.head,
+    details.mime,
+    variant === "preview" ? 4_000_000 : 40_000_000,
+    {
+      size: verified.bytes,
+      tail: verified.tail,
+    },
+  );
+  const shortSide = Math.min(width, height) * Math.min(1, 480 / Math.max(width, height));
+  if (Math.round(shortSide) < 3)
+    throw deliveryError("Photograph dimensions are unsuitable for quality analysis.", 415);
+  if (
+    (details.mime === "image/png" && !stillPng(verified.head)) ||
+    (details.mime === "image/webp" &&
+      String.fromCharCode(...verified.head.subarray(12, 16)) === "VP8X" &&
+      verified.head[20] & 2)
+  )
+    throw deliveryError("Choose a still photograph with a supported header.", 415);
   if (variant === "preview" && details.mime === "image/webp")
     assertPrivateWebPPreview(verified.head);
   if (

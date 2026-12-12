@@ -1,3 +1,4 @@
+import { trustedProcessorOrigin } from "../../../../_lib/cloud-dispatch.js";
 import { assertOrigin, json, readLimitedJson } from "../../../../_lib/security.js";
 import {
   ownerCatalogue,
@@ -43,16 +44,19 @@ export async function onRequestPost({ request, env, params }) {
       !["image/jpeg", "image/png", "image/webp"].includes(body.mime) ||
       !Number.isSafeInteger(body.bytes) ||
       body.bytes < 1 ||
-      body.bytes > 10 * 1024 * 1024 ||
       !Number.isSafeInteger(body.previewBytes) ||
       body.previewBytes < 1 ||
       body.previewBytes > 307200 ||
       !/^([a-f0-9]{64})$/.test(body.sha256) ||
       !/^([a-f0-9]{64})$/.test(body.previewSha256)
     )
-      throw deliveryError(
-        "Use a supported original up to 10 MB and a processed JPEG preview up to 300 KB.",
-      );
+      throw deliveryError("Use a supported photograph and a JPEG or WebP preview up to 300 KiB.");
+    if (body.bytes > 25 * 1024 * 1024) throw deliveryError("Choose an original up to 25 MiB.", 413);
+    if (
+      body.bytes > 10 * 1024 * 1024 &&
+      (!trustedProcessorOrigin(env) || env.CLOUD_PROCESSOR_SECRET.length < 32)
+    )
+      throw deliveryError("Originals over 10 MiB need a configured cloud quality worker.", 413);
     if (body.previewMime && !["image/jpeg", "image/webp"].includes(body.previewMime))
       throw deliveryError("Use a processed JPEG or WebP preview.");
     const project = (
