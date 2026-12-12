@@ -83,6 +83,9 @@ export async function privateDeliveryFixture() {
       ![
         "event_projects",
         "event_media_assets",
+        "event_collections",
+        "event_collection_assets",
+        "event_processing_jobs",
         "event_delivery_audit",
         "storage_connections",
         "event_storage_objects",
