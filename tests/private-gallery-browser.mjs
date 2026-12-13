@@ -323,6 +323,39 @@ try {
   assert.equal(restored.publication_state, "paused");
   report.push("Archive/restore preserves QR and requires explicit republishing");
 
+  await page.reload();
+  await workspace.locator("dl div").filter({
+    has: page.getByText("Google Drive", { exact: true }),
+  }).getByText("Connected", { exact: true }).waitFor();
+  await workspace.getByLabel("Event name", { exact: true }).fill("Automatic private Drive folder");
+  await workspace.getByRole("button", { name: "Create event & permanent QR" }).click();
+  await workspace
+    .getByRole("status")
+    .filter({ hasText: "Private Drive folder setup started." })
+    .waitFor();
+  const autoUrl = await workspace.getByLabel("Permanent event URL").inputValue();
+  assert.notEqual(autoUrl, publicUrl);
+  await workspace.getByRole("button", { name: "Overview", exact: true }).click();
+  await workspace.getByRole("button", { name: "Refresh event", exact: true }).click();
+  await workspace.getByText("Storage setup · ready", { exact: true }).waitFor();
+  await role(f.db, "postgres");
+  const autoRoot = (
+    await f.db.query(
+      `select r.event_id, r.provider_folder_id from public.event_storage_roots r
+       join public.event_projects e on e.id=r.event_id
+       where e.public_code=$1 and r.connection_id=$2`,
+      [autoUrl.split("/").at(-1), connection],
+    )
+  ).rows[0];
+  const folder = fixture.provider.files.get(autoRoot.provider_folder_id);
+  assert.equal(folder.mimeType, "application/vnd.google-apps.folder");
+  assert.deepEqual(folder.parents, ["private-root"]);
+  assert.deepEqual(folder.permissions, [{ type: "user" }]);
+  assert.equal(folder.appProperties.rajmotiEvent, autoRoot.event_id);
+  report.push(
+    "Creating an event with one connected Drive provisions its private folder and guest QR",
+  );
+
   assert.deepEqual(errors, []);
   await writeFile(
     resolve(out, "report.json"),

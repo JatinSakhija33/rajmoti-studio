@@ -637,6 +637,21 @@ export function PrivateProviderEvents() {
               setTab("Delivery & QR");
               setName("");
               setDate("");
+              const drives = connections.filter(
+                (account) => account.provider === "drive" && account.status === "connected",
+              );
+              if (drives.length === 1 && !events.some((existing) => existing.id === result.id)) {
+                try {
+                  await api("/api/owner/events/" + result.id + "/storage", {
+                    connectionId: drives[0].id,
+                  });
+                } catch {
+                  setNotice("Event QR created. Retry Drive folder setup in Overview.");
+                  return;
+                }
+                setNotice("Event QR created. Private Drive folder setup started.");
+                await refresh();
+              }
             });
           }}
         >
