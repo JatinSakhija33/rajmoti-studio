@@ -57,7 +57,7 @@ export async function privateDeliveryFixture() {
       });
       try {
         const values = keys.map((key) =>
-          args[key] && typeof args[key] === "object" && !Array.isArray(args[key])
+          args[key] && typeof args[key] === "object" && (!Array.isArray(args[key]) || key === "p_files")
             ? JSON.stringify(args[key])
             : args[key],
         );

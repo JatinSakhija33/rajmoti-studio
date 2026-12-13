@@ -11,6 +11,7 @@ import {
   LEASE_SECONDS,
   ensureCloudWorkerSession,
 } from "../../_lib/event-worker.js";
+import { saveDriveImportPreview } from "../../_lib/drive-import-preview.js";
 import { storageForLocation } from "../../_lib/storage-connections.js";
 
 export function constantTimeEqual(a, b) {
@@ -30,7 +31,7 @@ export async function onRequestPost({ request, env }) {
       throw deliveryError("Cloud worker authentication failed", 401);
     }
 
-    const body = await readLimitedJson(request, 32768);
+    const body = await readLimitedJson(request, 442368);
     const eventId = uuid(body.eventId);
     const catalogue = new EventCatalogue(env);
     const session = await ensureCloudWorkerSession(catalogue, eventId, secret);
@@ -115,6 +116,29 @@ export async function onRequestPost({ request, env }) {
       if (!rows[0] || rows[0].sha256 !== result.sha256) {
         throw deliveryError("Analysis does not match canonical original", 409);
       }
+    }
+
+    if (result && body.drivePreview !== undefined) {
+      const leaseArgs = {
+        p_event: eventId,
+        p_worker: session.id,
+        p_id: jobId,
+        p_token: lease,
+      };
+      const original = await catalogue.rpc("event_cloud_media_v1", {
+        ...leaseArgs,
+        p_asset: result.assetId,
+        p_preview: false,
+      });
+      if (!original?.drive_source_folder) throw deliveryError("Active Drive import lease required", 403);
+      const preview = await saveDriveImportPreview(env, catalogue, eventId, original, result, body.drivePreview);
+      const completed = await catalogue.rpc("event_finish_drive_import_v1", {
+        ...leaseArgs,
+        p_result: result,
+        p_preview: preview,
+      });
+      if (!completed) throw deliveryError("Drive import lease expired", 409);
+      return json({ completed });
     }
 
     const completed = await catalogue.rpc("event_finish_worker_job_v1", {

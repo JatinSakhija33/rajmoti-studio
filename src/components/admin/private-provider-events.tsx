@@ -22,6 +22,7 @@ type Event = {
   publication_state: string;
   version: number;
   original_connection_id: string | null;
+  drive_folder_id: string | null;
   archive_folder_state: string;
   lifecycle: string;
   previous_lifecycle: string | null;
@@ -171,7 +172,14 @@ export function PrivateProviderEvents() {
     [confirmed, setConfirmed] = useState(false);
   const requestId = useRef(crypto.randomUUID()),
     locked = useRef(false);
+  const [driveFolderMode, setDriveFolderMode] = useState("create");
+  const [driveFolder, setDriveFolder] = useState("");
+  const [drivePage, setDrivePage] = useState<{ eventId: string; token: string } | null>(null);
   const event = events.find((e) => e.id === selected);
+  const drives = connections.filter(
+    (account) => account.provider === "drive" && account.status === "connected",
+  );
+  const eventDrive = drives.find((account) => account.id === event?.original_connection_id);
   const input = "studio-field w-full";
   const archived = event?.lifecycle === "archived";
   const [loading, setLoading] = useState(true);
@@ -637,17 +645,22 @@ export function PrivateProviderEvents() {
               setTab("Delivery & QR");
               setName("");
               setDate("");
-              const drives = connections.filter(
-                (account) => account.provider === "drive" && account.status === "connected",
-              );
-              if (drives.length === 1 && !events.some((existing) => existing.id === result.id)) {
+              const chosenDrive = drives.length === 1
+                ? drives[0]
+                : drives.find((account) => account.id === connectionId);
+              if (chosenDrive && !events.some((existing) => existing.id === result.id)) {
                 try {
                   await api("/api/owner/events/" + result.id + "/storage", {
-                    connectionId: drives[0].id,
+                    connectionId: chosenDrive.id,
+                    ...(driveFolderMode === "link" ? { driveFolder } : {}),
                   });
-                } catch {
+                  setDriveFolder("");
+                  setDriveFolderMode("create");
+                } catch (error) {
+                  setTab("Overview");
+                  setConnectionId(chosenDrive.id);
                   setNotice("Event QR created. Retry Drive folder setup in Overview.");
-                  return;
+                  throw error;
                 }
                 setNotice("Event QR created. Private Drive folder setup started.");
                 await refresh();
@@ -665,6 +678,29 @@ export function PrivateProviderEvents() {
               onChange={(e) => setName(e.target.value)}
             />
           </label>
+          <label className="block text-sm">
+            Google Drive folder
+            <select aria-label="Google Drive folder" className={input} value={driveFolderMode} onChange={(e) => setDriveFolderMode(e.target.value)}>
+              <option value="create">Create a new private folder automatically</option>
+              <option value="link">Link an existing restricted folder</option>
+            </select>
+          </label>
+          {drives.length > 1 && (
+            <label className="block text-sm">
+              Google Drive account
+              <select aria-label="Google Drive account" className={input} value={connectionId} onChange={(e) => setConnectionId(e.target.value)} required={driveFolderMode === "link"}>
+                <option value="">Choose a connected Drive account</option>
+                {drives.map((account) => <option key={account.id} value={account.id}>{account.display_name}</option>)}
+              </select>
+            </label>
+          )}
+          {driveFolderMode === "link" && (
+            <label className="block text-sm">
+              Drive folder URL or ID
+              <input className={input} value={driveFolder} maxLength={1024} required onChange={(e) => setDriveFolder(e.target.value)} />
+              {drives.length === 0 && <span>Connect Google Drive before linking a folder.</span>}
+            </label>
+          )}
           <label className="block text-sm">
             Event date
             <input
@@ -698,7 +734,7 @@ export function PrivateProviderEvents() {
               ))}
             </select>
           </label>
-          <button className="studio-primary" disabled={busy || !enabled}>
+          <button className="studio-primary" disabled={busy || !enabled || (driveFolderMode === "link" && !drives.length)}>
             Create event & permanent QR
           </button>
         </form>
@@ -881,6 +917,30 @@ export function PrivateProviderEvents() {
               </div>
               <p>Publication · {event.publication_state.replaceAll("_", " ")}</p>
               <p>Storage setup · {event.archive_folder_state}</p>
+              {event.drive_folder_id && <p>Drive source · linked restricted folder</p>}
+              {eventDrive && event.archive_folder_state === "ready" && (
+                <button
+                  className="studio-primary"
+                  disabled={busy || archived}
+                  onClick={() => void perform(async () => {
+                    const token = drivePage?.eventId === event.id ? drivePage.token : undefined;
+                    const result = await api<{
+                      added: number; unchanged: number; conflicts: number; unsupported: number; nextPageToken: string | null;
+                    }>("/api/admin/events/" + event.id + "/sync-drive", { pageToken: token });
+                    setDrivePage(result.nextPageToken ? { eventId: event.id, token: result.nextPageToken } : null);
+                    setNotice(`${result.added} queued, ${result.unchanged} already known, ${result.conflicts} changed, ${result.unsupported} unsupported.`);
+                  })}
+                >
+                  {drivePage?.eventId === event.id ? "Sync next Drive page" : "Sync Photos from Drive"}
+                </button>
+              )}
+              {!event.drive_folder_id && driveFolderMode === "link" && (
+                <label className="block text-sm">
+                  Retry with Drive folder URL or ID
+                  <input className={input} value={driveFolder} maxLength={1024} onChange={(e) => setDriveFolder(e.target.value)} />
+                </label>
+              )}
+
               <label className="block text-sm">
                 Private account
                 <select
@@ -901,7 +961,11 @@ export function PrivateProviderEvents() {
                 disabled={busy || archived || !connectionId}
                 onClick={() =>
                   void perform(async () => {
-                    await api("/api/owner/events/" + event.id + "/storage", { connectionId });
+                    await api("/api/owner/events/" + event.id + "/storage", {
+                      connectionId,
+                      ...(!event.drive_folder_id && driveFolderMode === "link" && driveFolder.trim()
+                        ? { driveFolder } : {}),
+                    });
                     await refresh();
                     setNotice(
                       "Folder setup is queued. Refresh if the provider requests reconnection.",

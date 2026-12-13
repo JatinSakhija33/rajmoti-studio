@@ -1,15 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { privateDeliveryFixture, role, OWNER } from "./helpers/private-delivery-fixture.mjs";
 import { privateDriveHttp } from "./helpers/private-drive-http.mjs";
 import { syntheticJpeg } from "./helpers/synthetic-photo.mjs";
+import { deliverGuestAsset } from "../functions/_lib/guest-delivery.js";
+import { driveFolderId } from "../functions/_lib/drive-event-import.js";
 import { sealTokens } from "../functions/_lib/storage-connections.js";
 import { dispatchCloudProcessor } from "../functions/_lib/cloud-dispatch.js";
 import { onRequestPost as reconcile } from "../functions/api/studio/reconcile.js";
+import { onRequestPost as linkStorage } from "../functions/api/owner/events/[eventId]/storage.js";
+import { onRequestPost as syncDrive } from "../functions/api/admin/events/[id]/sync-drive.js";
 import * as ownerEvents from "../functions/api/owner/events.js";
 import * as cloudWorker from "../functions/api/studio/cloud-worker.js";
 
@@ -60,6 +64,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
   };
 }
 
+test("Drive folder IDs only accept Drive's folder paths and safe raw IDs", () => {
+  assert.equal(driveFolderId("  example_id-1  "), "example_id-1");
+  assert.equal(driveFolderId("https://drive.google.com/folders/example_id-1"), "example_id-1");
+  assert.equal(driveFolderId("https://drive.google.com/drive/u/0/folders/example_id-1?usp=sharing"), "example_id-1");
+  for (const raw of ["https://drive.google.com.example/drive/folders/id", "https://localhost/drive/folders/id",
+    "https://drive.google.com/drive/folders/a%2fb", "https://drive.google.com/file/d/id", "http://drive.google.com/drive/folders/id"])
+    assert.throws(() => driveFolderId(raw), /folder URL or folder ID/);
+});
+
 test("autonomous real Python HTTP worker drainage", { timeout: 180000 }, async () => {
   const f = await privateDeliveryFixture();
   const drive = privateDriveHttp(globalThis.fetch);
@@ -71,6 +84,18 @@ test("autonomous real Python HTTP worker drainage", { timeout: 180000 }, async (
   };
   const connection = crypto.randomUUID();
   let worker, workerId;
+  async function verifiedImported(id) {
+    await role(f.db, "postgres");
+    return (await f.db.query(
+      `select count(*)::int as total from (
+        select asset_id from public.event_asset_locations where event_id=$1
+          and availability='verified' and verification_method='readback_sha256'
+        group by asset_id having count(*) filter(where derivative_id is null)=1
+                       and count(*) filter(where derivative_id is not null)=1
+      ) verified`,
+      [id],
+    )).rows[0].total;
+  }
   let serial = 0;
   async function seed(eventId, count, previews = false) {
     await role(f.db, "postgres");
@@ -192,6 +217,7 @@ test("autonomous real Python HTTP worker drainage", { timeout: 180000 }, async (
   let agedJobs = 0;
   let stopAtFinish = false;
   let lateEvent = null;
+  let importError;
   const interrupted = Promise.withResolvers();
   const onShutdown = Promise.withResolvers();
   let nestedCalls = 0;
@@ -213,6 +239,7 @@ test("autonomous real Python HTTP worker drainage", { timeout: 180000 }, async (
         }),
         env,
       });
+      if (body.drivePreview && !response.ok && !importError) importError = await response.clone().text();
       if (body.eventId === ageSession && body.action === "finish" && response.ok) {
         // Advance session age, not the DB clock or the worker's lease. 100 * 150s = 4h10m.
         await role(f.db, "postgres");
@@ -398,6 +425,106 @@ test("autonomous real Python HTTP worker drainage", { timeout: 180000 }, async (
     assert.equal(await eligible(), null);
     assert.equal(nestedCalls, 0);
     assert.equal(wakeCount, 5);
+
+    const imported = await createEvent();
+    const folder = {
+      id: "existing-restricted-folder",
+      mimeType: "application/vnd.google-apps.folder",
+      trashed: false,
+      capabilities: { canListChildren: true },
+      permissions: [{ type: "anyone", role: "reader" }],
+    };
+    drive.files.set(folder.id, folder);
+    const adminRequest = (path, body, bearer = "qa-admin") =>
+      new Request("https://gallery.test" + path, {
+        method: "POST",
+        headers: { ...headers, Origin: "https://gallery.test", Authorization: "Bearer " + bearer },
+        body: JSON.stringify(body),
+      });
+    const link = () => linkStorage({
+      env,
+      params: { eventId: imported.id },
+      request: adminRequest("/api/owner/events/" + imported.id + "/storage", {
+        connectionId: connection,
+        driveFolder: "https://drive.google.com/drive/u/0/folders/" + folder.id,
+      }),
+    });
+    const refused = await link();
+    assert.equal(refused.status, 409);
+    assert.match((await refused.json()).error, /publicly shared/);
+    folder.permissions = [{ type: "user", role: "owner" }];
+    assert.equal((await link()).status, 202);
+    await role(f.db, "postgres");
+    assert.deepEqual((await f.db.query(
+      "select public_code, drive_folder_id, archive_folder_state from public.event_projects where id=$1",
+      [imported.id],
+    )).rows[0], {
+      public_code: imported.public_code, drive_folder_id: folder.id, archive_folder_state: "ready",
+    });
+
+    const cameraSizeJpeg = execFileSync(process.env.PYTHON || "python", [
+      "-c",
+      "import sys; from PIL import Image; Image.new('RGB', (6000, 4000), (96, 75, 50)).save(sys.stdout.buffer, 'JPEG')",
+    ]);
+    for (let i = 0; i < 50; i++) {
+      const content = i === 49 ? cameraSizeJpeg : Buffer.concat([
+        syntheticJpeg.slice(0, 2),
+        Buffer.from([255, 254, 0, 4, 255, i]),
+        syntheticJpeg.slice(2),
+      ]);
+      const id = "existing-photo-" + i;
+      drive.files.set(id, {
+        id, name: id + ".jpg", size: content.length, content, version: "1",
+        mimeType: "image/jpeg", parents: [folder.id],
+        sha256Checksum: createHash("sha256").update(content).digest("hex"),
+      });
+    }
+    const sync = (bearer, body = {}) => syncDrive({
+      env, params: { id: imported.id },
+      request: adminRequest("/api/admin/events/" + imported.id + "/sync-drive", body, bearer),
+    });
+    assert.equal((await sync("qa-customer")).status, 403);
+    assert.equal((await sync("qa-admin", { pageToken: "forged-token" })).status, 400);
+    folder.testPageLength = 30;
+    const before = await sync();
+    assert.equal(before.status, 200, JSON.stringify(f.diagnostics));
+    const { nextPageToken, ...firstPage } = await before.json();
+    assert.ok(nextPageToken);
+    assert.deepEqual(firstPage, { added: 30, unchanged: 0, conflicts: 0, unsupported: 0 });
+    assert.deepEqual(await (await sync("qa-admin", { pageToken: nextPageToken })).json(),
+      { added: 20, unchanged: 0, conflicts: 0, unsupported: 0, nextPageToken: null });
+    delete folder.testPageLength;
+    assert.deepEqual(await (await sync()).json(),
+      { added: 0, unchanged: 50, conflicts: 0, unsupported: 0, nextPageToken: null });
+    assert.deepEqual(await counts(imported.id), { queued: 50 });
+    await role(f.db, "postgres");
+    assert.equal(await verifiedImported(imported.id), 0);
+    const started = performance.now();
+    await recover(imported.id);
+    const processingMs = Math.round(performance.now() - started);
+    assert.deepEqual(await counts(imported.id), { done: 50 }, JSON.stringify({ importError, diagnostics: f.diagnostics }));
+    assert.equal(await verifiedImported(imported.id), 50);
+    await role(f.db, "postgres");
+    const asset = (await f.db.query(
+      "select asset_id from public.event_asset_locations where event_id=$1 and object_id='existing-photo-0'",
+      [imported.id],
+    )).rows[0].asset_id;
+    await f.ownerRpc("event_review_assets_v2", { p_event: imported.id, p_assets: [asset], p_state: "approved" });
+    await f.publish(imported.id, [asset]);
+    const guest = await f.guest(imported, [asset]);
+    const galleryRequest = new Request("https://gallery.test/e/" + imported.public_code, { headers: { Cookie: guest.cookie } });
+    const thumbnail = await deliverGuestAsset(galleryRequest, env, asset, "preview");
+    assert.equal(thumbnail.status, 200);
+    assert.ok((await thumbnail.arrayBuffer()).byteLength > 0);
+    const download = await deliverGuestAsset(galleryRequest, env, asset, "original");
+    assert.equal(download.status, 200);
+    assert.equal(createHash("sha256").update(Buffer.from(await download.arrayBuffer())).digest("hex"),
+      drive.files.get("existing-photo-0").sha256Checksum);
+    console.log("50 mock-Drive imports processed and verified in", processingMs, "ms");
+    drive.files.get("existing-photo-0").sha256Checksum = "a".repeat(64);
+    assert.equal((await (await sync()).json()).conflicts, 1);
+    folder.permissions = [{ type: "anyone", role: "reader" }];
+    assert.equal((await sync()).status, 409);
   } finally {
     await worker?.stop();
     server.closeAllConnections();

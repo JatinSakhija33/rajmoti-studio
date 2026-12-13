@@ -73,7 +73,10 @@ export function oauthConfiguration(env, provider, origin) {
     tokenUrl: microsoft ? base + "token" : "https://oauth2.googleapis.com/token",
     scope: microsoft
       ? "offline_access User.Read Files.ReadWrite.AppFolder"
-      : "https://www.googleapis.com/auth/drive.file",
+      : "https://www.googleapis.com/auth/drive.file" +
+        (env.EVENT_DRIVE_IMPORT_SCOPE_ENABLED === "true"
+          ? " https://www.googleapis.com/auth/drive.readonly"
+          : ""),
   };
 }
 export async function exchangeProviderTokens(

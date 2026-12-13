@@ -7,6 +7,7 @@ import {
   deliveryError,
 } from "../../../../_lib/event-catalogue.js";
 import { storageForLocation } from "../../../../_lib/storage-connections.js";
+import { driveFolderId, verifiedDriveFolder } from "../../../../_lib/drive-event-import.js";
 async function setupRoot(env, eventId, connectionId) {
   const catalogue = new EventCatalogue(env),
     connection = await catalogue.connection(connectionId);
@@ -68,7 +69,25 @@ export async function onRequestPost(context) {
     const body = await readLimitedJson(request, 2048),
       eventId = uuid(params.eventId),
       connectionId = uuid(body.connectionId);
-    if (
+    if (body.driveFolder !== undefined) {
+      const folderId = driveFolderId(body.driveFolder);
+      const project = (
+        await owner.request("event_projects?select=id,lifecycle&id=eq." + eventId)
+      )[0];
+      if (!project) throw deliveryError("Event unavailable.", 404);
+      if (project.lifecycle === "archived")
+        throw deliveryError("Restore the event before linking.", 409);
+      const catalogue = new EventCatalogue(env);
+      await verifiedDriveFolder(env, catalogue, connectionId, folderId);
+      if (
+        !(await catalogue.rpc("event_link_drive_folder_v1", {
+          p_event: eventId,
+          p_connection: connectionId,
+          p_folder: folderId,
+        }))
+      )
+        throw deliveryError("This event already has different storage or is archived.", 409);
+    } else if (
       !(await owner.rpc("event_select_storage_v2", {
         p_event: eventId,
         p_connection: connectionId,

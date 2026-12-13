@@ -34,7 +34,7 @@ def checked_metadata(fmt, width, height, exif):
     return metadata
 
 
-def process_bytes(data, preview_path, expected_sha256=None):
+def process_bytes(data, preview_path, expected_sha256=None, *, max_decode_pixels=None):
     if not 0 < len(data) <= MAX_BYTES:
         raise ValueError("Unsupported original size")
     digest = hashlib.sha256(data).hexdigest()
@@ -48,10 +48,14 @@ def process_bytes(data, preview_path, expected_sha256=None):
         with Image.open(io.BytesIO(data)) as source:
             metadata = image_metadata(source)
             source.draft("RGB", (1024, 1024))
+            if max_decode_pixels is not None and source.width * source.height > max_decode_pixels:
+                raise ValueError("Reduced decode exceeds memory budget")
             oriented = ImageOps.exif_transpose(source).convert("RGB")
             metrics = analyze_image(oriented)
             oriented.thumbnail((480, 480), Image.Resampling.LANCZOS)
             output = io.BytesIO()
+            # Pillow can preserve an input JPEG comment from Image.info even after RGB conversion.
+            oriented.info.clear()
             oriented.save(output, format="JPEG", quality=82, optimize=True)
             preview = output.getvalue()
             if len(preview) > PREVIEW_MAX_BYTES:

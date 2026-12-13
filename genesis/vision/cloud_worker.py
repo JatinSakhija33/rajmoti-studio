@@ -10,6 +10,7 @@ Designed for Cloud Run request-based CPU allocation:
 
 from __future__ import annotations
 
+import base64
 from contextlib import contextmanager
 import hashlib
 import hmac
@@ -220,9 +221,13 @@ def _analyze_job(endpoint, secret, event_id, job, out_path, timings):
         metadata = _original_metadata(data)
         pixels = metadata["width"] * metadata["height"]
         limit = MAX_PREVIEW_PIXELS if metadata["format"] == "WEBP" else MAX_DECODE_PIXELS
-        if len(data) <= MAX_BYTES and pixels <= limit:
+        imported_jpeg = job.get("driveImport") and metadata["format"] == "JPEG"
+        if len(data) <= MAX_BYTES and (pixels <= limit or imported_jpeg):
             with _measure(timings, "qualityAndPreview"):
-                return process_bytes(data, out_path, expected_sha256=job["sha256"]), False
+                return process_bytes(
+                    data, out_path, expected_sha256=job["sha256"],
+                    max_decode_pixels=limit if imported_jpeg else None,
+                ), False
         # Large originals have already been hashed. Only decode a verified private derivative.
         del data
         with _measure(timings, "fetchAndVerify"):
@@ -286,9 +291,13 @@ def _process_single_job(
                     "jobId": job_id,
                     "leaseToken": lease_token,
                     "result": result,
+                    **({"drivePreview": base64.b64encode(out_path.read_bytes()).decode("ascii")}
+                       if job.get("driveImport") and not preview_reused else {}),
                 },
             )
-        return (fin_status == 200 and bool(fin_body.get("completed"))), preview_reused
+        if fin_status != 200 or not fin_body.get("completed"):
+            raise RuntimeError("Processing result was not committed")
+        return True, preview_reused
     except Exception:
         _api_post(
             endpoint,
