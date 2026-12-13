@@ -37,7 +37,8 @@ export async function onRequestPost({ request, env }) {
         p_due: project.due_on,
         p_notes: project.notes,
       });
-      return json({ ...event, publicUrl: "https://rajmotistudio.in/e/" + event.public_code }, 201);
+      const origin = (request?.url ? new URL(request.url).origin : env.VITE_PUBLIC_SITE_URL || "https://rajmotistudio.in").replace(/\/$/, "");
+      return json({ ...event, publicUrl: origin + "/e/" + event.public_code }, 201);
     }
     const id = uuid(body.eventId);
     if (body.action === "publish" || body.action === "invite") {

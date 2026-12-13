@@ -21,6 +21,18 @@ export async function onRequestGet({ request, env, params }) {
           limit: "1",
         }),
     );
+    const failedJobs = status.processing?.failed
+      ? await catalogue.request(
+          "event_processing_jobs?" +
+            new URLSearchParams({
+              event_id: "eq." + event.id,
+              status: "eq.failed",
+              select: "id,asset_id,last_error,attempts,updated_at",
+              order: "updated_at.desc,id.desc",
+              limit: "5",
+            }),
+        )
+      : [];
     const session = sessions[0],
       expired = session && Date.parse(session.expires_at) <= Date.now();
     return json({
@@ -31,6 +43,7 @@ export async function onRequestGet({ request, env, params }) {
       biometrics: false,
       cloudProcessorConfigured: Boolean(env.CLOUD_PROCESSOR_URL && env.CLOUD_PROCESSOR_SECRET),
       processing: status.processing,
+      failedJobs,
       worker: {
         connected: Boolean(
           session &&

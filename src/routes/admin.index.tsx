@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, CalendarDays, Check, Clock, IndianRupee, Mail, MessageCircle, Plus } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, Clock, Gift, Images, IndianRupee, Mail, MessageCircle, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -45,6 +45,36 @@ function Overview() {
       if (error) throw error;
       return data ?? [];
     },
+  });
+  const recentEvents = useQuery({
+    queryKey: ["today", "events"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return [];
+      const res = await fetch("/api/owner/events", {
+        headers: { Authorization: "Bearer " + data.session.access_token },
+        cache: "no-store",
+      });
+      if (!res.ok) return [];
+      const body = (await res.json()) as { enabled?: boolean; events?: Array<{ id: string; name: string; publication_state: string; event_date?: string | null }> };
+      return body.enabled && Array.isArray(body.events) ? body.events.slice(0, 5) : [];
+    },
+    staleTime: 30_000,
+  });
+  const giftOrders = useQuery({
+    queryKey: ["today", "gift-orders"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return [];
+      const res = await fetch("/api/owner/orders", {
+        headers: { Authorization: "Bearer " + data.session.access_token },
+        cache: "no-store",
+      });
+      if (!res.ok) return [];
+      const body = (await res.json()) as { orders?: Array<{ id: string; customer_name: string; service_type: string; payment_status: string; total_amount_paise: number }> };
+      return Array.isArray(body.orders) ? body.orders.slice(0, 5) : [];
+    },
+    staleTime: 30_000,
   });
 
   const outstanding = (payments.data ?? []).reduce((sum, booking) => sum + (Number(booking.balance_amount) || 0), 0);
@@ -157,6 +187,34 @@ function Overview() {
                 {enquiries.data?.map((enquiry) => (
                   <li key={enquiry.id} className="flex justify-between gap-2 py-2 text-sm">
                     <span className="truncate">{enquiry.name}</span><span className="text-xs text-muted-foreground">{enquiry.category_label || "General"}</span>
+                  </li>
+                ))}
+              </ul>
+            </Feed>
+          </section>
+
+          <section className="studio-panel">
+            <PanelTitle title="Event activity" icon={<Images className="size-4" />} link={<Link to="/admin/events" className="studio-secondary">Event galleries</Link>} />
+            <Feed loading={recentEvents.isPending} error={recentEvents.isError} retry={recentEvents.refetch} empty={!recentEvents.data?.length} message="No active event galleries yet.">
+              <ul className="divide-y divide-onyx/10">
+                {recentEvents.data?.map((ev) => (
+                  <li key={ev.id} className="flex justify-between gap-2 py-2 text-sm">
+                    <span className="truncate font-medium">{ev.name}</span>
+                    <span className="text-xs capitalize text-muted-foreground">{ev.publication_state.replace("_", " ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </Feed>
+          </section>
+
+          <section className="studio-panel">
+            <PanelTitle title="Gift orders" icon={<Gift className="size-4" />} link={<Link to="/admin/gift-orders" className="studio-secondary">Orders</Link>} />
+            <Feed loading={giftOrders.isPending} error={giftOrders.isError} retry={giftOrders.refetch} empty={!giftOrders.data?.length} message="No recent gift orders.">
+              <ul className="divide-y divide-onyx/10">
+                {giftOrders.data?.map((order) => (
+                  <li key={order.id} className="flex justify-between gap-2 py-2 text-sm">
+                    <span className="min-w-0 truncate">{order.customer_name} · {order.service_type}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{money((order.total_amount_paise || 0) / 100)}</span>
                   </li>
                 ))}
               </ul>

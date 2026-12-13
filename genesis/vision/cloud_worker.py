@@ -448,7 +448,7 @@ def make_handler(processor_secret: str, trusted_endpoint: str, allow_local: bool
                     slots.release()
             # Dispatchers may disconnect early. Keep only aggregate timings in Render logs.
             fields = ("processed", "failed", "seconds", "stageMs", "peakRssKiB")
-            print(json.dumps({key: summary[key] for key in fields}), flush=True)
+            print(json.dumps({key: summary.get(key) for key in fields}), flush=True)
             _json_response(self, 200, summary)
 
     return CloudWorkerHandler
@@ -470,13 +470,19 @@ def main() -> None:
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--drain"]:
-        import resource
+        try:
+            import resource
+        except ImportError:
+            resource = None
 
-        # Linux Docker worker. Limit virtual address space including native allocations.
-        limit = 416 * 1024 * 1024
-        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+        if resource is not None:
+            # Linux Docker worker. Limit virtual address space including native allocations.
+            limit = 416 * 1024 * 1024
+            resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
         summary = run_bounded_batch(*json.load(sys.stdin))
-        summary["peakRssKiB"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        summary["peakRssKiB"] = (
+            resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if resource is not None else 0
+        )
         print(json.dumps(summary))
     else:
         main()

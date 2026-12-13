@@ -1,4 +1,5 @@
 import { adminEmail, allowedAdminEmail, verifiedAdminIdentity } from "./admin-access.js";
+import { indianTenDigitPhone } from "../../shared/phone.js";
 import {photoExtension} from "./image-validation.js";
 import { catalogueProducts } from "./catalogue-prices.js";
 export const STAGES = ["received","editing","review","printing","framing","ready","delivered","cancelled"];
@@ -95,9 +96,7 @@ export function json(data,status=200) { return Response.json(data,{status,header
 export function failure(message,status=400) { return json({error:message},status); }
 export function clean(s,max=120) {return typeof s==="string"?s.trim().slice(0,max):"";}
 export function phoneNumber(s) {
- const digits=String(s??"").replace(/\D/g,"");
- const ten=digits.startsWith("91") && digits.length===12 ? digits.slice(2) : digits;
- return /^[6-9]\d{9}$/.test(ten)?ten:null;
+ return indianTenDigitPhone(s);
 }
 export function cleanOrder(raw = {}, prices = {}) {
  if(!raw || typeof raw!=="object" || Array.isArray(raw)) throw Error("Invalid form");

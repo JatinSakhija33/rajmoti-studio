@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { eventApi } from "@/lib/event-workspace-api";
+type FailedJob = {
+  id: string;
+  asset_id: string;
+  last_error: string | null;
+  attempts: number;
+  updated_at: string;
+};
 type Status = {
   mode: "quality-only";
   biometrics: false;
   facePolicy?: { enabled: boolean; requests: number };
   worker: { connected: boolean; state: string; lastSeen: string | null };
   processing: { queued: number; running: number; done: number; failed: number };
+  failedJobs?: FailedJob[];
 };
 export function EventWorkerStatus({ eventId, archived }: { eventId: string; archived: boolean }) {
   const [status, setStatus] = useState<Status | null>(null),
@@ -105,16 +113,46 @@ export function EventWorkerStatus({ eventId, archived }: { eventId: string; arch
           <p>Face data removal requests for review: {status.facePolicy.requests}</p>
         </div>
       )}
-      {status && (
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {Object.entries(status.processing).map(([label, count]) => (
-            <div key={label} className="rounded-lg bg-stone-50 p-3">
-              <dt className="capitalize text-sm">{label}</dt>
-              <dd className="text-lg font-semibold">{count}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {status && (() => {
+        const totalJobs =
+          status.processing.queued +
+          status.processing.running +
+          status.processing.done +
+          status.processing.failed;
+        const pct = totalJobs > 0 ? Math.round((status.processing.done / totalJobs) * 100) : 0;
+        return (
+          <div className="space-y-2">
+            {totalJobs > 0 && (
+              <div role="status" className="space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span>Analysis progress</span>
+                  <span>
+                    {status.processing.done} / {totalJobs} ({pct}%)
+                  </span>
+                </div>
+                <progress className="w-full" max={totalJobs} value={status.processing.done} />
+              </div>
+            )}
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {Object.entries(status.processing).map(([label, count]) => (
+                <div key={label} className="rounded-lg bg-stone-50 p-3">
+                  <dt className="capitalize text-sm">{label}</dt>
+                  <dd className="text-lg font-semibold">{count}</dd>
+                </div>
+              ))}
+            </dl>
+            {Boolean(status.failedJobs?.length) && (
+              <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950">
+                {status.failedJobs!.map((job) => (
+                  <li key={job.id} className="truncate">
+                    Attempt {job.attempts}: {job.last_error || "Analysis failed"}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })()}
       {status?.worker.lastSeen && (
         <p className="text-xs">
           Last heartbeat · {new Date(status.worker.lastSeen).toLocaleString()}
