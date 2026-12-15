@@ -1,6 +1,6 @@
 import searchPages from "@/lib/search-pages.json";
 import { SITE } from "@/lib/site";
-import { TEMPLE_FRAMES } from "@/features/catalogue/temple-frames-data";
+import { DEVOTIONAL_PRICING_MATRIX, DEVOTIONAL_PRODUCTS } from "../../shared/devotional-catalogue";
 
 /** Production origin used for canonical + Open Graph URLs. */
 export const SITE_URL = (import.meta.env.VITE_PUBLIC_SITE_URL || "https://rajmotistudio.in").replace(/\/$/, "");
@@ -313,18 +313,21 @@ export function categorySeo(slug: string, name: string, description?: string | n
   };
 }
 
-/** Product JSON-LD schema for the flagship 18x24 Carved Mandir & Memorial Temple Frames. */
+/** Product + AggregateOffer JSON-LD schema for Devotional God, Memorial, and 18x24 Carved Temple Frames. */
 export function templeFrameProductsJsonLd() {
+  const prices = DEVOTIONAL_PRICING_MATRIX.map((row) => row.price_inr);
+  const lowPrice = String(Math.min(...prices));
+  const highPrice = String(Math.max(...prices));
   return {
     "@context": "https://schema.org",
-    "@graph": TEMPLE_FRAMES.map((item) => ({
+    "@graph": DEVOTIONAL_PRODUCTS.map((item) => ({
       "@type": "Product",
       "@id": absUrl(`/gifts#${item.id}`),
       name: item.title,
       description: item.description,
-      image: [absUrl(item.image)],
+      image: [absUrl(item.image_url)],
       sku: item.sku,
-      category: item.category,
+      category: item.category_id,
       brand: { "@type": "Brand", name: STUDIO.name },
       additionalProperty: item.specs.map((spec) => ({
         "@type": "PropertyValue",
@@ -332,12 +335,13 @@ export function templeFrameProductsJsonLd() {
         value: spec.value,
       })),
       offers: {
-        "@type": "Offer",
+        "@type": "AggregateOffer",
         url: absUrl("/gifts#temple-frames"),
         priceCurrency: "INR",
-        price: String(item.priceInr),
+        lowPrice: item.is_temple_edition ? "5799" : lowPrice,
+        highPrice,
+        offerCount: String(item.is_temple_edition ? 1 : DEVOTIONAL_PRICING_MATRIX.length),
         availability: "https://schema.org/InStock",
-        itemCondition: "https://schema.org/NewCondition",
         seller: { "@type": "Organization", name: STUDIO.name },
       },
     })),

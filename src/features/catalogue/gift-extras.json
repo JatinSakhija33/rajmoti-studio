@@ -217,6 +217,64 @@
         "Couples",
         "Family"
       ]
+    },
+    {
+      "id": "DEVOTIONAL-FRAMES",
+      "category": "gods-collection",
+      "name": "Devotional God, Memorial & Carved Temple Frames",
+      "type": "Mandir & Memorial Frame",
+      "material": "Archival print with Simple, Glassless Acrylic, or Carved Gold Mandir canopy",
+      "shape": "Rectangle",
+      "printing": "High-definition archival print with protective lamination",
+      "usage": "Home Mandir, Living Room & Pitru Tribute",
+      "photoCapacity": "1 portrait",
+      "orientation": [
+        "Portrait"
+      ],
+      "finishes": [
+        "Simple Frame",
+        "Glassless Acrylic Frame (Unbreakable)",
+        "Carved Temple Frame (Mandir Edition with Dual Overhead Spotlights & Hanging Brass Ghanti)"
+      ],
+      "personalisation": [
+        "Deity portrait or uploaded memorial photo",
+        "Gujarati / Hindi / English nameplate & Tithi"
+      ],
+      "orderTypes": [
+        "Finished"
+      ],
+      "packaging": [
+        "Safe Bubble-Box Shipping"
+      ],
+      "availability": "In stock",
+      "production": "2-4 working days",
+      "delivery": [
+        "Studio collection",
+        "Pan-India bubble-box courier"
+      ],
+      "description": "Custom Devotional God, Swargiya Memorial Tribute, and 18x24 Carved Mandir Temple Frames handcrafted in Jetpur since 1982.",
+      "variants": [
+        { "id": "8x12-simple", "size": "8×12 in", "metric": "20 × 30 cm", "thickness": "Standard", "finish": "Simple Frame", "price": 399, "status": "In stock" },
+        { "id": "10x14-simple", "size": "10×14 in", "metric": "25 × 35 cm", "thickness": "Standard", "finish": "Simple Frame", "price": 499, "status": "In stock" },
+        { "id": "12x18-simple", "size": "12×18 in", "metric": "30 × 45 cm", "thickness": "Standard", "finish": "Simple Frame", "price": 650, "status": "In stock" },
+        { "id": "12x18-acrylic", "size": "12×18 in", "metric": "30 × 45 cm", "thickness": "Unbreakable", "finish": "Glassless Acrylic Frame (Unbreakable)", "price": 850, "status": "In stock" },
+        { "id": "16x24-simple", "size": "16×24 in", "metric": "40 × 60 cm", "thickness": "Standard", "finish": "Simple Frame", "price": 1499, "status": "In stock" },
+        { "id": "16x24-acrylic", "size": "16×24 in", "metric": "40 × 60 cm", "thickness": "Unbreakable", "finish": "Glassless Acrylic Frame (Unbreakable)", "price": 1850, "status": "In stock" },
+        { "id": "18x24-acrylic", "size": "18×24 in", "metric": "45 × 60 cm", "thickness": "Unbreakable", "finish": "Glassless Acrylic Frame (Unbreakable)", "price": 1950, "status": "In stock" },
+        { "id": "18x24-temple", "size": "18×24 in", "metric": "45 × 60 cm", "thickness": "Mandir Canopy", "finish": "Carved Temple Frame (Mandir Edition with Dual Overhead Spotlights & Hanging Brass Ghanti)", "price": 5799, "status": "In stock" }
+      ],
+      "image": "/products/temple-frames/dwarkadhish-18x24-temple-frame.jpg",
+      "imageKind": "Illustrative product image",
+      "occasions": [
+        "Pooja Sanctum",
+        "Memorial Tribute",
+        "Griha Pravesh"
+      ],
+      "recipients": [
+        "Family",
+        "Elders",
+        "Home Mandir"
+      ]
     }
   ]
 }

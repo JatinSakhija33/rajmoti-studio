@@ -224,7 +224,12 @@ export function Catalogue({ productId, preferredVariantId }: { productId?: strin
             </li>)}
           </ul>
         </section>
-        <TempleFramesSection />
+        <TempleFramesSection
+          onBuyNow={(line) => {
+            add(line);
+            setShowQuote(true);
+          }}
+        />
         <GiftDiscovery onCategory={value => { update("category", value); document.getElementById("directory")?.scrollIntoView({ behavior: "smooth" }); }} onOccasion={value => update("occasion", value)} onRecipient={value => update("recipient", value)} onBudget={value => { setBudget(value); setShown(12); }} onProduct={id => open(id)} />
         <section id="directory" className="ed-wrap directory-section">
           <div className="ed-section-heading">
