@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { categoriesQuery, siteContentQuery, taxonomyCountsQuery } from "@/lib/queries";
 import { PortfolioHero } from "@/components/portfolio-hero";
+import { PortfolioShowcase } from "@/components/portfolio-showcase";
 import { PhotographyChapters } from "@/components/photography-chapters";
 import { SectionCta } from "@/components/section-cta";
 import { absUrl, breadcrumbJsonLd } from "@/lib/seo";
@@ -64,6 +65,7 @@ function PortfoliosIndex() {
       <div className="editorial">
         <PhotographyChapters />
       </div>
+      <PortfolioShowcase />
       <div className="container-page pb-7 md:pb-12">
         {cards.length > 0 && <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8">
           {cards.map((card, index) => {

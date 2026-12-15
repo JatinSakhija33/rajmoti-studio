@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { PhotographyChapters } from "@/components/photography-chapters";
 import { StudioMap } from "@/components/studio-map";
 import { HomePhotoCarousel } from "@/components/home-photo-carousel";
+import { HomeBestSellers } from "@/components/home-best-sellers";
 import { HomeGiftCollections } from "@/components/home-gift-collections";
 import { HomeGalleryMarquee } from "@/components/home-gallery-marquee";
 import { InstagramFeed, type InstagramCms } from "@/components/instagram-feed";
@@ -56,29 +57,30 @@ function Home() {
       <SiteNav />
       <main>
         <HomePhotoCarousel content={content.hero}>
-          <p className="ed-kicker">{heroText("eyebrow") || "Jetpur, Gujarat · Since 1982"}</p>
+          <p className="ed-kicker">{heroText("eyebrow") || "Trusted Since 1982 · Jetpur & Junagadh"}</p>
           <h1>
-            {heroText("heading") || "Photo studio"}
+            {heroText("heading") || "Photography, Films"}
             <br />
-            <em>{heroText("heading_italic") || "in Jetpur."}</em>
+            <em>{heroText("heading_italic") || "& Custom Frames."}</em>
           </h1>
           <p className="ed-copy">
-            {heroText("description") || "Baby, maternity, family and wedding photography in Jetpur, plus passport photos, old photo restoration and personalised gifts."}
+            {heroText("description") || "Weddings, maternity, baby & commercial shoots in Jetpur and Junagadh — plus Devotional God Frames, Memorial Tributes & Personalized Gifts starting at ₹399 with Pan-India shipping."}
           </p>
           <div className="ed-actions">
             <a href={heroLink("cta_primary_href", "/portfolios")} className="ed-button">
-              {heroText("cta_primary_label") || "View photography"} <ArrowRight size={17} />
+              {heroText("cta_primary_label") || "Photography & Films"} <ArrowRight size={17} />
             </a>
-            <a href={heroLink("cta_secondary_href", "/gifts")} className="ed-text-button">
-              {heroText("cta_secondary_label") || "Shop photo gifts"} <ArrowUpRight size={16} />
+            <a href={heroLink("cta_secondary_href", "/products")} className="ed-text-button">
+              {heroText("cta_secondary_label") || "Devotional & Gift Store (₹399+)"} <ArrowUpRight size={16} />
             </a>
           </div>
         </HomePhotoCarousel>
         <div className="ed-wrap heritage-line">
-          <span>Photographing generations since 1982</span>
-          <span>Personal guidance, from session to print</span>
-          <span>A studio in the heart of Jetpur</span>
+          <span>Trusted Since 1982 · Jetpur &amp; Junagadh</span>
+          <span>4.8★ Google Rated Studio Experience</span>
+          <span>Pan-India Bubble-Box Gift Shipping</span>
         </div>
+        <HomeBestSellers />
         <HomeGiftCollections />
         <PhotographyChapters showCollectionsLink />
         <section className="ed-wrap ed-section">
@@ -243,7 +245,16 @@ function Home() {
           <StudioMap />
         </section>
       </main>
-      <SiteFooter />
+        <SiteFooter />
+      <a
+        href={whatsappLink("Hello Rajmoti Studio, I'd like to enquire about a photography shoot or custom frame.")}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Quick WhatsApp enquiry"
+        className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-[#203e2c] px-4 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:bg-[#183022]"
+      >
+        <MessageCircle size={16} aria-hidden /> WhatsApp Quick Enquiry
+      </a>
     </div>
   );
 }
