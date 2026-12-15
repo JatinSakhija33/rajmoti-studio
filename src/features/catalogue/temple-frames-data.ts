@@ -6,6 +6,7 @@ export type TempleFrameSpec = {
 export type TempleFrameProduct = {
   id: string;
   sku: string;
+  priceInr: number;
   title: string;
   category: string;
   tagline: string;
@@ -22,6 +23,7 @@ export const TEMPLE_FRAMES: TempleFrameProduct[] = [
   {
     id: "dwarkadhish-temple-frame",
     sku: "RM-MANDIR-DWARKA-1824",
+    priceInr: 5799,
     title: "Rajadhiraj Dwarkadhish 18x24 Temple Frame with Canopy Lights & Brass Ghanti",
     category: "Devotional God Temple Frames",
     tagline:
@@ -61,6 +63,7 @@ export const TEMPLE_FRAMES: TempleFrameProduct[] = [
   {
     id: "jalaram-bapa-temple-frame",
     sku: "RM-MANDIR-JALARAM-1824",
+    priceInr: 5799,
     title: "Shree Jalaram Bapa 18x24 Temple Frame with Canopy Lights & Brass Ghanti",
     category: "Devotional Sant & Temple Frames",
     tagline:
@@ -95,6 +98,7 @@ export const TEMPLE_FRAMES: TempleFrameProduct[] = [
   {
     id: "memorial-tribute-temple-frame",
     sku: "RM-MANDIR-MEMORIAL-1824",
+    priceInr: 5799,
     title: "Custom Memorial & Pitru Tribute 18x24 Temple Frame (Swargiya Portrait)",
     category: "Memorial & Tribute Photo Frames",
     tagline:

@@ -335,6 +335,7 @@ export function templeFrameProductsJsonLd() {
         "@type": "Offer",
         url: absUrl("/gifts#temple-frames"),
         priceCurrency: "INR",
+        price: String(item.priceInr),
         availability: "https://schema.org/InStock",
         itemCondition: "https://schema.org/NewCondition",
         seller: { "@type": "Organization", name: STUDIO.name },
