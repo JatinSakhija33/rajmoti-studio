@@ -1,5 +1,6 @@
 import searchPages from "@/lib/search-pages.json";
 import { SITE } from "@/lib/site";
+import { TEMPLE_FRAMES } from "@/features/catalogue/temple-frames-data";
 
 /** Production origin used for canonical + Open Graph URLs. */
 export const SITE_URL = (import.meta.env.VITE_PUBLIC_SITE_URL || "https://rajmotistudio.in").replace(/\/$/, "");
@@ -309,5 +310,35 @@ export function categorySeo(slug: string, name: string, description?: string | n
       { label: "Family Portraits", slug: "family" },
     ],
     instagramLine: "See our latest work on Instagram",
+  };
+}
+
+/** Product JSON-LD schema for the flagship 18x24 Carved Mandir & Memorial Temple Frames. */
+export function templeFrameProductsJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@graph": TEMPLE_FRAMES.map((item) => ({
+      "@type": "Product",
+      "@id": absUrl(`/gifts#${item.id}`),
+      name: item.title,
+      description: item.description,
+      image: [absUrl(item.image)],
+      sku: item.sku,
+      category: item.category,
+      brand: { "@type": "Brand", name: STUDIO.name },
+      additionalProperty: item.specs.map((spec) => ({
+        "@type": "PropertyValue",
+        name: spec.label,
+        value: spec.value,
+      })),
+      offers: {
+        "@type": "Offer",
+        url: absUrl("/gifts#temple-frames"),
+        priceCurrency: "INR",
+        availability: "https://schema.org/InStock",
+        itemCondition: "https://schema.org/NewCondition",
+        seller: { "@type": "Organization", name: STUDIO.name },
+      },
+    })),
   };
 }

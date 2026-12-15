@@ -1,5 +1,6 @@
 import { GiftCustomizer } from "./GiftCustomizer";
 import { GiftDiscovery, giftSample } from "./GiftDiscovery";
+import { TempleFramesSection } from "./TempleFramesSection";
 import { giftPrice, minimumGiftPrice } from "./gift-pricing";
 import { rememberCartPhotos, type GiftDraft } from "./gift-design";
 import { GiftCart } from "./GiftCart";
@@ -213,11 +214,17 @@ export function Catalogue({ productId, preferredVariantId }: { productId?: strin
         <section className="ed-wrap ed-section">
           <h2>Explore popular personalised gifts</h2>
           <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+            <li>
+              <a href="#temple-frames" className="ed-text-button">
+                Carved Mandir &amp; Memorial Temple Frames (18×24) <ArrowRight size={15} />
+              </a>
+            </li>
             {searchPages.products.map((item) => <li key={item.slug}>
               <Link to="/gifts/$productSlug" params={{ productSlug: item.slug }} className="ed-text-button">{item.heading} <ArrowRight size={15} /></Link>
             </li>)}
           </ul>
         </section>
+        <TempleFramesSection />
         <GiftDiscovery onCategory={value => { update("category", value); document.getElementById("directory")?.scrollIntoView({ behavior: "smooth" }); }} onOccasion={value => update("occasion", value)} onRecipient={value => update("recipient", value)} onBudget={value => { setBudget(value); setShown(12); }} onProduct={id => open(id)} />
         <section id="directory" className="ed-wrap directory-section">
           <div className="ed-section-heading">
