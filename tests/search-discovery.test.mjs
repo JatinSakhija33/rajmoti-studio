@@ -34,6 +34,7 @@ test("private pages, unknown routes and previews keep the noindex policy", async
 test("production HTML HEAD is eligible while API and other assets pass through", async () => {
   const result = await onRequest({ request: request("/gifts", { method: "HEAD" }), next: () => next(null) });
   assert.match(result.headers.get("X-Robots-Tag"), /^index,follow/);
+  assert.equal(result.headers.get("Cache-Control"), "no-cache");
   const api = next('{"enabled":false}', "application/json");
   const secured = await onRequest({ request: request("/api/gifts/config"), next: () => api });
   assert.equal(await secured.text(), '{"enabled":false}');

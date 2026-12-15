@@ -79,6 +79,8 @@ export async function onRequest(context) {
 
   const page = response.status === 200 ? searchPage(request) : undefined;
   headers.set("X-Robots-Tag", page ? indexPolicy : noIndexPolicy);
+  // Revalidate the application shell so it does not keep obsolete asset URLs.
+  if (!privatePath) headers.set("Cache-Control", "no-cache");
   if (!page) return new Response(response.body, { status: response.status, headers });
 
   headers.delete("Content-Length");

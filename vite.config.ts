@@ -7,7 +7,14 @@ import { portfolioAssets } from "./build/portfolio-assets";
 
 export default defineConfig({
   plugins: [
-    tanstackRouter({ target: "react", autoCodeSplitting: true, routeFileIgnorePattern: "^(api$|sitemap)" }),
+    tanstackRouter({
+      target: "react",
+      autoCodeSplitting: true,
+      routeFileIgnorePattern: "^(api$|sitemap)",
+      codeSplittingOptions: {
+        splitBehavior: ({ routeId }) => routeId === "/returns-and-refunds" ? [] : undefined,
+      },
+    }),
     react(),
     tailwindcss(),
     tsconfigPaths(),
