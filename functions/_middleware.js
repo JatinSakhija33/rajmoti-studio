@@ -15,8 +15,9 @@ export function searchPage(request) {
 }
 
 function relatedPages(page) {
-  if (page.path === "/gifts") return [...content.products, content.pages.find((item) => item.path === "/contact")];
-  if (page.path.startsWith("/gifts/")) return [byPath.get("/gifts"), byPath.get("/contact")];
+  if (page.path === "/gifts") return [...content.products, byPath.get("/returns-and-refunds"), byPath.get("/contact")];
+  if (page.path.startsWith("/gifts/")) return [byPath.get("/gifts"), byPath.get("/returns-and-refunds"), byPath.get("/contact")];
+  if (page.path === "/returns-and-refunds") return [byPath.get("/contact"), byPath.get("/gifts")];
   if (page.path.startsWith("/studio-services/")) return [content.home, byPath.get("/contact")];
   return [byPath.get("/portfolios"), ...content.pages.filter((item) => item.path.startsWith("/portfolios/")),
     ...content.services, byPath.get("/gifts"), byPath.get("/contact")].filter((item) => item.path !== page.path);
@@ -27,7 +28,10 @@ function fallback(page) {
     `<li><a href="${escapeHtml(item.path)}">${escapeHtml(item.heading)}</a></li>`).join("");
   const answer = page.question
     ? `<h2>${escapeHtml(page.question)}</h2><p>${escapeHtml(page.answer)}</p>` : "";
-  return `<main class="container-page py-8"><h1>${escapeHtml(page.heading)}</h1><p>${escapeHtml(page.description)}</p>${answer}<nav aria-label="Explore Rajmoti Studio"><ul>${links}</ul></nav></main>`;
+  const sections = (page.sections ?? []).map(({ heading, body }) =>
+    `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(body)}</p></section>`)
+    .join("");
+  return `<main class="container-page py-8"><h1>${escapeHtml(page.heading)}</h1><p>${escapeHtml(page.description)}</p>${answer}${sections}<nav aria-label="Explore Rajmoti Studio"><ul>${links}</ul></nav></main>`;
 }
 
 function structuredData(page) {

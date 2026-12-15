@@ -7,6 +7,17 @@
     "image": "/portfolio/family/8078c206caa42114f4da-large-03fae45dbaa3.webp"
   },
   "pages": [
+    {
+      "path": "/returns-and-refunds",
+      "title": "Returns & Refunds | Rajmoti Studio",
+      "heading": "Returns & refunds",
+      "description": "How to request a return, refund or replacement for a product ordered from Rajmoti Studio.",
+      "sections": [
+        {"heading": "Change-of-mind returns", "body": "We do not accept returns or exchanges for a change of mind. This applies to personalised and non-personalised products."},
+        {"heading": "If your item arrives damaged or broken", "body": "We inspect every item before dispatch. If your order arrives damaged or broken, contact us as soon as you notice it. Include your order reference and a description of the issue, with photos of the item and packaging if available."},
+        {"heading": "Return instructions and resolution", "body": "Please contact the studio before sending an item back. We will review the issue and confirm the return method, any shipping costs, and the timing of your replacement or refund, as appropriate. Your rights under applicable consumer law still apply, including if an item arrives defective or differs from what you ordered."}
+      ]
+    },
     {"path":"/portfolios","title":"Photography Portfolios in Jetpur | Rajmoti Studio","heading":"Photography portfolios","description":"Browse baby, maternity, family and wedding photography from Rajmoti Studio in Jetpur, Gujarat."},
     {"path":"/portfolios/baby","title":"Baby & Newborn Photography in Jetpur | Rajmoti Studio","heading":"Baby photography in Jetpur","description":"See newborn portraits, baby milestone photos and first-birthday cake smash ideas at Rajmoti Studio in Jetpur."},
     {"path":"/portfolios/maternity","title":"Maternity Photoshoots in Jetpur | Rajmoti Studio","heading":"Maternity photography in Jetpur","description":"Explore maternity portraits and couple photoshoots at Rajmoti Studio in Jetpur. Ask about studio and outdoor sessions."},

@@ -21,8 +21,10 @@ import { Route as PackagesRouteImport } from './routes/packages'
 import { Route as PortfoliosRouteImport } from './routes/portfolios'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ReturnsAndRefundsRouteImport } from './routes/returns-and-refunds'
 import { Route as StoriesRouteImport } from './routes/stories'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAiStudioRouteImport } from './routes/admin.ai-studio'
 import { Route as AdminBookingRouteImport } from './routes/admin.booking'
 import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
 import { Route as AdminCalendarRouteImport } from './routes/admin.calendar'
@@ -31,6 +33,7 @@ import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
 import { Route as AdminContactsRouteImport } from './routes/admin.contacts'
 import { Route as AdminContentRouteImport } from './routes/admin.content'
 import { Route as AdminCrmRouteImport } from './routes/admin.crm'
+import { Route as AdminEventsRouteImport } from './routes/admin.events'
 import { Route as AdminGiftOrdersRouteImport } from './routes/admin.gift-orders'
 import { Route as AdminGiftsRouteImport } from './routes/admin.gifts'
 import { Route as AdminImagesRouteImport } from './routes/admin.images'
@@ -38,8 +41,6 @@ import { Route as AdminInquiriesRouteImport } from './routes/admin.inquiries'
 import { Route as AdminPackagesRouteImport } from './routes/admin.packages'
 import { Route as AdminReelsRouteImport } from './routes/admin.reels'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
-import { Route as AdminEventsRouteImport } from './routes/admin.events'
-import { Route as AdminAiStudioRouteImport } from './routes/admin.ai-studio'
 import { Route as AdminStorageRouteImport } from './routes/admin.storage'
 import { Route as AdminWorkflowRouteImport } from './routes/admin.workflow'
 import { Route as GiftsProductSlugRouteImport } from './routes/gifts_.$productSlug'
@@ -111,6 +112,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReturnsAndRefundsRoute = ReturnsAndRefundsRouteImport.update({
+  id: '/returns-and-refunds',
+  path: '/returns-and-refunds',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StoriesRoute = StoriesRouteImport.update({
   id: '/stories',
   path: '/stories',
@@ -119,6 +125,11 @@ const StoriesRoute = StoriesRouteImport.update({
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAiStudioRoute = AdminAiStudioRouteImport.update({
+  id: '/ai-studio',
+  path: '/ai-studio',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminBookingRoute = AdminBookingRouteImport.update({
@@ -161,6 +172,11 @@ const AdminCrmRoute = AdminCrmRouteImport.update({
   path: '/crm',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminEventsRoute = AdminEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminGiftOrdersRoute = AdminGiftOrdersRouteImport.update({
   id: '/gift-orders',
   path: '/gift-orders',
@@ -194,16 +210,6 @@ const AdminReelsRoute = AdminReelsRouteImport.update({
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminEventsRoute = AdminEventsRouteImport.update({
-  id: '/events',
-  path: '/events',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminAiStudioRoute = AdminAiStudioRouteImport.update({
-  id: '/ai-studio',
-  path: '/ai-studio',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminStorageRoute = AdminStorageRouteImport.update({
@@ -271,7 +277,9 @@ export interface FileRoutesByFullPath {
   '/portfolios': typeof PortfoliosRouteWithChildren
   '/products': typeof ProductsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/returns-and-refunds': typeof ReturnsAndRefundsRoute
   '/stories': typeof StoriesRoute
+  '/admin/ai-studio': typeof AdminAiStudioRoute
   '/admin/booking': typeof AdminBookingRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/calendar': typeof AdminCalendarRoute
@@ -280,6 +288,7 @@ export interface FileRoutesByFullPath {
   '/admin/contacts': typeof AdminContactsRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/crm': typeof AdminCrmRoute
+  '/admin/events': typeof AdminEventsRoute
   '/admin/gift-orders': typeof AdminGiftOrdersRoute
   '/admin/gifts': typeof AdminGiftsRoute
   '/admin/images': typeof AdminImagesRoute
@@ -287,8 +296,6 @@ export interface FileRoutesByFullPath {
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
-  '/admin/events': typeof AdminEventsRoute
-  '/admin/ai-studio': typeof AdminAiStudioRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts/$productSlug': typeof GiftsProductSlugRoute
@@ -312,7 +319,9 @@ export interface FileRoutesByTo {
   '/packages': typeof PackagesRoute
   '/products': typeof ProductsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/returns-and-refunds': typeof ReturnsAndRefundsRoute
   '/stories': typeof StoriesRoute
+  '/admin/ai-studio': typeof AdminAiStudioRoute
   '/admin/booking': typeof AdminBookingRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/calendar': typeof AdminCalendarRoute
@@ -321,6 +330,7 @@ export interface FileRoutesByTo {
   '/admin/contacts': typeof AdminContactsRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/crm': typeof AdminCrmRoute
+  '/admin/events': typeof AdminEventsRoute
   '/admin/gift-orders': typeof AdminGiftOrdersRoute
   '/admin/gifts': typeof AdminGiftsRoute
   '/admin/images': typeof AdminImagesRoute
@@ -328,8 +338,6 @@ export interface FileRoutesByTo {
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
-  '/admin/events': typeof AdminEventsRoute
-  '/admin/ai-studio': typeof AdminAiStudioRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts/$productSlug': typeof GiftsProductSlugRoute
@@ -356,7 +364,9 @@ export interface FileRoutesById {
   '/portfolios': typeof PortfoliosRouteWithChildren
   '/products': typeof ProductsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/returns-and-refunds': typeof ReturnsAndRefundsRoute
   '/stories': typeof StoriesRoute
+  '/admin/ai-studio': typeof AdminAiStudioRoute
   '/admin/booking': typeof AdminBookingRoute
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/calendar': typeof AdminCalendarRoute
@@ -365,6 +375,7 @@ export interface FileRoutesById {
   '/admin/contacts': typeof AdminContactsRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/crm': typeof AdminCrmRoute
+  '/admin/events': typeof AdminEventsRoute
   '/admin/gift-orders': typeof AdminGiftOrdersRoute
   '/admin/gifts': typeof AdminGiftsRoute
   '/admin/images': typeof AdminImagesRoute
@@ -372,8 +383,6 @@ export interface FileRoutesById {
   '/admin/packages': typeof AdminPackagesRoute
   '/admin/reels': typeof AdminReelsRoute
   '/admin/settings': typeof AdminSettingsRoute
-  '/admin/events': typeof AdminEventsRoute
-  '/admin/ai-studio': typeof AdminAiStudioRoute
   '/admin/storage': typeof AdminStorageRoute
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts_/$productSlug': typeof GiftsProductSlugRoute
@@ -401,7 +410,9 @@ export interface FileRouteTypes {
     | '/portfolios'
     | '/products'
     | '/reset-password'
+    | '/returns-and-refunds'
     | '/stories'
+    | '/admin/ai-studio'
     | '/admin/booking'
     | '/admin/bookings'
     | '/admin/calendar'
@@ -410,6 +421,7 @@ export interface FileRouteTypes {
     | '/admin/contacts'
     | '/admin/content'
     | '/admin/crm'
+    | '/admin/events'
     | '/admin/gift-orders'
     | '/admin/gifts'
     | '/admin/images'
@@ -417,8 +429,6 @@ export interface FileRouteTypes {
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
-    | '/admin/events'
-    | '/admin/ai-studio'
     | '/admin/storage'
     | '/admin/workflow'
     | '/gifts/$productSlug'
@@ -442,7 +452,9 @@ export interface FileRouteTypes {
     | '/packages'
     | '/products'
     | '/reset-password'
+    | '/returns-and-refunds'
     | '/stories'
+    | '/admin/ai-studio'
     | '/admin/booking'
     | '/admin/bookings'
     | '/admin/calendar'
@@ -451,6 +463,7 @@ export interface FileRouteTypes {
     | '/admin/contacts'
     | '/admin/content'
     | '/admin/crm'
+    | '/admin/events'
     | '/admin/gift-orders'
     | '/admin/gifts'
     | '/admin/images'
@@ -458,8 +471,6 @@ export interface FileRouteTypes {
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
-    | '/admin/events'
-    | '/admin/ai-studio'
     | '/admin/storage'
     | '/admin/workflow'
     | '/gifts/$productSlug'
@@ -485,7 +496,9 @@ export interface FileRouteTypes {
     | '/portfolios'
     | '/products'
     | '/reset-password'
+    | '/returns-and-refunds'
     | '/stories'
+    | '/admin/ai-studio'
     | '/admin/booking'
     | '/admin/bookings'
     | '/admin/calendar'
@@ -494,6 +507,7 @@ export interface FileRouteTypes {
     | '/admin/contacts'
     | '/admin/content'
     | '/admin/crm'
+    | '/admin/events'
     | '/admin/gift-orders'
     | '/admin/gifts'
     | '/admin/images'
@@ -501,8 +515,6 @@ export interface FileRouteTypes {
     | '/admin/packages'
     | '/admin/reels'
     | '/admin/settings'
-    | '/admin/events'
-    | '/admin/ai-studio'
     | '/admin/storage'
     | '/admin/workflow'
     | '/gifts_/$productSlug'
@@ -529,6 +541,7 @@ export interface RootRouteChildren {
   PortfoliosRoute: typeof PortfoliosRouteWithChildren
   ProductsRoute: typeof ProductsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ReturnsAndRefundsRoute: typeof ReturnsAndRefundsRoute
   StoriesRoute: typeof StoriesRoute
   GiftsProductSlugRoute: typeof GiftsProductSlugRoute
   PhotoShortIdRoute: typeof PhotoShortIdRoute
@@ -623,6 +636,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/returns-and-refunds': {
+      id: '/returns-and-refunds'
+      path: '/returns-and-refunds'
+      fullPath: '/returns-and-refunds'
+      preLoaderRoute: typeof ReturnsAndRefundsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stories': {
       id: '/stories'
       path: '/stories'
@@ -635,6 +655,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/ai-studio': {
+      id: '/admin/ai-studio'
+      path: '/ai-studio'
+      fullPath: '/admin/ai-studio'
+      preLoaderRoute: typeof AdminAiStudioRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/booking': {
@@ -693,6 +720,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCrmRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/events': {
+      id: '/admin/events'
+      path: '/events'
+      fullPath: '/admin/events'
+      preLoaderRoute: typeof AdminEventsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/gift-orders': {
       id: '/admin/gift-orders'
       path: '/gift-orders'
@@ -740,20 +774,6 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/admin/settings'
       preLoaderRoute: typeof AdminSettingsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/events': {
-      id: '/admin/events'
-      path: '/events'
-      fullPath: '/admin/events'
-      preLoaderRoute: typeof AdminEventsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/ai-studio': {
-      id: '/admin/ai-studio'
-      path: '/ai-studio'
-      fullPath: '/admin/ai-studio'
-      preLoaderRoute: typeof AdminAiStudioRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/storage': {
@@ -830,6 +850,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminAiStudioRoute: typeof AdminAiStudioRoute
   AdminBookingRoute: typeof AdminBookingRoute
   AdminBookingsRoute: typeof AdminBookingsRoute
   AdminCalendarRoute: typeof AdminCalendarRoute
@@ -838,6 +859,7 @@ interface AdminRouteChildren {
   AdminContactsRoute: typeof AdminContactsRoute
   AdminContentRoute: typeof AdminContentRoute
   AdminCrmRoute: typeof AdminCrmRoute
+  AdminEventsRoute: typeof AdminEventsRoute
   AdminGiftOrdersRoute: typeof AdminGiftOrdersRoute
   AdminGiftsRoute: typeof AdminGiftsRoute
   AdminImagesRoute: typeof AdminImagesRoute
@@ -845,14 +867,13 @@ interface AdminRouteChildren {
   AdminPackagesRoute: typeof AdminPackagesRoute
   AdminReelsRoute: typeof AdminReelsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
-  AdminEventsRoute: typeof AdminEventsRoute
-  AdminAiStudioRoute: typeof AdminAiStudioRoute
   AdminStorageRoute: typeof AdminStorageRoute
   AdminWorkflowRoute: typeof AdminWorkflowRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAiStudioRoute: AdminAiStudioRoute,
   AdminBookingRoute: AdminBookingRoute,
   AdminBookingsRoute: AdminBookingsRoute,
   AdminCalendarRoute: AdminCalendarRoute,
@@ -861,6 +882,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminContactsRoute: AdminContactsRoute,
   AdminContentRoute: AdminContentRoute,
   AdminCrmRoute: AdminCrmRoute,
+  AdminEventsRoute: AdminEventsRoute,
   AdminGiftOrdersRoute: AdminGiftOrdersRoute,
   AdminGiftsRoute: AdminGiftsRoute,
   AdminImagesRoute: AdminImagesRoute,
@@ -868,8 +890,6 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPackagesRoute: AdminPackagesRoute,
   AdminReelsRoute: AdminReelsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
-  AdminEventsRoute: AdminEventsRoute,
-  AdminAiStudioRoute: AdminAiStudioRoute,
   AdminStorageRoute: AdminStorageRoute,
   AdminWorkflowRoute: AdminWorkflowRoute,
   AdminIndexRoute: AdminIndexRoute,
@@ -906,6 +926,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortfoliosRoute: PortfoliosRouteWithChildren,
   ProductsRoute: ProductsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ReturnsAndRefundsRoute: ReturnsAndRefundsRoute,
   StoriesRoute: StoriesRoute,
   GiftsProductSlugRoute: GiftsProductSlugRoute,
   PhotoShortIdRoute: PhotoShortIdRoute,
