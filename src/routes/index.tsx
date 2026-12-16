@@ -91,7 +91,7 @@ function Home() {
 
   function heroLink(field: string, fallback: string) {
     const value = heroText(field);
-    if (!value || /[\x00-\x20\\]/.test(value)) return fallback;
+    if (!value || [...value].some((ch) => ch.charCodeAt(0) <= 32 || ch === "\\")) return fallback;
     const base = "https://rajmotistudio.in";
     if (value.startsWith("/") && URL.canParse(value, base) && new URL(value, base).origin === base)
       return value;

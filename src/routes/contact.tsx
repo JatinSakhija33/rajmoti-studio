@@ -2,7 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { siteContentQuery } from "@/lib/queries";
-import { ArrowRight, CheckCircle2, Clock3, MapPin, MessageCircle, Phone, X, Heart, Package } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock3,
+  MapPin,
+  MessageCircle,
+  Phone,
+  X,
+  Heart,
+  Package,
+} from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { StudioMap } from "@/components/studio-map";
@@ -39,9 +49,13 @@ const services = [
 function serviceFor(session: string | undefined, hasGifts: boolean) {
   if (!session) return hasGifts ? "Photo gifting" : "Baby";
   const value = session.toLowerCase().replaceAll("-", " ");
-  return services.find(([label]) => label.toLowerCase() === value)?.[0] ??
-    services.slice(0, 4).find(([label]) => new RegExp("\\b" + label.toLowerCase() + "\\b").test(value))?.[0] ??
-    "Other";
+  return (
+    services.find(([label]) => label.toLowerCase() === value)?.[0] ??
+    services
+      .slice(0, 4)
+      .find(([label]) => new RegExp("\\b" + label.toLowerCase() + "\\b").test(value))?.[0] ??
+    "Other"
+  );
 }
 const texts = {
   en: {
@@ -76,7 +90,11 @@ const texts = {
 };
 function Contact() {
   const { data: siteContent } = useQuery(siteContentQuery);
-  const contactMeta = (siteContent?.contact ?? {}) as { address?: string; hours?: string; phone?: string };
+  const contactMeta = (siteContent?.contact ?? {}) as {
+    address?: string;
+    hours?: string;
+    phone?: string;
+  };
   const studioAddress = contactMeta.address?.trim() || SITE.location;
   const studioHours = contactMeta.hours?.trim() || "Monday – Saturday · 10:00 AM – 8:00 PM";
   const studioPhone = contactMeta.phone?.trim() || SITE.whatsapp;
@@ -93,7 +111,8 @@ function Contact() {
   const [notes, setNotes] = useState("");
   const [maternityWeeks, setMaternityWeeks] = useState("");
   const isGift = type === "Photo gifting" || type === "Corporate / bulk gifts";
-  const selectedPackage = type === serviceFor(search.session, quote.length > 0) ? search.package : undefined;
+  const selectedPackage =
+    type === serviceFor(search.session, quote.length > 0) ? search.package : undefined;
   const [date, setDate] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -117,21 +136,25 @@ function Contact() {
       );
       return;
     }
-    const items = isGift ? quote.map((line) => {
-      const product = products.find((item) => item.id === line.productId);
-      const variant = product?.variants.find((item) => item.id === line.variantId);
-      return [
-        product?.name || line.productId,
-        variant?.size,
-        variant?.finish,
-        variant?.thickness,
-        line.productId + " / " + line.variantId,
-        "Qty " + line.quantity,
-        line.personalisation,
-        line.packaging,
-        line.orderType,
-      ].filter(Boolean).join(" · ");
-    }) : [];
+    const items = isGift
+      ? quote.map((line) => {
+          const product = products.find((item) => item.id === line.productId);
+          const variant = product?.variants.find((item) => item.id === line.variantId);
+          return [
+            product?.name || line.productId,
+            variant?.size,
+            variant?.finish,
+            variant?.thickness,
+            line.productId + " / " + line.variantId,
+            "Qty " + line.quantity,
+            line.personalisation,
+            line.packaging,
+            line.orderType,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+        })
+      : [];
     const message = [
       "Hello Rajmoti Studio, I’d like to ask about " + type.toLowerCase() + ".",
       gu && "Please reply in Gujarati if possible.",
@@ -145,10 +168,18 @@ function Contact() {
       type === "Wedding" && venue.trim() && "Venue / city: " + venue.trim(),
       type === "Wedding" && coverage.trim() && "Coverage: " + coverage.trim(),
       isGift && fulfilment && "Preferred fulfilment: " + fulfilment,
-      !isGift && styles.length > 0 && "Saved styles: " + styles.slice(0, 8).map((style) => style.title).join(", "),
+      !isGift &&
+        styles.length > 0 &&
+        "Saved styles: " +
+          styles
+            .slice(0, 8)
+            .map((style) => style.title)
+            .join(", "),
       ...items.map((item) => "• " + item),
       notes.trim() && "Notes: " + notes.trim(),
-    ].filter(Boolean).join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
     setSent(message);
   }
   return (
@@ -163,9 +194,16 @@ function Contact() {
               Open WhatsApp to review and send it to the studio. Your session or order is confirmed
               separately.
             </p>
-            <p className="whitespace-pre-wrap break-words p-4 text-left text-sm bg-white/70 border border-onyx/10 my-5 max-h-80 overflow-auto">{sent}</p>
+            <p className="whitespace-pre-wrap break-words p-4 text-left text-sm bg-white/70 border border-onyx/10 my-5 max-h-80 overflow-auto">
+              {sent}
+            </p>
             <div className="ed-actions">
-              <a href={whatsappLink(sent)} target="_blank" rel="noopener noreferrer" className="ed-button">
+              <a
+                href={whatsappLink(sent)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ed-button"
+              >
                 Open WhatsApp <ArrowRight size={16} />
               </a>
               <button className="ed-text-button" onClick={() => setSent(null)}>
@@ -179,13 +217,21 @@ function Contact() {
               <p className="ed-kicker">{t.kicker}</p>
               <h1>{t.title}</h1>
               <p className="ed-copy">{t.intro}</p>
-              <button type="button" lang={gu ? "en" : "gu"} onClick={() => setGu(!gu)} className="ed-text-button">
+              <button
+                type="button"
+                lang={gu ? "en" : "gu"}
+                onClick={() => setGu(!gu)}
+                className="ed-text-button"
+              >
                 {t.language}
               </button>
             </div>
 
             {/* Single Verified Jetpur Studio Card */}
-            <section className="mb-12 border border-[#1C1917]/12 bg-[#F2ECE1]/70 p-6 sm:p-8" aria-label="Jetpur Studio Details">
+            <section
+              className="mb-12 border border-[#1C1917]/12 bg-[#F2ECE1]/70 p-6 sm:p-8"
+              aria-label="Jetpur Studio Details"
+            >
               <div className="grid gap-6 md:grid-cols-3 md:items-center">
                 <div className="space-y-1.5">
                   <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#B8860B]">
@@ -199,13 +245,20 @@ function Contact() {
                     <Clock3 size={14} aria-hidden /> Opening Hours
                   </p>
                   <p className="text-sm text-[#1C1917]">{studioHours}</p>
-                  <a href={directionsLink(`${SITE.name}, ${studioAddress}`)} target="_blank" rel="noopener noreferrer" className="ed-text-button text-xs">
+                  <a
+                    href={directionsLink(`${SITE.name}, ${studioAddress}`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ed-text-button text-xs"
+                  >
                     Open in Google Maps <ArrowRight size={13} />
                   </a>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row md:flex-col lg:flex-row md:justify-end">
                   <a
-                    href={whatsappLink("Hello Rajmoti Studio, I'd like to ask about a session in Jetpur.")}
+                    href={whatsappLink(
+                      "Hello Rajmoti Studio, I'd like to ask about a session in Jetpur.",
+                    )}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="ed-button"
@@ -224,12 +277,18 @@ function Contact() {
             <div className="enquiry-layout">
               <form lang={gu ? "gu" : "en"} className="enquiry-form" onSubmit={submit}>
                 <p className="ed-notice">{t.notice}</p>
-                {selectedPackage && <p className="status-pill">{gu ? "પેકેજ" : "Session package"} · {selectedPackage}</p>}
+                {selectedPackage && (
+                  <p className="status-pill">
+                    {gu ? "પેકેજ" : "Session package"} · {selectedPackage}
+                  </p>
+                )}
                 <label>
                   {t.type}
                   <select value={type} onChange={(e) => setType(e.target.value)}>
                     {services.map(([value, guLabel]) => (
-                      <option key={value} value={value}>{gu ? guLabel : value}</option>
+                      <option key={value} value={value}>
+                        {gu ? guLabel : value}
+                      </option>
                     ))}
                   </select>
                 </label>
@@ -253,29 +312,50 @@ function Contact() {
                 {type === "Maternity" && (
                   <label>
                     {gu ? "ગર્ભાવસ્થાનું અઠવાડિયું (વૈકલ્પિક)" : "Pregnancy week (optional)"}
-                    <input type="number" min={1} max={42} value={maternityWeeks}
-                      onChange={(e) => setMaternityWeeks(e.target.value)} />
+                    <input
+                      type="number"
+                      min={1}
+                      max={42}
+                      value={maternityWeeks}
+                      onChange={(e) => setMaternityWeeks(e.target.value)}
+                    />
                   </label>
                 )}
                 {type === "Wedding" && (
                   <>
                     <label>
                       {gu ? "સ્થળ અથવા શહેર" : "Venue or city (optional)"}
-                      <input maxLength={120} value={venue} onChange={(e) => setVenue(e.target.value)} />
+                      <input
+                        maxLength={120}
+                        value={venue}
+                        onChange={(e) => setVenue(e.target.value)}
+                      />
                     </label>
                     <label>
                       {gu ? "કયા પ્રસંગો આવરી લેવા છે?" : "Events and coverage (optional)"}
-                      <input maxLength={180} value={coverage} onChange={(e) => setCoverage(e.target.value)} />
+                      <input
+                        maxLength={180}
+                        value={coverage}
+                        onChange={(e) => setCoverage(e.target.value)}
+                      />
                     </label>
                   </>
                 )}
                 {isGift && (
                   <label>
                     {gu ? "ભેટ કેવી રીતે મેળવવી છે?" : "How would you like to receive it?"}
-                    <select aria-label={gu ? "ભેટ કેવી રીતે મેળવવી છે?" : "How would you like to receive it?"} value={fulfilment} onChange={(e) => setFulfilment(e.target.value)}>
+                    <select
+                      aria-label={gu ? "ભેટ કેવી રીતે મેળવવી છે?" : "How would you like to receive it?"}
+                      value={fulfilment}
+                      onChange={(e) => setFulfilment(e.target.value)}
+                    >
                       <option value="">{gu ? "હજુ નક્કી નથી" : "Undecided"}</option>
-                      <option value="Jetpur studio pickup">{gu ? "જેતપુર સ્ટુડિયોથી લેવું" : "Pick up at the Jetpur studio"}</option>
-                      <option value="Ask about delivery">{gu ? "ડિલિવરી વિશે પૂછવું છે" : "Ask about delivery"}</option>
+                      <option value="Jetpur studio pickup">
+                        {gu ? "જેતપુર સ્ટુડિયોથી લેવું" : "Pick up at the Jetpur studio"}
+                      </option>
+                      <option value="Ask about delivery">
+                        {gu ? "ડિલિવરી વિશે પૂછવું છે" : "Ask about delivery"}
+                      </option>
                     </select>
                   </label>
                 )}
@@ -313,9 +393,18 @@ function Contact() {
                 </label>
                 <label>
                   {isGift
-                    ? (gu ? "નામ, સંદેશ અથવા ભેટની વિગતો" : "Name, message or other gift details (optional)")
-                    : (gu ? "બીજી વિગતો (વૈકલ્પિક)" : "Anything else we should know? (optional)")}
-                  <textarea rows={3} maxLength={350} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                    ? gu
+                      ? "નામ, સંદેશ અથવા ભેટની વિગતો"
+                      : "Name, message or other gift details (optional)"
+                    : gu
+                      ? "બીજી વિગતો (વૈકલ્પિક)"
+                      : "Anything else we should know? (optional)"}
+                  <textarea
+                    rows={3}
+                    maxLength={350}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
                 </label>
                 {error && (
                   <p role="alert" className="form-error">
@@ -371,12 +460,19 @@ function Contact() {
                           <div>
                             <strong>{p?.name || line.productId}</strong>
                             <small>
-                              {[v?.size, v?.finish, "Qty " + line.quantity].filter(Boolean).join(" · ")}
+                              {[v?.size, v?.finish, "Qty " + line.quantity]
+                                .filter(Boolean)
+                                .join(" · ")}
                             </small>
                             <small>
                               {line.personalisation} · {line.packaging}
                             </small>
-                            <small>{line.variantId} · {price == null ? "Price to confirm" : "₹" + price.toLocaleString("en-IN") + " each"}</small>
+                            <small>
+                              {line.variantId} ·{" "}
+                              {price == null
+                                ? "Price to confirm"
+                                : "₹" + price.toLocaleString("en-IN") + " each"}
+                            </small>
                           </div>
                           <button
                             aria-label={`Remove gift ${p?.name}`}
@@ -395,14 +491,17 @@ function Contact() {
                   </Link>
                 </div>
                 <p className="ed-footnote">
-                  WhatsApp receives the details only when you send the message. Your preview photos stay on this device.
+                  WhatsApp receives the details only when you send the message. Your preview photos
+                  stay on this device.
                 </p>
               </aside>
             </div>
           </>
         )}
         <section className="mt-16 border-t border-onyx/10 pt-10">
-          <h2 className="mb-3 font-display text-3xl">{gu ? "સ્ટુડિયોની મુલાકાત લો" : "Visit the studio"}</h2>
+          <h2 className="mb-3 font-display text-3xl">
+            {gu ? "સ્ટુડિયોની મુલાકાત લો" : "Visit the studio"}
+          </h2>
           <p className="mb-3 text-sm">{gu ? "જેતપુર, ગુજરાત, ભારત" : SITE.location}</p>
           <a className="text-sm underline" href={directionsLink()}>
             {gu ? "માર્ગ જુઓ" : "Get directions"}

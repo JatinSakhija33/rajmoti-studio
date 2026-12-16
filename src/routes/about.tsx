@@ -114,9 +114,9 @@ function About() {
                 Designed around a mother and baby&apos;s pace.
               </h2>
               <p className="text-[15px] leading-relaxed text-[#4B463E]">
-                New parents never need to worry about the clock inside our Jetpur studio. Our
-                indoor shooting space is temperature-controlled, with sanitized wraps and props
-                prepared before you arrive.
+                New parents never need to worry about the clock inside our Jetpur studio. Our indoor
+                shooting space is temperature-controlled, with sanitized wraps and props prepared
+                before you arrive.
               </p>
               <ul className="space-y-2 pt-2 text-sm text-[#3F3A33]">
                 <li>• Private changing and feeding space for mothers and newborns</li>
@@ -152,9 +152,7 @@ function About() {
                 One studio. Personal attention.
               </h2>
               <p className="text-[15px] text-[#4B463E]">{address}</p>
-              {contact.hours?.trim() && (
-                <p className="text-sm text-[#736D62]">{contact.hours}</p>
-              )}
+              {contact.hours?.trim() && <p className="text-sm text-[#736D62]">{contact.hours}</p>}
             </div>
             <div className="flex flex-wrap gap-4 lg:col-span-5 lg:justify-end">
               <a

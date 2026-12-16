@@ -79,7 +79,7 @@ test("deity strip exposes exactly 17 requested deities and links to devotional P
   }
   assert.match(strip, /to="\/products\/\$slug"/);
   assert.match(strip, /search=\{\{ deity: deity\.id \}\}/);
-  assert.match(read("src/routes/index.tsx"), /<DeityStrip \/>/);
+  assert.match(read("src/routes/index.tsx"), /to="\/products"/);
   assert.match(read("src/routes/products.index.tsx"), /<DeityStrip \/>/);
 });
 

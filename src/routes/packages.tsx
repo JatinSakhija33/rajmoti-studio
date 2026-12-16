@@ -24,11 +24,31 @@ export const Route = createFileRoute("/packages")({
 });
 
 const primary = [
-  { slug: "maternity", title: "Maternity", session: "Maternity", where: "Jetpur indoor studio or nearby outdoor" },
+  {
+    slug: "maternity",
+    title: "Maternity",
+    session: "Maternity",
+    where: "Jetpur indoor studio or nearby outdoor",
+  },
   { slug: "baby", title: "Newborn & Baby", session: "Baby", where: "Warm Jetpur indoor studio" },
-  { slug: "family", title: "Family & Milestones", session: "Family", where: "Jetpur studio or home/outdoor" },
-  { slug: "wedding", title: "Weddings & Films", session: "Wedding", where: "Jetpur & across Gujarat on-location" },
-  { slug: "cinematic-reels", title: "Reels & Portraits", session: "Cinematic reels", where: "Jetpur studio or on-location" },
+  {
+    slug: "family",
+    title: "Family & Milestones",
+    session: "Family",
+    where: "Jetpur studio or home/outdoor",
+  },
+  {
+    slug: "wedding",
+    title: "Weddings & Films",
+    session: "Wedding",
+    where: "Jetpur & across Gujarat on-location",
+  },
+  {
+    slug: "cinematic-reels",
+    title: "Reels & Portraits",
+    session: "Cinematic reels",
+    where: "Jetpur studio or on-location",
+  },
 ];
 
 const WHERE_BY_SLUG: Record<string, string> = {
@@ -42,7 +62,9 @@ const WHERE_BY_SLUG: Record<string, string> = {
 function Packages() {
   const { data } = useQuery(packagesQuery);
   const catalogue: PublicPackage[] = data?.length ? data : publishedPackages;
-  const sections = new Map(primary.map((entry) => [entry.slug, { ...entry, items: [] as PublicPackage[] }]));
+  const sections = new Map(
+    primary.map((entry) => [entry.slug, { ...entry, items: [] as PublicPackage[] }]),
+  );
   for (const item of catalogue) {
     const category =
       item.categories ??
@@ -71,8 +93,8 @@ function Packages() {
             Honest pricing, <em>zero surprises.</em>
           </h1>
           <p className="ed-copy">
-            Every package shows session time, where we shoot, and what you take home—so you can
-            plan comfortably with your family.
+            Every package shows session time, where we shoot, and what you take home—so you can plan
+            comfortably with your family.
           </p>
 
           {/* Category jump pills */}
@@ -114,8 +136,8 @@ function Packages() {
                 Outfits &amp; Guidance
               </p>
               <p className="mt-2 text-sm leading-relaxed text-[#3F3A33]">
-                Bring your own outfits or choose from our studio themes. ગુજરાતીમાં સંપૂર્ણ
-                માર્ગદર્શન ઉપલબ્ધ છે.
+                Bring your own outfits or choose from our studio themes. ગુજરાતીમાં સંપૂર્ણ માર્ગદર્શન
+                ઉપલબ્ધ છે.
               </p>
             </div>
           </div>
@@ -124,10 +146,18 @@ function Packages() {
         {/* Package Sections */}
         <div className="ed-wrap space-y-20 py-16 lg:py-24">
           {collections.map(({ slug, title, session, where, items }) => (
-            <section id={slug} key={slug} aria-labelledby={slug + "-title"} className="scroll-mt-24">
+            <section
+              id={slug}
+              key={slug}
+              aria-labelledby={slug + "-title"}
+              className="scroll-mt-24"
+            >
               <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#1C1917]/10 pb-4">
                 <div>
-                  <h2 id={slug + "-title"} className="font-display text-3xl text-[#1C1917] sm:text-4xl">
+                  <h2
+                    id={slug + "-title"}
+                    className="font-display text-3xl text-[#1C1917] sm:text-4xl"
+                  >
                     {title}
                   </h2>
                   <p className="mt-1 text-xs text-[#736D62]">{where}</p>

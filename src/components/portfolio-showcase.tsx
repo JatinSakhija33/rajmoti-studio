@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, MessageCircle, Shield, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  MessageCircle,
+  Shield,
+  X,
+} from "lucide-react";
 import { whatsappLink } from "@/lib/site";
 
 export type FilterTab = "weddings" | "maternity-baby" | "family" | "modelling" | "restoration";
@@ -136,10 +144,7 @@ export function PortfolioShowcase() {
   );
 
   const activeStory = useMemo(
-    () =>
-      visibleStories.find((s) => s.id === openStoryId) ??
-      visibleStories[0] ??
-      null,
+    () => visibleStories.find((s) => s.id === openStoryId) ?? visibleStories[0] ?? null,
     [visibleStories, openStoryId],
   );
 

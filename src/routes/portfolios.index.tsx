@@ -43,8 +43,8 @@ function PortfoliosIndex() {
           Stories photographed <em>without hurry.</em>
         </h1>
         <p className="ed-copy">
-          Real sessions from our Jetpur studio and across Gujarat—grouped as calm stories so you
-          can feel the pace and warmth of a full shoot.
+          Real sessions from our Jetpur studio and across Gujarat—grouped as calm stories so you can
+          feel the pace and warmth of a full shoot.
         </p>
       </header>
 
