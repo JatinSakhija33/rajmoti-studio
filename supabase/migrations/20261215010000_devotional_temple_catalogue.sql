@@ -62,22 +62,22 @@ alter table public.devotional_frame_products enable row level security;
 create policy "devotional_categories_public_read" on public.devotional_catalogue_categories
   for select using (active = true);
 create policy "devotional_categories_admin_write" on public.devotional_catalogue_categories
-  for all using (public.is_studio_admin()) with check (public.is_studio_admin());
+  for all using (public.has_role(auth.uid(), 'admin'::public.app_role)) with check (public.has_role(auth.uid(), 'admin'::public.app_role));
 
 create policy "devotional_deities_public_read" on public.devotional_deities
   for select using (active = true);
 create policy "devotional_deities_admin_write" on public.devotional_deities
-  for all using (public.is_studio_admin()) with check (public.is_studio_admin());
+  for all using (public.has_role(auth.uid(), 'admin'::public.app_role)) with check (public.has_role(auth.uid(), 'admin'::public.app_role));
 
 create policy "devotional_pricing_public_read" on public.devotional_frame_pricing
   for select using (active = true);
 create policy "devotional_pricing_admin_write" on public.devotional_frame_pricing
-  for all using (public.is_studio_admin()) with check (public.is_studio_admin());
+  for all using (public.has_role(auth.uid(), 'admin'::public.app_role)) with check (public.has_role(auth.uid(), 'admin'::public.app_role));
 
 create policy "devotional_products_public_read" on public.devotional_frame_products
   for select using (active = true);
 create policy "devotional_products_admin_write" on public.devotional_frame_products
-  for all using (public.is_studio_admin()) with check (public.is_studio_admin());
+  for all using (public.has_role(auth.uid(), 'admin'::public.app_role)) with check (public.has_role(auth.uid(), 'admin'::public.app_role));
 
 insert into public.devotional_catalogue_categories (id, name, description, sort_order) values
   ('devotional-god-sant', 'Devotional God & Sant Frames', 'Custom God Photo Frame Jetpur — Saurashtra and all-India deity portraits in Simple, Unbreakable Glassless Acrylic, and Mandir finishes.', 1),
