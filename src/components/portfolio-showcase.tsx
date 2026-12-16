@@ -3,20 +3,13 @@ import { MessageCircle, Shield, SlidersHorizontal, X } from "lucide-react";
 import publishedPhotos from "@/lib/published-portfolio.json";
 import { whatsappLink } from "@/lib/site";
 
-type FilterTab =
-  | "all"
-  | "weddings"
-  | "maternity-baby"
-  | "family"
-  | "modelling"
-  | "restoration";
+type FilterTab = "weddings" | "maternity-baby" | "family" | "modelling" | "restoration";
 
 const TABS: { id: FilterTab; label: string }[] = [
-  { id: "all", label: "All Stories" },
   { id: "weddings", label: "Weddings & Pre-Weddings" },
   { id: "maternity-baby", label: "Maternity & Newborn Baby" },
-  { id: "family", label: "Family & Studio Portraits" },
-  { id: "modelling", label: "Modelling & Commercial (Junagadh)" },
+  { id: "family", label: "Family, Anniversary & Birthday" },
+  { id: "modelling", label: "Modelling & Commercial Shoots" },
   { id: "restoration", label: "Vintage Photo Restoration" },
 ];
 
@@ -26,7 +19,7 @@ type GalleryShot = {
   thumb: string;
   alt: string;
   story: string;
-  tab: Exclude<FilterTab, "all" | "restoration">;
+  tab: Exclude<FilterTab, "restoration">;
 };
 
 function buildGalleryShots(): GalleryShot[] {
@@ -34,14 +27,13 @@ function buildGalleryShots(): GalleryShot[] {
   const shots: GalleryShot[] = [];
   for (const item of publishedPhotos) {
     const slug = item.category;
-    const tab: GalleryShot["tab"] =
-      slug.includes("wedding")
-        ? "weddings"
-        : slug.includes("baby") || slug.includes("maternity")
-          ? "maternity-baby"
-          : slug.includes("model") || slug.includes("commercial")
-            ? "modelling"
-            : "family";
+    const tab: GalleryShot["tab"] = slug.includes("wedding")
+      ? "weddings"
+      : slug.includes("baby") || slug.includes("maternity")
+        ? "maternity-baby"
+        : slug.includes("model") || slug.includes("commercial")
+          ? "modelling"
+          : "family";
     const seen = counts.get(tab) ?? 0;
     if (seen >= 8) continue;
     counts.set(tab, seen + 1);
@@ -61,24 +53,27 @@ function buildGalleryShots(): GalleryShot[] {
 }
 
 export function PortfolioShowcase() {
-  const [activeTab, setActiveTab] = useState<FilterTab>("all");
+  const [activeTab, setActiveTab] = useState<FilterTab>("weddings");
   const [lightbox, setLightbox] = useState<GalleryShot | null>(null);
   const [sliderPos, setSliderPos] = useState(52);
 
   const allShots = useMemo(() => buildGalleryShots(), []);
-  const visibleShots = useMemo(() => {
-    if (activeTab === "all") return allShots.slice(0, 18);
-    if (activeTab === "restoration") return [];
-    const matched = allShots.filter((s) => s.tab === activeTab);
-    return matched.length ? matched : allShots.slice(0, 8);
-  }, [activeTab, allShots]);
+  const visibleShots = useMemo(
+    () => allShots.filter((shot) => shot.tab === activeTab),
+    [activeTab, allShots],
+  );
 
-  const restorationSrc =
-    "/products/temple-frames/memorial-tribute-18x24-temple-frame.jpg";
+  const restorationSrc = "/products/temple-frames/memorial-tribute-18x24-temple-frame.jpg";
+
+  const updateSlider = (clientX: number, element: HTMLElement) => {
+    const rect = element.getBoundingClientRect();
+    const next = Math.min(95, Math.max(5, ((clientX - rect.left) / rect.width) * 100));
+    setSliderPos(Math.round(next));
+  };
 
   return (
     <section className="container-page pb-12" aria-label="Portfolio filter showcase">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-onyx/10 pb-4">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#1c1917]/10 pb-4">
         <div role="tablist" aria-label="Portfolio categories" className="flex flex-wrap gap-2">
           {TABS.map((tab) => (
             <button
@@ -88,8 +83,8 @@ export function PortfolioShowcase() {
               onClick={() => setActiveTab(tab.id)}
               className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
                 activeTab === tab.id
-                  ? "bg-[#203e2c] text-white"
-                  : "border border-onyx/15 bg-white text-onyx hover:bg-stone-100"
+                  ? "bg-[#1c1917] text-[#faf7f2]"
+                  : "border border-[#1c1917]/15 bg-white text-[#1c1917] hover:bg-[#f2ece1]"
               }`}
             >
               {tab.label}
@@ -97,21 +92,21 @@ export function PortfolioShowcase() {
           ))}
         </div>
         <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Shield size={13} aria-hidden /> Protected Studio Previews · Jetpur &amp; Junagadh
+          <Shield size={13} aria-hidden /> Protected Studio Previews · Jetpur, Gujarat
         </p>
       </div>
 
       {activeTab === "restoration" ? (
-        <div className="grid items-center gap-8 rounded-2xl border border-onyx/10 bg-white p-6 lg:grid-cols-2">
+        <div className="grid items-center gap-8 rounded-2xl border border-[#b8860b]/20 bg-white p-6 lg:grid-cols-2">
           <div className="space-y-3">
-            <p className="eyebrow text-[#203e2c]">Before &amp; After Interactive Slider</p>
-            <h2 className="font-display text-3xl text-onyx">
+            <p className="eyebrow text-[#b8860b]">Before &amp; After Interactive Slider</p>
+            <h2 className="font-display text-3xl text-[#1c1917]">
               Vintage &amp; Memorial Photo Restoration
             </h2>
             <p className="text-sm text-muted-foreground">
-              Slide to compare faded/damaged family prints with Rajmoti Studio&apos;s archival
-              color correction, scratch removal, and background retouching. Free restoration is
-              included with every Memorial Tribute Frame.
+              Drag across the sample portrait to compare a faded original with Rajmoti Studio&apos;s
+              archival colour correction, scratch removal, and background retouching. Free
+              restoration is included with every Memorial Tribute Frame.
             </p>
             <label className="block space-y-1 pt-2 text-xs font-medium">
               <span>Compare Before / After ({sliderPos}%)</span>
@@ -121,9 +116,13 @@ export function PortfolioShowcase() {
                 max={95}
                 value={sliderPos}
                 onChange={(e) => setSliderPos(Number(e.target.value))}
-                className="w-full accent-[#203e2c]"
+                aria-label="Restoration before and after comparison"
+                className="w-full accent-[#b8860b]"
               />
             </label>
+            <p className="text-[11px] text-muted-foreground">
+              Sample pair for illustration · same memorial portrait before and after restoration
+            </p>
             <div className="pt-2">
               <a
                 href={whatsappLink(
@@ -131,7 +130,7 @@ export function PortfolioShowcase() {
                 )}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[#203e2c] px-5 py-2.5 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-2 rounded-full bg-[#15803d] px-5 py-2.5 text-xs font-semibold text-white"
               >
                 <MessageCircle size={15} aria-hidden /> Send Photo for Free Restoration Quote
               </a>
@@ -139,7 +138,26 @@ export function PortfolioShowcase() {
           </div>
 
           <div
-            className="relative mx-auto aspect-[3/4] w-full max-w-sm select-none overflow-hidden rounded-xl bg-stone-100"
+            role="slider"
+            tabIndex={0}
+            aria-label="Before and after restoration image"
+            aria-valuemin={5}
+            aria-valuemax={95}
+            aria-valuenow={sliderPos}
+            className="relative mx-auto aspect-[3/4] w-full max-w-sm cursor-ew-resize touch-none select-none overflow-hidden rounded-xl bg-stone-100"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              updateSlider(e.clientX, e.currentTarget);
+            }}
+            onPointerMove={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                updateSlider(e.clientX, e.currentTarget);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft") setSliderPos((p) => Math.max(5, p - 4));
+              if (e.key === "ArrowRight") setSliderPos((p) => Math.min(95, p + 4));
+            }}
             onContextMenu={(e) => e.preventDefault()}
           >
             <img
@@ -162,54 +180,78 @@ export function PortfolioShowcase() {
                 BEFORE (FADED)
               </span>
             </div>
-            <span className="absolute right-3 top-3 rounded bg-[#203e2c] px-2 py-0.5 text-[10px] font-semibold text-white">
+            <span className="absolute right-3 top-3 rounded bg-[#15803d] px-2 py-0.5 text-[10px] font-semibold text-white">
               AFTER (RESTORED)
             </span>
+            <div
+              className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/90"
+              style={{ left: `${sliderPos}%` }}
+            />
           </div>
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-            {visibleShots.map((shot) => (
-              <article
-                key={shot.id}
-                className="group overflow-hidden rounded-xl border border-onyx/10 bg-white"
-              >
-                <button
-                  type="button"
-                  onClick={() => setLightbox(shot)}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className="block w-full select-none overflow-hidden bg-stone-100 text-left"
+          {visibleShots.length > 0 ? (
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+              {visibleShots.map((shot) => (
+                <article
+                  key={shot.id}
+                  className="group overflow-hidden rounded-xl border border-[#b8860b]/15 bg-white"
                 >
-                  <img
-                    src={shot.thumb}
-                    alt={shot.alt}
-                    loading="lazy"
-                    draggable={false}
-                    className="aspect-[4/5] w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                  />
-                </button>
-                <div className="flex items-center justify-between gap-2 p-3">
-                  <p className="truncate text-xs font-medium text-onyx">{shot.story}</p>
-                  <a
-                    href={whatsappLink(
-                      `Hello Rajmoti Studio, I loved "${shot.story}" in your portfolio and would like to book a similar shoot.`,
-                    )}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="shrink-0 text-[11px] font-semibold text-[#203e2c] underline"
+                  <button
+                    type="button"
+                    onClick={() => setLightbox(shot)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="block w-full select-none overflow-hidden bg-stone-100 text-left"
                   >
-                    Book Similar
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
+                    <img
+                      src={shot.thumb}
+                      alt={shot.alt}
+                      loading="lazy"
+                      draggable={false}
+                      className="aspect-[4/5] w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                    />
+                  </button>
+                  <div className="flex items-center justify-between gap-2 p-3">
+                    <p className="truncate text-xs font-medium text-[#1c1917]">{shot.story}</p>
+                    <a
+                      href={whatsappLink(
+                        `Hello Rajmoti Studio, I loved "${shot.story}" in your portfolio and would like to book a similar shoot.`,
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 text-[11px] font-semibold text-[#15803d] underline"
+                    >
+                      Book Similar
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#b8860b]/20 bg-white p-8 text-center">
+              <h3 className="font-display text-2xl text-[#1c1917]">Fresh work coming soon</h3>
+              <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
+                We have not published photos for this vertical yet. Message the studio and we will
+                share recent work for this session type — no unrelated photos substituted.
+              </p>
+              <a
+                href={whatsappLink(
+                  `Hello Rajmoti Studio, could you share recent portfolio work for ${TABS.find((t) => t.id === activeTab)?.label}?`,
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[#15803d] px-4 py-2 text-xs font-semibold text-white"
+              >
+                <MessageCircle size={14} aria-hidden /> Request Recent Work on WhatsApp
+              </a>
+            </div>
+          )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-onyx/10 bg-[#faf7f1] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#b8860b]/20 bg-[#faf7f2] p-4">
             <p className="flex items-center gap-2 text-xs text-stone-700">
               <SlidersHorizontal size={14} aria-hidden /> Planning a wedding, maternity, newborn, or
-              Junagadh commercial shoot?
+              Jetpur commercial shoot?
             </p>
             <a
               href={whatsappLink(
@@ -217,7 +259,7 @@ export function PortfolioShowcase() {
               )}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#203e2c] px-4 py-2 text-xs font-semibold text-white"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#15803d] px-4 py-2 text-xs font-semibold text-white"
             >
               <MessageCircle size={14} aria-hidden /> Book a Similar Shoot on WhatsApp
             </a>
@@ -253,14 +295,14 @@ export function PortfolioShowcase() {
               className="max-h-[75vh] w-full rounded-lg object-contain"
             />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
-              <p className="text-sm font-semibold text-onyx">{lightbox.story}</p>
+              <p className="text-sm font-semibold text-[#1c1917]">{lightbox.story}</p>
               <a
                 href={whatsappLink(
                   `Hello Rajmoti Studio, I loved "${lightbox.story}" and want to book a similar shoot.`,
                 )}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#203e2c] px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#15803d] px-4 py-2 text-xs font-semibold text-white"
               >
                 <MessageCircle size={14} aria-hidden /> Book a Similar Shoot on WhatsApp
               </a>

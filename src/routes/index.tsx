@@ -10,6 +10,7 @@ import { HomePhotoCarousel } from "@/components/home-photo-carousel";
 import { HomeBestSellers } from "@/components/home-best-sellers";
 import { HomeGiftCollections } from "@/components/home-gift-collections";
 import { HomeGalleryMarquee } from "@/components/home-gallery-marquee";
+import { DeityStrip } from "@/components/deity-strip";
 import { InstagramFeed, type InstagramCms } from "@/components/instagram-feed";
 import "@/features/editorial/home-gallery.css";
 import { useStyles } from "@/features/catalogue/store";
@@ -37,7 +38,10 @@ function Home() {
     mobile_mode: instagram.mobile_mode || "compact",
     min_height: instagram.min_height ?? 580,
   };
-  const hero = content.hero?.published_from_admin === true ? content.hero as Record<string, unknown> : undefined;
+  const hero =
+    content.hero?.published_from_admin === true
+      ? (content.hero as Record<string, unknown>)
+      : undefined;
   const heroText = (field: string) => {
     const value = hero?.[field];
     return typeof value === "string" ? value.trim() : "";
@@ -46,7 +50,8 @@ function Home() {
     const value = heroText(field);
     if (!value || /[\x00-\x20\\]/.test(value)) return fallback;
     const base = "https://rajmotistudio.in";
-    if (value.startsWith("/") && URL.canParse(value, base) && new URL(value, base).origin === base) return value;
+    if (value.startsWith("/") && URL.canParse(value, base) && new URL(value, base).origin === base)
+      return value;
     if (/^https:\/\//i.test(value) && URL.canParse(value)) return value;
     return fallback;
   }
@@ -57,39 +62,57 @@ function Home() {
       <SiteNav />
       <main>
         <HomePhotoCarousel content={content.hero}>
-          <p className="ed-kicker">{heroText("eyebrow") || "Trusted Since 1982 · Jetpur & Junagadh"}</p>
+          <p className="ed-kicker">
+            {heroText("eyebrow") || "Trusted Since 1982 · Jetpur, Gujarat"}
+          </p>
           <h1>
             {heroText("heading") || "Photography, Films"}
             <br />
             <em>{heroText("heading_italic") || "& Custom Frames."}</em>
           </h1>
           <p className="ed-copy">
-            {heroText("description") || "Weddings, maternity, baby & commercial shoots in Jetpur and Junagadh — plus Devotional God Frames, Memorial Tributes & Personalized Gifts starting at ₹399 with Pan-India shipping."}
+            {heroText("description") ||
+              "Weddings, maternity, baby & commercial shoots in Jetpur, Gujarat — plus Devotional God Frames, Memorial Tributes & Personalized Gifts starting at ₹399 with Pan-India shipping."}
           </p>
           <div className="ed-actions">
             <a href={heroLink("cta_primary_href", "/portfolios")} className="ed-button">
               {heroText("cta_primary_label") || "Photography & Films"} <ArrowRight size={17} />
             </a>
             <a href={heroLink("cta_secondary_href", "/products")} className="ed-text-button">
-              {heroText("cta_secondary_label") || "Devotional & Gift Store (₹399+)"} <ArrowUpRight size={16} />
+              {heroText("cta_secondary_label") || "Devotional & Gift Store (₹399+)"}{" "}
+              <ArrowUpRight size={16} />
             </a>
           </div>
         </HomePhotoCarousel>
         <div className="ed-wrap heritage-line">
-          <span>Trusted Since 1982 · Jetpur &amp; Junagadh</span>
-          <span>4.8★ Google Rated Studio Experience</span>
+          <span>Trusted Since 1982 · Jetpur, Gujarat</span>
+          <span>4.8★ Google Reviews (61 Reviews)</span>
           <span>Pan-India Bubble-Box Gift Shipping</span>
+        </div>
+        <div className="ed-wrap pb-2">
+          <DeityStrip />
         </div>
         <HomeBestSellers />
         <HomeGiftCollections />
         <PhotographyChapters showCollectionsLink />
         <section className="ed-wrap ed-section">
           <h2>Photo services at our Jetpur studio</h2>
-          <p className="ed-copy">Visit Rajmoti Studio for passport photos, restoration of old photographs or a Gujarati memorial portrait.</p>
+          <p className="ed-copy">
+            Visit Rajmoti Studio for passport photos, restoration of old photographs or a Gujarati
+            memorial portrait.
+          </p>
           <ul className="mt-5 space-y-3">
-            {searchPages.services.map((service) => <li key={service.slug}>
-              <Link to="/studio-services/$service" params={{ service: service.slug }} className="ed-text-button">{service.heading} <ArrowRight size={16} /></Link>
-            </li>)}
+            {searchPages.services.map((service) => (
+              <li key={service.slug}>
+                <Link
+                  to="/studio-services/$service"
+                  params={{ service: service.slug }}
+                  className="ed-text-button"
+                >
+                  {service.heading} <ArrowRight size={16} />
+                </Link>
+              </li>
+            ))}
           </ul>
         </section>
         <section className="story-feature">
@@ -131,7 +154,8 @@ function Home() {
                             {
                               id: "demo-family-story",
                               title: "Family portraits",
-                              image: "/portfolio/family/8078c206caa42114f4da-large-03fae45dbaa3.webp",
+                              image:
+                                "/portfolio/family/8078c206caa42114f4da-large-03fae45dbaa3.webp",
                             },
                           ],
                     )
@@ -245,9 +269,11 @@ function Home() {
           <StudioMap />
         </section>
       </main>
-        <SiteFooter />
+      <SiteFooter />
       <a
-        href={whatsappLink("Hello Rajmoti Studio, I'd like to enquire about a photography shoot or custom frame.")}
+        href={whatsappLink(
+          "Hello Rajmoti Studio, I'd like to enquire about a photography shoot or custom frame.",
+        )}
         target="_blank"
         rel="noreferrer"
         aria-label="Quick WhatsApp enquiry"

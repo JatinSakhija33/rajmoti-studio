@@ -78,6 +78,9 @@ function buildDynamicPdpJsonLd(
 }
 
 export const Route = createFileRoute("/products/$slug")({
+  validateSearch: (s: Record<string, unknown>) => ({
+    deity: typeof s.deity === "string" ? s.deity : undefined,
+  }),
   loader: ({ params }) => {
     const devotional = DEVOTIONAL_PRODUCTS.find((p) => p.id === params.slug);
     if (devotional) return { kind: "devotional" as const, devotional };
@@ -136,6 +139,7 @@ export const Route = createFileRoute("/products/$slug")({
 
 function DynamicProductPage() {
   const data = Route.useLoaderData();
+  const { deity } = Route.useSearch();
   const [quote, setQuote] = useQuote();
   const [cartOpen, setCartOpen] = useState(false);
 
@@ -158,7 +162,11 @@ function DynamicProductPage() {
         </div>
 
         {data.kind === "devotional" ? (
-          <DevotionalPdp product={data.devotional} onBuyNow={addToCartAndCheckout} />
+          <DevotionalPdp
+            product={data.devotional}
+            initialDeityId={deity}
+            onBuyNow={addToCartAndCheckout}
+          />
         ) : (
           <GiftPdp product={data.gift} onBuyNow={addToCartAndCheckout} />
         )}
@@ -171,9 +179,11 @@ function DynamicProductPage() {
 
 function DevotionalPdp({
   product,
+  initialDeityId,
   onBuyNow,
 }: {
   product: DevotionalProduct;
+  initialDeityId?: string;
   onBuyNow: (line: QuoteLine) => void;
 }) {
   const { data } = useQuery({
@@ -209,9 +219,18 @@ function DevotionalPdp({
     data.pricing[0];
 
   const [deityQuery, setDeityQuery] = useState("");
-  const [deityId, setDeityId] = useState(
-    product.default_deity_id || (product.is_memorial ? "custom-upload" : "dwarkadhish"),
-  );
+  const [deityId, setDeityId] = useState(() => {
+    if (initialDeityId && data.deities.some((d) => d.id === initialDeityId)) {
+      return initialDeityId;
+    }
+    return product.default_deity_id || (product.is_memorial ? "custom-upload" : "dwarkadhish");
+  });
+
+  useEffect(() => {
+    if (initialDeityId && data.deities.some((d) => d.id === initialDeityId)) {
+      setDeityId(initialDeityId);
+    }
+  }, [initialDeityId, data.deities]);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [customText, setCustomText] = useState("");
@@ -269,7 +288,9 @@ function DevotionalPdp({
       `• Price: ₹${activeVariant.price_inr.toLocaleString("en-IN")}`,
       customText.trim() ? `• Custom Text / Nameplate: ${customText.trim()}` : null,
       tithiDate.trim() ? `• Tithi / Swargiya Date: ${tithiDate.trim()}` : null,
-      photoFile ? `• Photo File: ${photoFile.name} (sending on WhatsApp)` : null,
+      photoFile
+        ? `• Photo Upload Status: Uploaded — ${photoFile.name} (sending on WhatsApp)`
+        : `• Photo Upload Status: Pending (will send photo on WhatsApp)`,
     ]
       .filter(Boolean)
       .join("\n"),
@@ -282,7 +303,7 @@ function DevotionalPdp({
       productId: "DEVOTIONAL-FRAMES",
       variantId: activeVariant.id,
       quantity: 1,
-      personalisation: `${subjectLabel}${customText.trim() ? " | " + customText.trim() : ""}${tithiDate.trim() ? " | " + tithiDate.trim() : ""}`,
+      personalisation: "Deity portrait or uploaded memorial photo",
       packaging: "Safe Bubble-Box Shipping",
       orderType: "Finished",
       quoteOnly: false,
@@ -291,6 +312,7 @@ function DevotionalPdp({
         kind: "frame",
         settings: {
           subject: subjectLabel,
+          deityId,
           size: activeVariant.size_label,
           finish: activeVariant.finish_label,
           customText: customText.trim(),
@@ -321,7 +343,8 @@ function DevotionalPdp({
               onClick={() => setShowWallScale((v) => !v)}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#203e2c]/25 bg-white px-3 py-1 text-xs font-semibold text-[#203e2c]"
             >
-              <Ruler size={13} aria-hidden /> {showWallScale ? "Show Frame Photo" : "Wall Scale Preview"}
+              <Ruler size={13} aria-hidden />{" "}
+              {showWallScale ? "Show Frame Photo" : "Wall Scale Preview"}
             </button>
           </div>
 
@@ -427,7 +450,9 @@ function DevotionalPdp({
         </div>
 
         <div className="space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs">
-          <p className="font-semibold text-[#203e2c]">3. Customize Deity / Upload Photo &amp; Text</p>
+          <p className="font-semibold text-[#203e2c]">
+            3. Customize Deity / Upload Photo &amp; Text
+          </p>
           {!product.is_memorial && (
             <>
               <label className="flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5">
@@ -467,6 +492,7 @@ function DevotionalPdp({
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 className="sr-only"
+                style={{ width: 1, height: 1 }}
                 onChange={(e) => {
                   const f = e.target.files?.[0] ?? null;
                   setPhotoFile(f);
@@ -486,7 +512,11 @@ function DevotionalPdp({
           </div>
           {photoFile && photoPreviewUrl && (
             <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2">
-              <img src={photoPreviewUrl} alt="Uploaded preview" className="size-10 rounded object-cover" />
+              <img
+                src={photoPreviewUrl}
+                alt="Uploaded preview"
+                className="size-10 rounded object-cover"
+              />
               <span className="flex items-center gap-1 truncate text-emerald-900">
                 <CheckCircle2 size={12} /> {photoFile.name}
               </span>
@@ -513,7 +543,8 @@ function DevotionalPdp({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <button type="button" onClick={buyNow} className="ed-button w-full justify-center">
-            <ShoppingBag size={16} aria-hidden /> Buy Now · ₹{activeVariant.price_inr.toLocaleString("en-IN")}
+            <ShoppingBag size={16} aria-hidden /> Buy Now · ₹
+            {activeVariant.price_inr.toLocaleString("en-IN")}
           </button>
           <a
             href={waHref}
@@ -526,9 +557,15 @@ function DevotionalPdp({
         </div>
 
         <p className="flex flex-wrap items-center gap-3 border-t border-stone-200 pt-3 text-[11px] text-stone-600">
-          <span className="inline-flex items-center gap-1"><Award size={13} /> Since 1982</span>
-          <span className="inline-flex items-center gap-1"><Sparkles size={13} /> Unbreakable Acrylic Options</span>
-          <span className="inline-flex items-center gap-1"><Truck size={13} /> Safe Bubble-Box Pan-India Shipping</span>
+          <span className="inline-flex items-center gap-1">
+            <Award size={13} /> Since 1982
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Sparkles size={13} /> Unbreakable Acrylic Options
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Truck size={13} /> Safe Bubble-Box Pan-India Shipping
+          </span>
         </p>
       </div>
     </div>
@@ -544,23 +581,59 @@ function GiftPdp({
 }) {
   const [variantId, setVariantId] = useState(product.variants[0]?.id || "");
   const [customText, setCustomText] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const variant = product.variants.find((v) => v.id === variantId) || product.variants[0];
   const price = variant ? giftPrice(product, variant) : null;
   const img = product.image || giftSample(product.category, product.id);
 
   const waHref = whatsappLink(
-    `Hello Rajmoti Studio, I want to order *${product.name}* (${variant?.size || ""} · ${variant?.finish || ""}${price != null ? ` · ₹${price}` : ""})${customText.trim() ? `\nCustom text: ${customText.trim()}` : ""}`,
+    [
+      "Hello Rajmoti Studio, I want to order:",
+      `*${product.name}*`,
+      `• Product: ${product.name} (${product.type})`,
+      `• Size: ${variant?.size || "To confirm"}`,
+      `• Finish: ${variant?.finish || "To confirm"}`,
+      `• Photo Upload Status: ${photoFile ? `Uploaded — ${photoFile.name} (sending on WhatsApp)` : "Pending (will send photo on WhatsApp)"}`,
+      `• Custom Text: ${customText.trim() || "None"}`,
+      `• Price: ${price != null ? `₹${price.toLocaleString("en-IN")}` : "Custom Quote"}`,
+    ].join("\n"),
   );
+
+  function buyNow() {
+    if (!variant) return;
+    const designId = crypto.randomUUID();
+    if (photoFile) attachCartPhotos(designId, [photoFile]);
+    onBuyNow({
+      productId: product.id,
+      variantId: variant.id,
+      quantity: 1,
+      personalisation: product.personalisation[0] || "Standard gift design",
+      packaging: product.packaging[0] || "Safe Bubble-Box Shipping",
+      orderType: product.orderTypes[0] || "Finished",
+      quoteOnly: price == null,
+      design: {
+        id: designId,
+        kind: "personalised",
+        settings: { customText: customText.trim(), product: product.name },
+        photoSlots: photoFile ? [{ source: "upload", index: 0 }] : [],
+        photoCount: photoFile ? 1 : 0,
+      },
+    });
+  }
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-2">
-      <div className="rounded-2xl border border-stone-200 bg-[#f5efe4] p-6">
-        <img src={img} alt={product.name} className="mx-auto aspect-[4/3] w-full max-w-md rounded-xl object-contain" />
+      <div className="rounded-2xl border border-stone-200 bg-[#f2ece1] p-6">
+        <img
+          src={img}
+          alt={product.name}
+          className="mx-auto aspect-[4/3] w-full max-w-md rounded-xl object-contain"
+        />
       </div>
       <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6">
         <p className="ed-kicker">{product.type}</p>
-        <h1 className="font-display text-3xl text-[#203e2c]">{product.name}</h1>
-        <p className="text-2xl font-bold text-[#203e2c]">
+        <h1 className="font-display text-3xl text-[#1c1917]">{product.name}</h1>
+        <p className="text-2xl font-bold text-[#1c1917]">
           {price != null ? `₹${price.toLocaleString("en-IN")}` : "Custom Quote on WhatsApp"}
         </p>
         <p className="text-sm text-stone-600">{product.description}</p>
@@ -574,7 +647,7 @@ function GiftPdp({
                 onClick={() => setVariantId(v.id)}
                 className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
                   variant?.id === v.id
-                    ? "border-[#203e2c] bg-[#203e2c] text-white"
+                    ? "border-[#1c1917] bg-[#1c1917] text-white"
                     : "border-stone-300 bg-white text-stone-800"
                 }`}
               >
@@ -590,26 +663,42 @@ function GiftPdp({
           placeholder="Custom Name / Message (Gujarati, Hindi, or English)"
           className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
         />
+        <div className="flex items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700">
+            <ImagePlus size={14} aria-hidden />
+            <span>{photoFile ? "Change photo" : "Upload photo"}</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              style={{ width: 1, height: 1 }}
+              onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          {photoFile && (
+            <button
+              type="button"
+              onClick={() => setPhotoFile(null)}
+              className="inline-flex items-center gap-1 text-xs text-stone-500"
+            >
+              <X size={13} /> Remove
+            </button>
+          )}
+          <span className="text-[11px] text-stone-500">
+            {photoFile ? photoFile.name : "Upload status: Pending"}
+          </span>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() =>
-              variant &&
-              onBuyNow({
-                productId: product.id,
-                variantId: variant.id,
-                quantity: 1,
-                personalisation: customText.trim() || "Standard gift design",
-                packaging: product.packaging[0] || "Safe Bubble-Box Shipping",
-                orderType: product.orderTypes[0] || "Finished",
-                quoteOnly: price == null,
-              })
-            }
-            className="ed-button w-full justify-center"
-          >
-            <ShoppingBag size={16} /> {price != null ? `Buy Now · ₹${price}` : "Add to Quote Cart"}
+          <button type="button" onClick={buyNow} className="ed-button w-full justify-center">
+            <ShoppingBag size={16} />{" "}
+            {price != null ? `Buy Now · ₹${price.toLocaleString("en-IN")}` : "Add to Quote Cart"}
           </button>
-          <a href={waHref} target="_blank" rel="noreferrer" className="ed-button outline w-full justify-center">
+          <a
+            href={waHref}
+            target="_blank"
+            rel="noreferrer"
+            className="ed-button outline w-full justify-center"
+          >
             <MessageCircle size={16} /> Order &amp; Send Photo on WhatsApp
           </a>
         </div>

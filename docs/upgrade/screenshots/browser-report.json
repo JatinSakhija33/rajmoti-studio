@@ -1,0 +1,62 @@
+[
+  {
+    "name": "home",
+    "viewport": "desktop",
+    "path": "/",
+    "overflow": false
+  },
+  {
+    "name": "portfolios",
+    "viewport": "desktop",
+    "path": "/portfolios",
+    "overflow": false
+  },
+  {
+    "name": "products",
+    "viewport": "desktop",
+    "path": "/products",
+    "overflow": false
+  },
+  {
+    "name": "product-devotional",
+    "viewport": "desktop",
+    "path": "/products/dwarkadhish-temple-frame?deity=shrinathji",
+    "overflow": false
+  },
+  {
+    "name": "product-gift",
+    "viewport": "desktop",
+    "path": "/products/MUG-001",
+    "overflow": false
+  },
+  {
+    "name": "home",
+    "viewport": "mobile",
+    "path": "/",
+    "overflow": false
+  },
+  {
+    "name": "portfolios",
+    "viewport": "mobile",
+    "path": "/portfolios",
+    "overflow": false
+  },
+  {
+    "name": "products",
+    "viewport": "mobile",
+    "path": "/products",
+    "overflow": false
+  },
+  {
+    "name": "product-devotional",
+    "viewport": "mobile",
+    "path": "/products/dwarkadhish-temple-frame?deity=shrinathji",
+    "overflow": false
+  },
+  {
+    "name": "product-gift",
+    "viewport": "mobile",
+    "path": "/products/MUG-001",
+    "overflow": false
+  }
+]
