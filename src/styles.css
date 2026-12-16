@@ -51,7 +51,7 @@
   --color-ink: var(--ink);
 
   --font-display: "Playfair Display", "Cormorant Garamond", Georgia, serif;
-  --font-body: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Montserrat", "Noto Sans Gujarati", "Shruti", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
