@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { ArrowRight, CheckCircle2, X, Heart, Package, ArrowLeft } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { siteContentQuery } from "@/lib/queries";
+import { ArrowRight, CheckCircle2, Clock3, MapPin, MessageCircle, Phone, X, Heart, Package } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { StudioMap } from "@/components/studio-map";
-import { directionsLink, SITE, whatsappLink } from "@/lib/site";
+import { directionsLink, SITE, telLink, whatsappLink } from "@/lib/site";
 import searchPages from "@/lib/search-pages.json";
 import { localBusinessJsonLd, searchPageHead } from "@/lib/seo";
 import { useStyles, useQuote, useProducts } from "@/features/catalogue/store";
@@ -43,36 +45,41 @@ function serviceFor(session: string | undefined, hasGifts: boolean) {
 }
 const texts = {
   en: {
-    kicker: "Let’s make a little room for your story",
-    title: "Contact Rajmoti Studio in Jetpur",
+    kicker: "Rajmoti Studio · Jetpur, Gujarat",
+    title: "Visit or write to us.",
     intro:
-      "A few details are all we need to begin. Your selected styles and gifts stay with your enquiry.",
-    type: "What are you planning?",
-    date: "Preferred date (optional)",
+      "Send us a message in English or ગુજરાતી. Tell us what you are celebrating and we will reply personally.",
+    type: "What are you celebrating?",
+    date: "Preferred month or date (optional)",
     name: "Your name",
-    phone: "WhatsApp number",
+    phone: "Phone / WhatsApp number",
     age: "Baby’s age",
     submit: "Prepare WhatsApp enquiry",
-    notice: "Review your details here, then send your enquiry in WhatsApp.",
-    language: "ગુજરાતીમાં મદદ",
-    help: "Dates, pricing and delivery are confirmed personally by the studio.",
+    notice: "Quick, friendly enquiry — no payment or commitment required.",
+    language: "ગુજરાતીમાં ફોર્મ ભરો",
+    help: "Dates, pricing and studio timings are confirmed personally by Rajmoti Studio, Jetpur.",
   },
   gu: {
-    kicker: "તમારી યાદોને સાચવવાની શરૂઆત",
-    title: "તમને શું કરાવવું છે તે જણાવો.",
-    intro: "થોડી વિગતો જણાવો. પસંદ કરેલા ફોટોની શૈલી અને ભેટોની માહિતી તમારી પૂછપરછ સાથે રહેશે.",
-    type: "કઈ સેવા જોઈએ છે?",
-    date: "પસંદગીની તારીખ (વૈકલ્પિક)",
+    kicker: "રાજમોતી સ્ટુડિયો · જેતપુર, ગુજરાત",
+    title: "તમારા પ્રસંગની વાત અમને જણાવો.",
+    intro: "English અથવા ગુજરાતીમાં સંદેશ મોકલો. અમારી ટીમ વ્યક્તિગત રીતે જવાબ આપશે.",
+    type: "તમે કયો પ્રસંગ ઉજવી રહ્યા છો?",
+    date: "પસંદગીનો મહિનો અથવા તારીખ (વૈકલ્પિક)",
     name: "તમારું નામ",
-    phone: "વોટ્સએપ નંબર",
+    phone: "ફોન / WhatsApp નંબર",
     age: "બાળકની ઉંમર",
     submit: "WhatsApp પૂછપરછ તૈયાર કરો",
-    notice: "તમારી વિગતો ચકાસીને WhatsApp પર પૂછપરછ મોકલો.",
-    language: "English form",
-    help: "તારીખ, કિંમત અને ડિલિવરીની પુષ્ટિ સ્ટુડિયો કરશે.",
+    notice: "સરળ અને મૈત્રીપૂર્ણ પૂછપરછ — કોઈ એડવાન્સ ચુકવણીની જરૂર નથી.",
+    language: "Fill form in English",
+    help: "તારીખ, કિંમત અને સ્ટુડિયો સમયની પુષ્ટિ જેતપુર સ્ટુડિયો દ્વારા કરવામાં આવશે.",
   },
 };
 function Contact() {
+  const { data: siteContent } = useQuery(siteContentQuery);
+  const contactMeta = (siteContent?.contact ?? {}) as { address?: string; hours?: string; phone?: string };
+  const studioAddress = contactMeta.address?.trim() || SITE.location;
+  const studioHours = contactMeta.hours?.trim() || "Monday – Saturday · 10:00 AM – 8:00 PM";
+  const studioPhone = contactMeta.phone?.trim() || SITE.whatsapp;
   const search = Route.useSearch();
   const [gu, setGu] = useState(false);
   const t = gu ? texts.gu : texts.en;
@@ -176,6 +183,44 @@ function Contact() {
                 {t.language}
               </button>
             </div>
+
+            {/* Single Verified Jetpur Studio Card */}
+            <section className="mb-12 border border-[#1C1917]/12 bg-[#F2ECE1]/70 p-6 sm:p-8" aria-label="Jetpur Studio Details">
+              <div className="grid gap-6 md:grid-cols-3 md:items-center">
+                <div className="space-y-1.5">
+                  <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#B8860B]">
+                    <MapPin size={14} aria-hidden /> One Studio · Since 1982
+                  </p>
+                  <p className="font-display text-xl text-[#1C1917]">Rajmoti Studio, Jetpur</p>
+                  <p className="text-sm text-[#4B463E]">{studioAddress}</p>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#B8860B]">
+                    <Clock3 size={14} aria-hidden /> Opening Hours
+                  </p>
+                  <p className="text-sm text-[#1C1917]">{studioHours}</p>
+                  <a href={directionsLink(`${SITE.name}, ${studioAddress}`)} target="_blank" rel="noopener noreferrer" className="ed-text-button text-xs">
+                    Open in Google Maps <ArrowRight size={13} />
+                  </a>
+                </div>
+                <div className="flex flex-col gap-3 sm:flex-row md:flex-col lg:flex-row md:justify-end">
+                  <a
+                    href={whatsappLink("Hello Rajmoti Studio, I'd like to ask about a session in Jetpur.")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ed-button"
+                  >
+                    <MessageCircle size={15} aria-hidden /> WhatsApp Chat
+                  </a>
+                  <a href={telLink(studioPhone)} className="ed-button outline">
+                    <Phone size={15} aria-hidden /> {studioPhone}
+                  </a>
+                </div>
+              </div>
+              <p className="mt-4 border-t border-[#1C1917]/10 pt-3 text-xs text-[#736D62]">
+                Send us a message in English or ગુજરાતી · Direct studio line: +91 94290 70317
+              </p>
+            </section>
             <div className="enquiry-layout">
               <form lang={gu ? "gu" : "en"} className="enquiry-form" onSubmit={submit}>
                 <p className="ed-notice">{t.notice}</p>
