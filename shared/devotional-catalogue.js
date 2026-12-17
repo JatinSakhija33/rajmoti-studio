@@ -54,7 +54,143 @@ export const DEVOTIONAL_PRICING_MATRIX = [
   { id: "18x24-temple", size_code: "18x24", size_label: "18 x 24 Inch", finish_code: "temple", finish_label: "Carved Temple Frame (Mandir Edition with Dual Overhead Spotlights & Hanging Brass Ghanti)", price_inr: 5799, sku: "RM-MANDIR-1824", sort_order: 8 },
 ];
 
+/**
+ * Per-variant specification sheet used by the unified PDP (and checkout QA).
+ * Weights / box sizes are studio packing estimates and are kept here so the
+ * storefront, WhatsApp order message and tests never drift apart.
+ */
+export const DEVOTIONAL_VARIANT_SPECS = {
+  "8x12-simple": {
+    frame_style: "simple",
+    material: "Engineered pinewood frame with archival matte photo print and MDF backing board",
+    front: "Scratch-resistant satin laminate (no glass)",
+    glass: "Glass-free protective laminate",
+    lighting: "None",
+    hardware: "Sawtooth wall hook + fold-out easel stand",
+    weight: "Approx. 0.55 kg",
+    box: "34 × 26 × 5 cm reinforced corrugated box with corner guards",
+    shipping: "Pan-India bubble-wrap + corner-guard courier; studio pickup in Jetpur",
+    description:
+      "Classic 8×12 inch Simple Frame — our most-loved entry size for a mandir shelf, bedside table or gifting. Archival print under a protective satin laminate with a glass-free finish that is safe around children and elders.",
+  },
+  "10x14-simple": {
+    frame_style: "simple",
+    material: "Engineered pinewood frame with archival matte photo print and MDF backing board",
+    front: "Scratch-resistant satin laminate (no glass)",
+    glass: "Glass-free protective laminate",
+    lighting: "None",
+    hardware: "Sawtooth wall hook + fold-out easel stand",
+    weight: "Approx. 0.75 kg",
+    box: "40 × 30 × 5 cm reinforced corrugated box with corner guards",
+    shipping: "Pan-India bubble-wrap + corner-guard courier; studio pickup in Jetpur",
+    description:
+      "10×14 inch Simple Frame — a balanced mid-size portrait frame for a pooja room wall or console. Finished with an archival print, protective satin laminate and a sturdy easel back.",
+  },
+  "12x18-simple": {
+    frame_style: "simple",
+    material: "Engineered pinewood frame with archival matte photo print and MDF backing board",
+    front: "Scratch-resistant satin laminate (no glass)",
+    glass: "Glass-free protective laminate",
+    lighting: "None",
+    hardware: "Sawtooth wall hook + hanging wire",
+    weight: "Approx. 1.1 kg",
+    box: "50 × 36 × 6 cm reinforced corrugated box with edge protectors",
+    shipping: "Pan-India bubble-wrap + corner-guard courier; studio pickup in Jetpur",
+    description:
+      "12×18 inch Simple Frame — a generous wall portrait that still fits a compact mandir or living-room wall. Archival print under protective satin laminate with a glass-free, child-friendly finish.",
+  },
+  "12x18-acrylic": {
+    frame_style: "acrylic",
+    material: "Frameless 3 mm unbreakable glassless acrylic panel bonded to an archival photo print",
+    front: "Crystal-clear glassless acrylic with polished edges",
+    glass: "Glassless acrylic (shatterproof, moisture-resistant)",
+    lighting: "None",
+    hardware: "Concealed acrylic wall-mount stand-off / rear hanging slot",
+    weight: "Approx. 1.4 kg",
+    box: "52 × 38 × 6 cm foam-lined rigid box with peel-off protective film",
+    shipping: "Pan-India foam-lined rigid box courier; studio pickup in Jetpur",
+    description:
+      "12×18 inch Glassless Acrylic Frame — a frameless, crystal-clear acrylic block that is unbreakable and moisture-resistant. Ideal for humid pooja rooms and homes with children; arrives with a peel-off protective film.",
+  },
+  "16x24-simple": {
+    frame_style: "simple",
+    material: "Engineered pinewood frame with archival matte photo print and MDF backing board",
+    front: "Scratch-resistant satin laminate (no glass)",
+    glass: "Glass-free protective laminate",
+    lighting: "None",
+    hardware: "Sawtooth wall hook + hanging wire",
+    weight: "Approx. 1.9 kg",
+    box: "66 × 46 × 6 cm reinforced corrugated box with edge protectors",
+    shipping: "Pan-India bubble-wrap + corner-guard courier; studio pickup in Jetpur",
+    description:
+      "16×24 inch Simple Frame — a statement wall portrait for a living room or family mandir. Large archival print under protective satin laminate with a glass-free finish and sturdy wall mounting.",
+  },
+  "16x24-acrylic": {
+    frame_style: "acrylic",
+    material: "Frameless 3 mm unbreakable glassless acrylic panel bonded to an archival photo print",
+    front: "Crystal-clear glassless acrylic with polished edges",
+    glass: "Glassless acrylic (shatterproof, moisture-resistant)",
+    lighting: "None",
+    hardware: "Concealed acrylic wall-mount stand-off / rear hanging slot",
+    weight: "Approx. 2.6 kg",
+    box: "68 × 48 × 7 cm foam-lined rigid box with peel-off protective film",
+    shipping: "Pan-India foam-lined rigid box courier; studio pickup in Jetpur",
+    description:
+      "16×24 inch Glassless Acrylic Frame — a large frameless acrylic portrait with glass-like clarity but none of the breakage risk. Shatterproof, moisture-resistant and ready to hang in a living room or mandir.",
+  },
+  "18x24-acrylic": {
+    frame_style: "acrylic",
+    material: "Frameless 3 mm unbreakable glassless acrylic panel bonded to an archival photo print",
+    front: "Crystal-clear glassless acrylic with polished edges",
+    glass: "Glassless acrylic (shatterproof, moisture-resistant)",
+    lighting: "None",
+    hardware: "Concealed acrylic wall-mount stand-off / rear hanging slot",
+    weight: "Approx. 3.0 kg",
+    box: "68 × 52 × 7 cm foam-lined rigid box with peel-off protective film",
+    shipping: "Pan-India foam-lined rigid box courier; studio pickup in Jetpur",
+    description:
+      "18×24 inch Glassless Acrylic Frame — our largest frameless acrylic portrait. A premium, unbreakable glassless finish with polished edges and an archival print that stays vivid for years.",
+  },
+  "18x24-temple": {
+    frame_style: "temple",
+    material: "Carved solid-wood / MDF mandir frame with antique gold-embossed cornices and white architectural backing",
+    front: "Archival photo print under protective scratch-resistant lamination inside a carved gold border",
+    glass: "Protective lamination in front of the print (no loose glass panel)",
+    lighting: "Dual warm-white overhead LED canopy spotlights built into the top temple arch (adaptor included)",
+    hardware: "Twin brass ghanti (bells) on metal chains, canopy spotlights, heavy-duty wall-mount brackets",
+    weight: "Approx. 5.4 kg",
+    box: "82 × 64 × 16 cm double-wall reinforced crate-style box with foam padding for canopy and bells",
+    shipping: "Pan-India insured bubble-box / crate courier; studio pickup in Jetpur",
+    description:
+      "The 18×24 inch Carved Temple Frame (Mandir Edition) — a grand architectural mandir centerpiece with ornate gold cornices, two warm-white overhead canopy spotlights that illuminate the deity portrait from above, and twin hanging brass ghanti bells. Delivered in a reinforced crate-style box anywhere in India.",
+  },
+};
+
 export const DEVOTIONAL_PRODUCTS = [
+  {
+    id: "devotional-god-frame",
+    sku: "RM-DF-GOD-FRAME",
+    category_id: "devotional-god-sant",
+    title: "Custom Devotional God & Sant Photo Frame with Nameplate",
+    tagline:
+      "Choose from 17+ deities — Dwarkadhish, Shrinathji, Khodiyar Maa, Jalaram Bapa, Salangpur Hanumanji & more — in Simple, Glassless Acrylic or Carved Temple finishes.",
+    description:
+      "Your ishta devata, crafted for your mandir. Pick any of 17+ deities — Saurashtra's Kuldevis and Bhagwans like Dwarkadhish, Khodiyar Maa, Jalaram Bapa, Bajrangdas Bapa and Ramdevpir, or all-India deities like Shrinathji, Radha Krishna, Ganeshji, Tirupati Balaji and Sai Baba — and we print a vivid, archival portrait with an optional Gujarati, Hindi or English nameplate or mantra. Available from 8x12 to 18x24 inches as a Simple Frame, an unbreakable Glassless Acrylic frame, or the grand 18x24 Carved Temple Frame with canopy spotlights and brass ghanti.",
+    image_url: "/products/temple-frames/dwarkadhish-18x24-temple-frame.jpg",
+    alt_text:
+      "Custom devotional God and Sant photo frame handcrafted by Rajmoti Studio, with deity portrait, carved gold border and nameplate",
+    default_deity_id: "dwarkadhish",
+    is_memorial: false,
+    is_temple_edition: false,
+    starting_badge: "Starting at ₹399",
+    sort_order: 0,
+    specs: [
+      { label: "Deities", value: "17+ deities including Dwarkadhish, Shrinathji, Khodiyar Maa, Jalaram Bapa, Swaminarayan, Ganeshji, Tirupati Balaji & Salangpur Hanumanji" },
+      { label: "Sizes & Finishes", value: "8x12, 10x14, 12x18, 16x24 and 18x24 inches — Simple Frame, Glassless Acrylic (unbreakable) & 18x24 Carved Temple Frame" },
+      { label: "Customisation", value: "Custom nameplate or mantra in Gujarati, Hindi or English; upload your own deity or family photo if you prefer" },
+      { label: "Shipping", value: "Handcrafted in Jetpur · bubble-box / crate-style packing · Pan-India delivery" },
+    ],
+  },
   {
     id: "dwarkadhish-temple-frame",
     sku: "RM-MANDIR-DWARKA-1824",

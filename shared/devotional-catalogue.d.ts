@@ -38,10 +38,25 @@ export type DevotionalProduct = {
   is_memorial: boolean;
   is_temple_edition: boolean;
   starting_badge: string;
+  sort_order?: number;
   specs: { label: string; value: string }[];
+};
+
+export type DevotionalVariantSpec = {
+  frame_style: "simple" | "acrylic" | "temple";
+  material: string;
+  front: string;
+  glass: string;
+  lighting: string;
+  hardware: string;
+  weight: string;
+  box: string;
+  shipping: string;
+  description: string;
 };
 
 export const DEVOTIONAL_CATEGORIES: DevotionalCategory[];
 export const DEVOTIONAL_DEITIES: DevotionalDeity[];
 export const DEVOTIONAL_PRICING_MATRIX: DevotionalPricingRow[];
+export const DEVOTIONAL_VARIANT_SPECS: Record<string, DevotionalVariantSpec>;
 export const DEVOTIONAL_PRODUCTS: DevotionalProduct[];

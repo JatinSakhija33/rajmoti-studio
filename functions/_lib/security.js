@@ -17,6 +17,28 @@ export function calculateVariantPricePaise(productId = "", variantSize = "", fin
   const s = String(variantSize || "").toLowerCase();
   const f = String(finish || "").toLowerCase();
 
+  // Devotional God, Memorial & Carved Temple Frames — exact studio price list.
+  // Variant IDs in gift-extras.json: 8x12/10x14/12x18/16x24 simple, 12x18/16x24/18x24 acrylic, 18x24 temple.
+  if (p === "DEVOTIONAL-FRAMES") {
+    const size = s.replace(/[×\s]/g, "x");
+    if (f.includes("temple")) {
+      if (size.includes("18x24")) return 579900; // ₹5,799 Mandir Edition
+      throw Error("Unsupported temple frame variant");
+    }
+    const acrylic = f.includes("acrylic") || f.includes("unbreakable") || f.includes("glassless");
+    if (acrylic) {
+      if (size.includes("12x18")) return 85000;  // ₹850
+      if (size.includes("16x24")) return 185000; // ₹1,850
+      if (size.includes("18x24")) return 195000; // ₹1,950
+      throw Error("Unsupported glassless acrylic variant");
+    }
+    if (size.includes("8x12")) return 39900;   // ₹399
+    if (size.includes("10x14")) return 49900;  // ₹499
+    if (size.includes("12x18")) return 65000;  // ₹650
+    if (size.includes("16x24")) return 149900; // ₹1,499
+    throw Error("Unsupported devotional frame variant");
+  }
+
   // Mugs
   if (p.includes("MUG") || s.includes("mug")) {
     if (f.includes("magic") || p === "MUG-002" || p === "MUG-003") return 55000; // ₹550

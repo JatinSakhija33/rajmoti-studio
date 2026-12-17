@@ -1,273 +1,598 @@
-import { useMemo, useState } from "react";
-import { MessageCircle, Shield, SlidersHorizontal, X } from "lucide-react";
-import publishedPhotos from "@/lib/published-portfolio.json";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  CalendarHeart,
+  Camera,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Image as ImageIcon,
+  MapPin,
+  MessageCircle,
+  Shield,
+  Sparkles,
+  X,
+} from "lucide-react";
+import {
+  SHOWCASE_STORIES,
+  showcaseCounts,
+  storiesForTab,
+  type ShowcasePhoto,
+  type ShowcaseStory,
+  type ShowcaseTab,
+} from "@/lib/portfolio-showcase-data";
 import { whatsappLink } from "@/lib/site";
+import "@/features/editorial/storefront.css";
 
-type FilterTab =
-  | "all"
-  | "weddings"
-  | "maternity-baby"
-  | "family"
-  | "modelling"
-  | "restoration";
-
-const TABS: { id: FilterTab; label: string }[] = [
-  { id: "all", label: "All Stories" },
-  { id: "weddings", label: "Weddings & Pre-Weddings" },
-  { id: "maternity-baby", label: "Maternity & Newborn Baby" },
-  { id: "family", label: "Family & Studio Portraits" },
-  { id: "modelling", label: "Modelling & Commercial (Junagadh)" },
-  { id: "restoration", label: "Vintage Photo Restoration" },
+const TABS: { id: ShowcaseTab; label: string; short: string }[] = [
+  { id: "weddings", label: "Weddings & Pre-Weddings", short: "Weddings" },
+  { id: "maternity-baby", label: "Maternity & Newborn Baby", short: "Maternity & Baby" },
+  { id: "family", label: "Family & Studio Portraits", short: "Family" },
+  { id: "modelling", label: "Modelling & Commercial Shoots (Junagadh Studio)", short: "Modelling" },
+  { id: "restoration", label: "Vintage Photo Restoration (Before/After Slider)", short: "Restoration" },
 ];
 
-type GalleryShot = {
-  id: string;
-  src: string;
-  thumb: string;
-  alt: string;
-  story: string;
-  tab: Exclude<FilterTab, "all" | "restoration">;
+const BEFORE_SRC = "/portfolio/restoration/archive-print-before.jpg";
+const AFTER_SRC = "/products/temple-frames/memorial-tribute-18x24-temple-frame.jpg";
+
+const EMPTY_STATES: Record<
+  "weddings" | "modelling",
+  {
+    kicker: string;
+    title: string;
+    text: string;
+    points: string[];
+    waMessage: string;
+    cta: string;
+    secondaryTo?: "/portfolios/wedding";
+    facts: { value: string; label: string }[];
+  }
+> = {
+  weddings: {
+    kicker: "Weddings & Pre-Weddings · Jetpur & Junagadh",
+    title: "Wedding stories are shared the way they deserve — privately, in full.",
+    text: "We photograph weddings in and around Jetpur and Junagadh — candid coverage through every ceremony alongside traditional family portraits, plus pre-wedding sessions planned around your dates. Full wedding stories are kept private for each family; share your dates and we will send recent work directly on WhatsApp.",
+    points: [
+      "Candid + traditional coverage of haldi, mandap, pheras and vidaai",
+      "Pre-wedding and post-wedding couple sessions in Jetpur & Junagadh",
+      "Albums, framed prints and cinematic film editing by the studio",
+    ],
+    waMessage: "Hello Rajmoti Studio, I'm planning a wedding / pre-wedding shoot and would like to see recent wedding stories and check availability.",
+    cta: "Request our wedding portfolio on WhatsApp",
+    secondaryTo: "/portfolios/wedding",
+    facts: [
+      { value: "1982", label: "Photographing families for three generations" },
+      { value: "2", label: "Cities — Jetpur and Junagadh" },
+      { value: "100%", label: "Private family galleries on request" },
+    ],
+  },
+  modelling: {
+    kicker: "Modelling & Commercial · Junagadh Studio Floor",
+    title: "A controlled studio floor in Junagadh for portfolios, brands and campaigns.",
+    text: "Our Junagadh studio is used for model portfolios, lookbooks, catalogue and product campaigns, and food & jewellery commercial briefs. Shoots are planned around lighting, styling and usage so you get camera-ready frames on schedule. Recent commercial work is shared as a curated PDF or private gallery.",
+    points: [
+      "Model portfolio test shoots with lighting and styling direction",
+      "E-commerce catalogue, jewellery, food & product campaigns",
+      "Commercial usage quotes for brands, agencies and retailers",
+    ],
+    waMessage: "Hello Rajmoti Studio, I have a modelling or commercial shoot brief for the Junagadh studio and would like to discuss dates and rates.",
+    cta: "Share your commercial brief on WhatsApp",
+    facts: [
+      { value: "Jn.", label: "Junagadh dedicated studio floor" },
+      { value: "B2B", label: "GST invoices for commercial shoots" },
+      { value: "24h", label: "Typical response with availability" },
+    ],
+  },
 };
 
-function buildGalleryShots(): GalleryShot[] {
-  const counts = new Map<string, number>();
-  const shots: GalleryShot[] = [];
-  for (const item of publishedPhotos) {
-    const slug = item.category;
-    const tab: GalleryShot["tab"] =
-      slug.includes("wedding")
-        ? "weddings"
-        : slug.includes("baby") || slug.includes("maternity")
-          ? "maternity-baby"
-          : slug.includes("model") || slug.includes("commercial")
-            ? "modelling"
-            : "family";
-    const seen = counts.get(tab) ?? 0;
-    if (seen >= 8) continue;
-    counts.set(tab, seen + 1);
-    const large = item.variants?.large?.url;
-    const thumb = item.variants?.medium?.url || item.variants?.thumbnail?.url || large;
-    if (!large) continue;
-    shots.push({
-      id: item.id,
-      src: large,
-      thumb,
-      alt: item.alt || item.title || `${slug} studio photograph`,
-      story: item.title || `${slug.charAt(0).toUpperCase() + slug.slice(1)} Studio Story`,
-      tab,
-    });
+function setBodyScrollLock(locked: boolean) {
+  if (typeof document === "undefined") return;
+  document.body.style.overflow = locked ? "hidden" : "";
+}
+
+function ShowcaseLightbox({
+  photos,
+  index,
+  onIndexChange,
+  onClose,
+}: {
+  photos: ShowcasePhoto[];
+  index: number;
+  onIndexChange: (index: number) => void;
+  onClose: () => void;
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const photo = photos[index];
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    setBodyScrollLock(true);
+    closeRef.current?.focus();
+    return () => {
+      setBodyScrollLock(false);
+      previous?.focus?.();
+    };
+  }, []);
+
+  const move = useCallback(
+    (delta: number) => {
+      onIndexChange(Math.min(photos.length - 1, Math.max(0, index + delta)));
+    },
+    [index, onIndexChange, photos.length],
+  );
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        move(1);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        move(-1);
+      } else if (event.key === "Tab") {
+        // Keep keyboard focus inside the dialog.
+        const panel = closeRef.current?.closest<HTMLElement>("[role='dialog']");
+        if (!panel) return;
+        const focusables = [...panel.querySelectorAll<HTMLElement>("button, a[href]")].filter(
+          (el) => !el.hasAttribute("disabled"),
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [move, onClose]);
+
+  if (!photo) return null;
+  return (
+    <div
+      className="ps-lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${photo.storyTitle} — image ${index + 1} of ${photos.length}`}
+      onClick={onClose}
+    >
+      <div className="ps-lightbox__panel" onClick={(event) => event.stopPropagation()}>
+        <div className="ps-lightbox__stage" onContextMenu={(event) => event.preventDefault()}>
+          <img
+            key={photo.id}
+            src={photo.src}
+            alt={photo.alt}
+            draggable={false}
+            onContextMenu={(event) => event.preventDefault()}
+          />
+          <button
+            ref={closeRef}
+            type="button"
+            className="ps-lightbox__close"
+            onClick={onClose}
+            aria-label="Close photo viewer"
+          >
+            <X size={20} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="ps-lightbox__nav ps-lightbox__nav--prev"
+            onClick={() => move(-1)}
+            disabled={index === 0}
+            aria-label="Previous photograph"
+          >
+            <ChevronLeft size={22} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="ps-lightbox__nav ps-lightbox__nav--next"
+            onClick={() => move(1)}
+            disabled={index === photos.length - 1}
+            aria-label="Next photograph"
+          >
+            <ChevronRight size={22} aria-hidden />
+          </button>
+        </div>
+        <div className="ps-lightbox__bar">
+          <div>
+            <p className="ps-lightbox__counter" aria-live="polite">
+              {String(index + 1).padStart(2, "0")} / {String(photos.length).padStart(2, "0")} · USE ← → KEYS
+            </p>
+            <p className="ps-lightbox__title">{photo.title}</p>
+            <p className="ps-lightbox__story">{photo.storyTitle}</p>
+          </div>
+          <a
+            className="ps-lightbox__cta"
+            href={whatsappLink(
+              `Hello Rajmoti Studio, I loved "${photo.storyTitle}" (${photo.title}) in your portfolio and would like to book a similar shoot.`,
+            )}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle size={15} aria-hidden /> Book a Similar Shoot on WhatsApp
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StoryGallery({
+  story,
+  tabLabel,
+  onOpen,
+}: {
+  story: ShowcaseStory;
+  tabLabel: string;
+  onOpen: (photos: ShowcasePhoto[], index: number) => void;
+}) {
+  return (
+    <article className="ps-story" aria-labelledby={`story-${story.id}`}>
+      <header className="ps-story__head">
+        <div>
+          <p className="ps-story__kicker">{story.kicker}</p>
+          <h3 id={`story-${story.id}`} className="ps-story__title">
+            {story.title}
+          </h3>
+          <p className="ps-story__desc">{story.description}</p>
+        </div>
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <span className="ps-story__meta">
+            {story.photos.length} photographs · {tabLabel}
+          </span>
+          <a
+            href={whatsappLink(
+              `Hello Rajmoti Studio, I loved "${story.title}" from your ${tabLabel} portfolio and would like to book a similar shoot.`,
+            )}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#203e2c] px-4 py-2 text-[11.5px] font-semibold text-white transition hover:bg-[#183022]"
+          >
+            <MessageCircle size={14} aria-hidden /> Book a Similar Shoot on WhatsApp
+          </a>
+        </div>
+      </header>
+      <div className="ps-grid">
+        {story.photos.map((photo, index) => {
+          const tall = index % 7 === 0 || index % 7 === 4;
+          const wide = !tall && index % 7 === 3;
+          return (
+            <button
+              key={photo.id}
+              type="button"
+              className={`ps-shot ${tall ? "ps-shot--tall" : ""} ${wide ? "ps-shot--wide" : ""}`}
+              onClick={() => onOpen(story.photos, index)}
+              onContextMenu={(event) => event.preventDefault()}
+              aria-label={`Open photograph ${index + 1} of ${story.photos.length}: ${photo.title}`}
+            >
+              <img
+                src={photo.thumb}
+                alt={photo.alt}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                onContextMenu={(event) => event.preventDefault()}
+              />
+              <span className="ps-shot__hint" aria-hidden="true">
+                View
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </article>
+  );
+}
+
+function RestorationSlider() {
+  const [position, setPosition] = useState(52);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
+
+  function updateFromClientX(clientX: number) {
+    const bounds = stageRef.current?.getBoundingClientRect();
+    if (!bounds || !bounds.width) return;
+    const next = Math.round(((clientX - bounds.left) / bounds.width) * 100);
+    setPosition(Math.min(96, Math.max(4, next)));
   }
-  return shots;
+
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    dragging.current = true;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    updateFromClientX(event.clientX);
+  }
+
+  function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!dragging.current) return;
+    updateFromClientX(event.clientX);
+  }
+
+  function stopDragging(event: ReactPointerEvent<HTMLDivElement>) {
+    dragging.current = false;
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+  }
+
+  return (
+    <div className="rs-card">
+      <div>
+        <div
+          ref={stageRef}
+          className="rs-stage"
+          style={{ ["--rs-pos" as string]: `${position}%` } as CSSProperties}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={stopDragging}
+          onPointerCancel={stopDragging}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <img
+            src={AFTER_SRC}
+            alt="Restored and retouched memorial portrait ready for framing"
+            draggable={false}
+            onContextMenu={(event) => event.preventDefault()}
+          />
+          <img
+            src={BEFORE_SRC}
+            alt="Aged, faded and scratched original family photograph before restoration"
+            className="rs-stage__before"
+            draggable={false}
+            onContextMenu={(event) => event.preventDefault()}
+          />
+          <span className="rs-stage__label rs-stage__label--before">BEFORE · AGED</span>
+          <span className="rs-stage__label rs-stage__label--after">AFTER · RESTORED</span>
+          <span className="rs-stage__handle" aria-hidden="true" />
+        </div>
+        <label className="block">
+          <span className="sr-only">Drag to compare before and after restoration</span>
+          <input
+            type="range"
+            min={4}
+            max={96}
+            value={position}
+            onChange={(event) => setPosition(Number(event.target.value))}
+            className="rs-slider"
+            aria-valuetext={`${position}% of the aged original visible`}
+          />
+        </label>
+        <p className="rs-disclaimer">
+          Illustrative studio restoration workflow. Send us your original print or smartphone photo on
+          WhatsApp for a free assessment — restoration is included with every Memorial Tribute Frame.
+        </p>
+      </div>
+      <div>
+        <p className="ps-story__kicker">Vintage Photo Restoration · Since 1982</p>
+        <h3 className="ps-story__title mt-1">Bring an old family photograph back to life.</h3>
+        <p className="rs-steps" style={{ display: "block" }}>
+          <span className="block text-[13.5px] leading-relaxed text-[#5f5a51]">
+            Faded prints, water stains, creases and torn corners are carefully repaired by hand in our
+            Jetpur studio — then colour-corrected, sharpened and retouched so the face you remember
+            looks natural again. Drag the slider to compare an aged print with its restored portrait.
+          </span>
+        </p>
+        <ul className="rs-steps">
+          {[
+            "Send a clear smartphone photo of the original print on WhatsApp",
+            "Scratch, stain and tear repair with natural skin-tone colour correction",
+            "Background retouching, contrast balancing and archival print preparation",
+            "Free restoration with every Memorial Tribute Frame — standalone prints also available",
+          ].map((step) => (
+            <li key={step}>
+              <CheckCircle2 size={15} aria-hidden /> {step}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <a
+            href={whatsappLink(
+              "Hello Rajmoti Studio, I have an old/damaged family photograph I would like restored. Sharing the photo for a free assessment.",
+            )}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#203e2c] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#183022]"
+          >
+            <MessageCircle size={15} aria-hidden /> Send Photo for Free Restoration Assessment
+          </a>
+          <Link
+            to="/products/$slug"
+            params={{ slug: "memorial-tribute-temple-frame" }}
+            className="ed-text-button"
+          >
+            View Memorial Frames from ₹399 <ArrowRight size={15} aria-hidden />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function PortfolioShowcase() {
-  const [activeTab, setActiveTab] = useState<FilterTab>("all");
-  const [lightbox, setLightbox] = useState<GalleryShot | null>(null);
-  const [sliderPos, setSliderPos] = useState(52);
+  const [activeTab, setActiveTab] = useState<ShowcaseTab>("maternity-baby");
+  const [lightbox, setLightbox] = useState<{ photos: ShowcasePhoto[]; index: number } | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const counts = showcaseCounts();
+  const stories = storiesForTab(activeTab);
+  const activeTabMeta = TABS.find((tab) => tab.id === activeTab)!;
 
-  const allShots = useMemo(() => buildGalleryShots(), []);
-  const visibleShots = useMemo(() => {
-    if (activeTab === "all") return allShots.slice(0, 18);
-    if (activeTab === "restoration") return [];
-    const matched = allShots.filter((s) => s.tab === activeTab);
-    return matched.length ? matched : allShots.slice(0, 8);
-  }, [activeTab, allShots]);
+  function onTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    let next = -1;
+    if (event.key === "ArrowRight") next = (index + 1) % TABS.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = TABS.length - 1;
+    if (next >= 0) {
+      event.preventDefault();
+      const tab = TABS[next];
+      setActiveTab(tab.id);
+      tabRefs.current[tab.id]?.focus();
+    }
+  }
 
-  const restorationSrc =
-    "/products/temple-frames/memorial-tribute-18x24-temple-frame.jpg";
+  function openLightbox(photos: ShowcasePhoto[], index: number) {
+    setLightbox({ photos, index });
+  }
 
   return (
-    <section className="container-page pb-12" aria-label="Portfolio filter showcase">
+    <section className="container-page pb-12" aria-label="Portfolio stories and categories">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-onyx/10 pb-4">
-        <div role="tablist" aria-label="Portfolio categories" className="flex flex-wrap gap-2">
-          {TABS.map((tab) => (
+        <div role="tablist" aria-label="Photography categories" className="ps-tabs">
+          {TABS.map((tab, index) => (
             <button
               key={tab.id}
+              ref={(node) => {
+                tabRefs.current[tab.id] = node;
+              }}
+              id={`ps-tab-${tab.id}`}
+              type="button"
               role="tab"
               aria-selected={activeTab === tab.id}
+              aria-controls="ps-panel"
+              tabIndex={activeTab === tab.id ? 0 : -1}
               onClick={() => setActiveTab(tab.id)}
-              className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                activeTab === tab.id
-                  ? "bg-[#203e2c] text-white"
-                  : "border border-onyx/15 bg-white text-onyx hover:bg-stone-100"
-              }`}
+              onKeyDown={(event) => onTabKeyDown(event, index)}
+              className="ps-tab"
             >
-              {tab.label}
+              <span className="hidden lg:inline">{tab.label}</span>
+              <span className="lg:hidden">{tab.short}</span>
+              <span className="ps-tab__count" aria-hidden="true">
+                {counts[tab.id] || "New"}
+              </span>
             </button>
           ))}
         </div>
         <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Shield size={13} aria-hidden /> Protected Studio Previews · Jetpur &amp; Junagadh
+          <Shield size={13} aria-hidden /> Protected studio previews · right-click disabled
         </p>
       </div>
 
-      {activeTab === "restoration" ? (
-        <div className="grid items-center gap-8 rounded-2xl border border-onyx/10 bg-white p-6 lg:grid-cols-2">
-          <div className="space-y-3">
-            <p className="eyebrow text-[#203e2c]">Before &amp; After Interactive Slider</p>
-            <h2 className="font-display text-3xl text-onyx">
-              Vintage &amp; Memorial Photo Restoration
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Slide to compare faded/damaged family prints with Rajmoti Studio&apos;s archival
-              color correction, scratch removal, and background retouching. Free restoration is
-              included with every Memorial Tribute Frame.
-            </p>
-            <label className="block space-y-1 pt-2 text-xs font-medium">
-              <span>Compare Before / After ({sliderPos}%)</span>
-              <input
-                type="range"
-                min={5}
-                max={95}
-                value={sliderPos}
-                onChange={(e) => setSliderPos(Number(e.target.value))}
-                className="w-full accent-[#203e2c]"
-              />
-            </label>
-            <div className="pt-2">
-              <a
-                href={whatsappLink(
-                  "Hello Rajmoti Studio, I want to restore an old family photograph and discuss framing.",
-                )}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[#203e2c] px-5 py-2.5 text-xs font-semibold text-white"
-              >
-                <MessageCircle size={15} aria-hidden /> Send Photo for Free Restoration Quote
-              </a>
+      <div
+        id="ps-panel"
+        role="tabpanel"
+        aria-labelledby={`ps-tab-${activeTab}`}
+        tabIndex={0}
+        className="outline-none"
+      >
+        {activeTab === "restoration" ? (
+          <RestorationSlider />
+        ) : stories.length ? (
+          <div className="space-y-0">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="ps-story__kicker">
+                  {activeTabMeta.label} · {stories.length} curated {stories.length === 1 ? "story" : "stories"}
+                </p>
+                <h2 className="mt-1 font-display text-3xl text-onyx">
+                  Real sessions, told frame by frame.
+                </h2>
+              </div>
+              <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+                Every story below is a real Rajmoti Studio session. Tap any photograph to open the
+                viewer — use ← → keys to move through the story, or book a similar shoot on WhatsApp.
+              </p>
             </div>
-          </div>
-
-          <div
-            className="relative mx-auto aspect-[3/4] w-full max-w-sm select-none overflow-hidden rounded-xl bg-stone-100"
-            onContextMenu={(e) => e.preventDefault()}
-          >
-            <img
-              src={restorationSrc}
-              alt="Restored studio portrait in temple frame"
-              draggable={false}
-              className="size-full object-contain"
-            />
-            <div
-              className="absolute inset-0 overflow-hidden"
-              style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
-            >
-              <img
-                src={restorationSrc}
-                alt="Vintage faded original before studio restoration"
-                draggable={false}
-                className="size-full object-contain grayscale sepia-[.55] contrast-75 brightness-90 blur-[0.6px]"
+            {stories.map((story) => (
+              <StoryGallery
+                key={story.id}
+                story={story}
+                tabLabel={activeTabMeta.label}
+                onOpen={openLightbox}
               />
-              <span className="absolute left-3 top-3 rounded bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
-                BEFORE (FADED)
-              </span>
-            </div>
-            <span className="absolute right-3 top-3 rounded bg-[#203e2c] px-2 py-0.5 text-[10px] font-semibold text-white">
-              AFTER (RESTORED)
-            </span>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-            {visibleShots.map((shot) => (
-              <article
-                key={shot.id}
-                className="group overflow-hidden rounded-xl border border-onyx/10 bg-white"
-              >
-                <button
-                  type="button"
-                  onClick={() => setLightbox(shot)}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className="block w-full select-none overflow-hidden bg-stone-100 text-left"
-                >
-                  <img
-                    src={shot.thumb}
-                    alt={shot.alt}
-                    loading="lazy"
-                    draggable={false}
-                    className="aspect-[4/5] w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                  />
-                </button>
-                <div className="flex items-center justify-between gap-2 p-3">
-                  <p className="truncate text-xs font-medium text-onyx">{shot.story}</p>
-                  <a
-                    href={whatsappLink(
-                      `Hello Rajmoti Studio, I loved "${shot.story}" in your portfolio and would like to book a similar shoot.`,
-                    )}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="shrink-0 text-[11px] font-semibold text-[#203e2c] underline"
-                  >
-                    Book Similar
-                  </a>
-                </div>
-              </article>
             ))}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-onyx/10 bg-[#faf7f1] p-4">
-            <p className="flex items-center gap-2 text-xs text-stone-700">
-              <SlidersHorizontal size={14} aria-hidden /> Planning a wedding, maternity, newborn, or
-              Junagadh commercial shoot?
-            </p>
-            <a
-              href={whatsappLink(
-                `Hello Rajmoti Studio, I'd like to book a ${TABS.find((t) => t.id === activeTab)?.label || "photography"} session.`,
-              )}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#203e2c] px-4 py-2 text-xs font-semibold text-white"
-            >
-              <MessageCircle size={14} aria-hidden /> Book a Similar Shoot on WhatsApp
-            </a>
-          </div>
-        </div>
-      )}
-
-      {lightbox && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={lightbox.story}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
-          onClick={() => setLightbox(null)}
-        >
-          <div
-            className="relative max-h-[90vh] max-w-3xl select-none overflow-hidden rounded-2xl bg-white p-3"
-            onClick={(e) => e.stopPropagation()}
-            onContextMenu={(e) => e.preventDefault()}
-          >
-            <button
-              type="button"
-              onClick={() => setLightbox(null)}
-              aria-label="Close lightbox"
-              className="absolute right-4 top-4 rounded-full bg-black/70 p-1.5 text-white"
-            >
-              <X size={18} />
-            </button>
-            <img
-              src={lightbox.src}
-              alt={lightbox.alt}
-              draggable={false}
-              className="max-h-[75vh] w-full rounded-lg object-contain"
-            />
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
-              <p className="text-sm font-semibold text-onyx">{lightbox.story}</p>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-onyx/10 bg-[#faf7f1] p-4">
+              <p className="flex items-center gap-2 text-xs text-stone-700">
+                <Sparkles size={14} aria-hidden /> Planning a session in Jetpur, Junagadh or nearby? Tell
+                us the occasion and we&apos;ll suggest the right set, styling and collection.
+              </p>
               <a
                 href={whatsappLink(
-                  `Hello Rajmoti Studio, I loved "${lightbox.story}" and want to book a similar shoot.`,
+                  `Hello Rajmoti Studio, I'd like to book a ${activeTabMeta.label} session. Please share packages and available dates.`,
                 )}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#203e2c] px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#203e2c] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#183022]"
               >
                 <MessageCircle size={14} aria-hidden /> Book a Similar Shoot on WhatsApp
               </a>
             </div>
           </div>
-        </div>
+        ) : (
+          <EmptyTabState tab={activeTab as "weddings" | "modelling"} />
+        )}
+      </div>
+
+      {lightbox && (
+        <ShowcaseLightbox
+          photos={lightbox.photos}
+          index={lightbox.index}
+          onIndexChange={(index) => setLightbox((current) => (current ? { ...current, index } : current))}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </section>
   );
 }
+
+function EmptyTabState({ tab }: { tab: "weddings" | "modelling" }) {
+  const content = EMPTY_STATES[tab];
+  return (
+    <div className="ps-empty ps-empty--solo">
+      <div>
+        <p className="ps-story__kicker flex items-center gap-2">
+          {tab === "weddings" ? <CalendarHeart size={14} aria-hidden /> : <Camera size={14} aria-hidden />}
+          {content.kicker}
+        </p>
+        <h3>{content.title}</h3>
+        <p>{content.text}</p>
+        <ul className="ps-empty__list">
+          {content.points.map((point) => (
+            <li key={point}>
+              <CheckCircle2 size={15} aria-hidden /> {point}
+            </li>
+          ))}
+        </ul>
+        <div className="ps-empty__actions">
+          <a
+            href={whatsappLink(content.waMessage)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#203e2c] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#183022]"
+          >
+            <MessageCircle size={15} aria-hidden /> {content.cta}
+          </a>
+          {content.secondaryTo && (
+            <Link to={content.secondaryTo} className="ed-button outline">
+              Wedding photography page <ArrowRight size={15} aria-hidden />
+            </Link>
+          )}
+          {tab === "modelling" && (
+            <Link to="/contact" search={{ session: "Modelling / Commercial" }} className="ed-button outline">
+              Plan a commercial shoot <ArrowRight size={15} aria-hidden />
+            </Link>
+          )}
+        </div>
+        <div className="ps-empty__facts">
+          {content.facts.map((fact) => (
+            <div key={fact.label} className="ps-empty__fact">
+              <strong>{fact.value}</strong>
+              <span>{fact.label}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <MapPin size={12} aria-hidden /> Studio: Jetpur, Gujarat · Commercial floor: Junagadh
+          <ImageIcon size={12} aria-hidden className="ml-2" /> No stock photos — only real studio work
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export { SHOWCASE_STORIES };

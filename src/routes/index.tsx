@@ -1,19 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { siteContentQuery } from "@/lib/queries";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, Heart, Check, MessageCircle } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Heart, Check } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { PhotographyChapters } from "@/components/photography-chapters";
 import { StudioMap } from "@/components/studio-map";
 import { HomePhotoCarousel } from "@/components/home-photo-carousel";
+import { HomePathGateway } from "@/components/home-path-gateway";
 import { HomeBestSellers } from "@/components/home-best-sellers";
+import { HomePortfolioMasonry } from "@/components/home-portfolio-masonry";
+import { HomeReviewsSummary } from "@/components/home-reviews-summary";
+import { HomeQuickInquiryBar } from "@/components/home-quick-bar";
 import { HomeGiftCollections } from "@/components/home-gift-collections";
 import { HomeGalleryMarquee } from "@/components/home-gallery-marquee";
 import { InstagramFeed, type InstagramCms } from "@/components/instagram-feed";
 import "@/features/editorial/home-gallery.css";
+import "@/features/editorial/storefront.css";
 import { useStyles } from "@/features/catalogue/store";
-import { directionsLink, SITE, whatsappLink } from "@/lib/site";
+import { directionsLink, SITE } from "@/lib/site";
 import { searchPageHead, localBusinessJsonLd } from "@/lib/seo";
 import searchPages from "@/lib/search-pages.json";
 export const Route = createFileRoute("/")({
@@ -53,7 +58,7 @@ function Home() {
   const [styles, setStyles] = useStyles();
   const saved = styles.some((s) => s.id === "demo-family-story");
   return (
-    <div className="editorial">
+    <div className="editorial home-with-quickbar">
       <SiteNav />
       <main>
         <HomePhotoCarousel content={content.hero}>
@@ -75,12 +80,15 @@ function Home() {
             </a>
           </div>
         </HomePhotoCarousel>
+        <HomePathGateway />
         <div className="ed-wrap heritage-line">
           <span>Trusted Since 1982 · Jetpur &amp; Junagadh</span>
           <span>4.8★ Google Rated Studio Experience</span>
           <span>Pan-India Bubble-Box Gift Shipping</span>
         </div>
         <HomeBestSellers />
+        <HomePortfolioMasonry />
+        <HomeReviewsSummary />
         <HomeGiftCollections />
         <PhotographyChapters showCollectionsLink />
         <section className="ed-wrap ed-section">
@@ -202,8 +210,8 @@ function Home() {
               Frames, albums, acrylic keepsakes and thoughtful gifts. Explore 18 product families,
               right down to the size and finish.
             </p>
-            <Link to="/gifts" className="ed-button">
-              Discover photo gifts <ArrowRight size={16} />
+            <Link to="/products" className="ed-button">
+              Explore the gift store <ArrowRight size={16} />
             </Link>
           </div>
           <figure>
@@ -246,15 +254,7 @@ function Home() {
         </section>
       </main>
         <SiteFooter />
-      <a
-        href={whatsappLink("Hello Rajmoti Studio, I'd like to enquire about a photography shoot or custom frame.")}
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Quick WhatsApp enquiry"
-        className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-[#203e2c] px-4 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:bg-[#183022]"
-      >
-        <MessageCircle size={16} aria-hidden /> WhatsApp Quick Enquiry
-      </a>
+      <HomeQuickInquiryBar />
     </div>
   );
 }
