@@ -244,10 +244,11 @@ variants, `functions/_lib/security.js` and the test suite):**
 |---|---|
 | `npx tsc --noEmit` | Pass (no errors) |
 | `vite build` | Pass — production bundle built and previewed locally |
-| `tests/upgrade-storefront.test.mjs` | 8/8 pass: pricing matrix, variant↔spec↔price parity, 17 deities, JSON-LD AggregateOffer (low 399 / high 5799 / 8 offers), `cleanOrder` memorial line (₹5,799 + ₹100 delivery) and every variant total, gift-family coverage, SEO/sitemap/middleware routes |
-| `tests/search-discovery.test.mjs`, `tests/catalogue-prices.test.mjs` | Pass with updated page lists/sitemap |
+| `tests/upgrade-storefront.test.mjs` | 7/7 pass: pricing matrix, variant↔spec↔price parity, 17 deities, JSON-LD AggregateOffer (low 399 / high 5799 / 8 offers), `cleanOrder` memorial line (₹5,799 + ₹100 delivery) and every variant total, gift-family coverage, SEO/sitemap/middleware routes |
+| `tests/search-discovery.test.mjs`, `tests/catalogue-prices.test.mjs` | Pass with updated page lists/sitemap (12/12 across the three suites) |
 | `tests/gift-journey.test.mjs` (and other suites importing `node:sqlite`) | Not runnable on the local Node 20.18.0 binary (`node:sqlite` needs Node ≥ 22; repo `.node-version` is 22.23.5). Pre-existing environment limitation, unrelated to these changes. |
 | Playwright + Edge walkthrough of `/`, `/products`, `/portfolios`, `/gifts`, `/products/devotional-god-frame?deity=shrinathji`, `/products/memorial-tribute-temple-frame`, `/products/MUG-001` at desktop (1440) and mobile (390) | 200 OK, zero console/page errors from app code, zero broken images, zero horizontal overflow |
+| Merge of `origin/dev/worker-reliability` (editorial About/Contact/Packages/Portfolios-shell work + RLS policy fix, through `3a978d9`) | Resolved in `a20d6d9` keeping this branch's unified storefront/PDP/portfolio showcase, Home gateway, and Home/PDP copy. `tsc`, the three test suites, `vite build`, the 6-page probe (desktop + mobile) and the Playwright interaction script were re-run after the merge: all pass. |
 
 Local preview screenshots and the machine-readable walkthrough report live in
 `D:/CodexData/Temp/opencode/rajmoti-upgrade/shots/` (not committed).
