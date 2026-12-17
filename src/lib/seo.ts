@@ -3,7 +3,9 @@ import { SITE } from "@/lib/site";
 import { DEVOTIONAL_PRICING_MATRIX, DEVOTIONAL_PRODUCTS } from "../../shared/devotional-catalogue";
 
 /** Production origin used for canonical + Open Graph URLs. */
-export const SITE_URL = (import.meta.env.VITE_PUBLIC_SITE_URL || "https://rajmotistudio.in").replace(/\/$/, "");
+export const SITE_URL = (
+  import.meta.env.VITE_PUBLIC_SITE_URL || "https://rajmotistudio.in"
+).replace(/\/$/, "");
 
 /** Single source of truth for the local business entity. */
 export const STUDIO = {
@@ -14,8 +16,8 @@ export const STUDIO = {
   phone: SITE.whatsapp,
   email: SITE.email,
   instagram: SITE.instagram,
-  /** Only genuinely served areas — never invent branches. */
-  serviceAreas: ["Jetpur", "Rajkot"],
+  /** Only genuinely served areas — one physical studio in Jetpur. */
+  serviceAreas: ["Jetpur", "Rajkot", "Gondal", "Dhoraji", "Upleta", "Surrounding Gujarat cities"],
 } as const;
 
 export function absUrl(path: string) {
@@ -30,7 +32,12 @@ export function canonicalFor(path: string) {
   };
 }
 
-export function searchPageHead(page: { path: string; title: string; description: string; image?: string }) {
+export function searchPageHead(page: {
+  path: string;
+  title: string;
+  description: string;
+  image?: string;
+}) {
   const canonical = canonicalFor(page.path);
   return {
     links: canonical.links,
@@ -128,7 +135,10 @@ export type CategorySeo = {
   instagramLine: string;
 };
 
-const MAP: Record<string, Omit<CategorySeo, "related"> & { related: { label: string; slug: string }[] }> = {
+const MAP: Record<
+  string,
+  Omit<CategorySeo, "related"> & { related: { label: string; slug: string }[] }
+> = {
   baby: {
     h1: "Baby Photography in Jetpur",
     title: "Baby Photography in Jetpur | Rajmoti Studio",
@@ -301,8 +311,7 @@ export function categorySeo(slug: string, name: string, description?: string | n
       description ||
       `${name} by Rajmoti Studio, a photography studio in Jetpur, Gujarat serving families from Jetpur, Rajkot and nearby areas.`,
     intro:
-      description ||
-      `${clean} photographed by Rajmoti Studio at our studio in Jetpur, Gujarat.`,
+      description || `${clean} photographed by Rajmoti Studio at our studio in Jetpur, Gujarat.`,
     covers: [],
     faqs: [],
     related: [
