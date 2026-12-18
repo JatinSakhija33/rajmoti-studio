@@ -29,7 +29,7 @@ const TABS: { id: ShowcaseTab; label: string; short: string }[] = [
   { id: "weddings", label: "Weddings & Pre-Weddings", short: "Weddings" },
   { id: "maternity-baby", label: "Maternity & Newborn Baby", short: "Maternity & Baby" },
   { id: "family", label: "Family & Studio Portraits", short: "Family" },
-  { id: "modelling", label: "Modelling & Commercial Shoots (Junagadh Studio)", short: "Modelling" },
+  { id: "modelling", label: "Modelling & Commercial Shoots", short: "Modelling" },
   { id: "restoration", label: "Vintage Photo Restoration (Before/After Slider)", short: "Restoration" },
 ];
 
@@ -50,36 +50,35 @@ const EMPTY_STATES: Record<
   }
 > = {
   weddings: {
-    kicker: "Weddings & Pre-Weddings · Jetpur & Junagadh",
+    kicker: "Weddings & Pre-Weddings · Jetpur & Saurashtra",
     title: "Wedding stories are shared the way they deserve — privately, in full.",
-    text: "We photograph weddings in and around Jetpur and Junagadh — candid coverage through every ceremony alongside traditional family portraits, plus pre-wedding sessions planned around your dates. Full wedding stories are kept private for each family; share your dates and we will send recent work directly on WhatsApp.",
+    text: "We photograph weddings in and around Jetpur and across Saurashtra — candid coverage through every ceremony alongside traditional family portraits, plus pre-wedding sessions planned around your dates. Full wedding stories are kept private for each family; share your dates and we will send recent work directly on WhatsApp.",
     points: [
       "Candid + traditional coverage of haldi, mandap, pheras and vidaai",
-      "Pre-wedding and post-wedding couple sessions in Jetpur & Junagadh",
+      "Pre-wedding and post-wedding couple sessions in and around Jetpur",
       "Albums, framed prints and cinematic film editing by the studio",
     ],
     waMessage: "Hello Rajmoti Studio, I'm planning a wedding / pre-wedding shoot and would like to see recent wedding stories and check availability.",
     cta: "Request our wedding portfolio on WhatsApp",
     secondaryTo: "/portfolios/wedding",
     facts: [
-      { value: "1982", label: "Photographing families for three generations" },
-      { value: "2", label: "Cities — Jetpur and Junagadh" },
+      { value: "1", label: "Studio, in Jetpur" },
       { value: "100%", label: "Private family galleries on request" },
     ],
   },
   modelling: {
-    kicker: "Modelling & Commercial · Junagadh Studio Floor",
-    title: "A controlled studio floor in Junagadh for portfolios, brands and campaigns.",
-    text: "Our Junagadh studio is used for model portfolios, lookbooks, catalogue and product campaigns, and food & jewellery commercial briefs. Shoots are planned around lighting, styling and usage so you get camera-ready frames on schedule. Recent commercial work is shared as a curated PDF or private gallery.",
+    kicker: "Modelling & Commercial · Jetpur Studio",
+    title: "A controlled studio set-up in Jetpur for portfolios, brands and campaigns.",
+    text: "Our Jetpur studio is used for model portfolios, lookbooks, catalogue and product campaigns, and food & jewellery commercial briefs. Shoots are planned around lighting, styling and usage so you get camera-ready frames on schedule. Recent commercial work is shared as a curated PDF or private gallery.",
     points: [
       "Model portfolio test shoots with lighting and styling direction",
       "E-commerce catalogue, jewellery, food & product campaigns",
       "Commercial usage quotes for brands, agencies and retailers",
     ],
-    waMessage: "Hello Rajmoti Studio, I have a modelling or commercial shoot brief for the Junagadh studio and would like to discuss dates and rates.",
+    waMessage: "Hello Rajmoti Studio, I have a modelling or commercial shoot brief for the Jetpur studio and would like to discuss dates and rates.",
     cta: "Share your commercial brief on WhatsApp",
     facts: [
-      { value: "Jn.", label: "Junagadh dedicated studio floor" },
+      { value: "Jetpur", label: "Studio shoots and on-location briefs" },
       { value: "B2B", label: "GST invoices for commercial shoots" },
       { value: "24h", label: "Typical response with availability" },
     ],
@@ -369,7 +368,7 @@ function RestorationSlider() {
         </p>
       </div>
       <div>
-        <p className="ps-story__kicker">Vintage Photo Restoration · Since 1982</p>
+        <p className="ps-story__kicker">Vintage Photo Restoration</p>
         <h3 className="ps-story__title mt-1">Bring an old family photograph back to life.</h3>
         <p className="rs-steps" style={{ display: "block" }}>
           <span className="block text-[13.5px] leading-relaxed text-[#5f5a51]">
@@ -508,7 +507,7 @@ export function PortfolioShowcase() {
             ))}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-onyx/10 bg-[#faf7f1] p-4">
               <p className="flex items-center gap-2 text-xs text-stone-700">
-                <Sparkles size={14} aria-hidden /> Planning a session in Jetpur, Junagadh or nearby? Tell
+                <Sparkles size={14} aria-hidden /> Planning a session in Jetpur or nearby? Tell
                 us the occasion and we&apos;ll suggest the right set, styling and collection.
               </p>
               <a
@@ -587,7 +586,7 @@ function EmptyTabState({ tab }: { tab: "weddings" | "modelling" }) {
           ))}
         </div>
         <p className="mt-4 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <MapPin size={12} aria-hidden /> Studio: Jetpur, Gujarat · Commercial floor: Junagadh
+          <MapPin size={12} aria-hidden /> Studio: Jetpur, Gujarat
           <ImageIcon size={12} aria-hidden className="ml-2" /> No stock photos — only real studio work
         </p>
       </div>

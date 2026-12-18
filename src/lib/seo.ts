@@ -192,7 +192,7 @@ const MAP: Record<
     description:
       "Maternity and pregnancy photoshoots at Rajmoti Studio in Jetpur, Gujarat — studio and outdoor portraits for mothers-to-be, couples and families from Jetpur and Rajkot.",
     intro:
-      "Maternity sessions at Rajmoti Studio are calm and unhurried. We photograph mothers-to-be in the studio in Jetpur or outdoors nearby, with the option to include your partner, older children or family in part of the session.",
+      "Maternity sessions at Rajmoti Studio are relaxed and fun. We photograph mothers-to-be in the studio in Jetpur or outdoors nearby, with the option to include your partner, older children or family in part of the session.",
     covers: [
       "Studio maternity portraits",
       "Outdoor maternity sessions",

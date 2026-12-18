@@ -374,7 +374,7 @@ function ProductsHub() {
         <header className="hub-hero">
           <div>
             <p className="ed-kicker">
-              Trusted since 1982 · Jetpur &amp; Junagadh · Pan-India shipping
+              Made in Jetpur · Pan-India shipping
             </p>
             <h1 className="mt-2 font-display text-4xl leading-[1.08] text-[#203e2c] sm:text-5xl">
               Devotional frames, memorial tributes &amp; <em>personalized photo gifts.</em>
@@ -386,7 +386,7 @@ function ProductsHub() {
             </p>
             <div className="hub-hero__chips">
               <span className="hub-chip">
-                <Award size={14} aria-hidden /> Handcrafted by Rajmoti Studio (Since 1982)
+                <Award size={14} aria-hidden /> Handcrafted by Rajmoti Studio, Jetpur
               </span>
               <span className="hub-chip">
                 <Sparkles size={14} aria-hidden /> Unbreakable glassless acrylic options

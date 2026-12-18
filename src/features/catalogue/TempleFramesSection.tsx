@@ -91,7 +91,7 @@ export function TempleFramesSection({
             role="listitem"
             className="inline-flex items-center gap-1.5 rounded-full border border-[#203e2c]/20 bg-[#faf7f1] px-3 py-1.5"
           >
-            <Award size={14} aria-hidden /> Handcrafted by Rajmoti Studio (Since 1982)
+            <Award size={14} aria-hidden /> Handcrafted by Rajmoti Studio, Jetpur
           </span>
           <span
             role="listitem"

@@ -14,13 +14,13 @@ const PHOTOGRAPHY_POINTS = [
   "Weddings & Pre-Weddings",
   "Maternity & Newborn Baby",
   "Family & Studio Portraits",
-  "Modelling & Commercial (Junagadh Studio)",
+  "Modelling & Commercial",
 ];
 
 const GIFT_POINTS = [
   "18×24 Carved Temple Frames with canopy lights & brass ghanti",
   "Glassless Acrylic God Frames — unbreakable & frameless",
-  "Memorial & Pitru Tribute Frames with free photo restoration",
+  "Memorial & Pitru Tribute Frames with custom nameplates",
   "Mugs, keychains, cushions, LED lamps, plaques & collages",
 ];
 
@@ -33,7 +33,7 @@ export function HomePathGateway() {
     <section className="ed-wrap path-gateway" aria-labelledby="path-gateway-heading">
       <div className="path-gateway__head">
         <div>
-          <p className="ed-kicker">Trusted since 1982 · Jetpur &amp; Junagadh</p>
+          <p className="ed-kicker">Jetpur photo studio &amp; gifting lab</p>
           <h2 id="path-gateway-heading">
             Two ways to bring home
             <br />
@@ -67,7 +67,7 @@ export function HomePathGateway() {
           </div>
           <div className="path-card__body">
             <p className="path-card__price">
-              <MapPin size={14} aria-hidden /> Jetpur &amp; Junagadh · Studio + on-location sessions
+              <MapPin size={14} aria-hidden /> Jetpur studio + on-location across Saurashtra
             </p>
             <ul className="path-card__list">
               {PHOTOGRAPHY_POINTS.map((point) => (

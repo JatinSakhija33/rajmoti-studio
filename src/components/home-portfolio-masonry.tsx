@@ -43,7 +43,7 @@ export function HomePortfolioMasonry() {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
         <p>
           Maternity, newborn, birthday sets and family portraits — photographed at our Jetpur studio
-          and on location around Junagadh.
+          and on location across Jetpur and nearby Saurashtra.
         </p>
         <Link to="/portfolios" className="ed-text-button">
           Explore story-driven galleries <ArrowRight size={15} aria-hidden />

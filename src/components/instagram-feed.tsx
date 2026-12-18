@@ -168,7 +168,7 @@ export function InstagramFeed({ cms }: { cms: InstagramCms }) {
           </h2>
           {cms.description !== "" && !compact && (
             <p className="text-muted-foreground mt-4 text-sm leading-relaxed">
-              {cms.description || "New sessions, quiet studio moments and work in progress — shared as we shoot."}
+              {cms.description || "New sessions, behind-the-scenes and fresh gift designs, shared as we shoot."}
             </p>
           )}
         </motion.div>

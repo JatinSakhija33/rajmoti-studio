@@ -235,7 +235,7 @@ function Contact() {
               <div className="grid gap-6 md:grid-cols-3 md:items-center">
                 <div className="space-y-1.5">
                   <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#B8860B]">
-                    <MapPin size={14} aria-hidden /> One Studio · Since 1982
+                    <MapPin size={14} aria-hidden /> One Studio · Jetpur
                   </p>
                   <p className="font-display text-xl text-[#1C1917]">Rajmoti Studio, Jetpur</p>
                   <p className="text-sm text-[#4B463E]">{studioAddress}</p>

@@ -8,9 +8,9 @@ import { siteContentQuery } from "@/lib/queries";
 import { absUrl, breadcrumbJsonLd } from "@/lib/seo";
 import { directionsLink, SITE, telLink, whatsappLink } from "@/lib/site";
 
-const TITLE = "Our Studio in Jetpur (Since 1982) | Rajmoti Studio";
+const TITLE = "Our Studio in Jetpur | Rajmoti Studio";
 const DESC =
-  "Step inside Rajmoti Studio in Jetpur, Gujarat. Trusted since 1982 for gentle newborn and maternity sessions, family portraits, and archival photo restoration.";
+  "Step inside Rajmoti Studio in Jetpur, Gujarat. Creative newborn and maternity sessions, family portraits, and archival photo restoration.";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -54,11 +54,11 @@ function About() {
     phone?: string;
   };
 
-  const eyebrow = about.eyebrow || "Our Studio · Jetpur Since 1982";
-  const heading = about.heading || "Forty-two years of quiet craft in Jetpur.";
+  const eyebrow = about.eyebrow || "Our Studio · Jetpur";
+  const heading = about.heading || "A modern photo studio in Jetpur.";
   const body =
     about.body ||
-    "Rajmoti Studio began in Jetpur in 1982 with a simple promise: treat every family photograph as something their children will still hold decades later.\n\nWe work slowly and listen first. Whether you are bringing a two-week-old baby or gathering grandparents for an anniversary portrait, you never have to know how to pose—we guide every frame gently.\n\nFrom our single studio in Jetpur, we serve families across Saurashtra and photograph weddings on-location across Gujarat.";
+    "Rajmoti Studio is a modern photo studio in Jetpur with one simple promise: treat every family photograph as something your children will still hold decades later.\n\nWe work slowly and listen first. Whether you are bringing a two-week-old baby or gathering grandparents for an anniversary portrait, you never have to know how to pose—we guide every frame gently.\n\nFrom our single studio in Jetpur, we serve families across Saurashtra and photograph weddings on-location across Gujarat.";
   const address = contact.address?.trim() || SITE.location;
   const heroImage =
     about.image?.trim() || "/portfolio/family/49629b88e397352b10dd-large-49629b88e397.webp";

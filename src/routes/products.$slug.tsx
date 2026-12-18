@@ -983,7 +983,7 @@ function DevotionalPdp({
 
           <div className="pdp-trust">
             <span>
-              <Award size={14} aria-hidden /> Since 1982 · Jetpur
+              <Award size={14} aria-hidden /> Made in Jetpur
             </span>
             <span>
               <ShieldCheck size={14} aria-hidden /> Unbreakable glassless acrylic
@@ -1526,7 +1526,7 @@ function GiftPdp({
 
           <div className="pdp-trust">
             <span>
-              <Award size={14} aria-hidden /> Since 1982 · Jetpur
+              <Award size={14} aria-hidden /> Made in Jetpur
             </span>
             <span>
               <Sparkles size={14} aria-hidden /> Free design proof before printing

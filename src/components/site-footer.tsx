@@ -11,7 +11,7 @@ export function SiteFooter() {
       <div className="ed-wrap">
         <div className="footer-top">
           <div>
-            <p className="ed-kicker">Rajmoti Studio · Since 1982</p>
+            <p className="ed-kicker">Rajmoti Studio · Jetpur</p>
             <h2>
               For the moments
               <br />
