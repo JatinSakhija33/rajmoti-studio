@@ -1,0 +1,32 @@
+.photo-packages { padding-block: clamp(2rem, 5vw, 4rem); }
+.packages-intro { display:grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.15fr); gap:clamp(1rem,4vw,3rem); align-items:center; }
+.packages-intro h1 { margin:.5rem 0 1rem; }
+.packages-theme-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.6rem; }
+.packages-theme-row figure { margin:0; }
+.packages-theme-row img { width:100%; height:auto; aspect-ratio:3/4; object-fit:cover; border-radius:.6rem; }
+.packages-theme-row figcaption { margin-top:.35rem; text-align:center; font-size:.82rem; }
+.photo-package-section { margin-top:clamp(2.5rem,6vw,5rem); scroll-margin-top:1.25rem; }
+.photo-package-section h2 { margin-bottom:1.1rem; }
+.photo-package-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.15rem; }
+.photo-package { display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr); align-items:stretch; overflow:hidden; border:1px solid #e0d8c9; border-radius:.85rem; background:#fffdf8; }
+.photo-package > img { width:100%; height:100%; min-height:260px; object-fit:cover; }
+.photo-package-body { display:flex; flex-direction:column; align-items:flex-start; gap:.65rem; padding:clamp(.9rem,2vw,1.4rem); }
+.photo-package-body h3 { font-size:clamp(1.25rem,2.3vw,1.8rem); line-height:1.14; margin:0; }
+.photo-package-body p, .photo-package-body ul { margin:0; }
+.photo-package-body > .ed-button { margin-top:auto; }
+.package-gown { display:flex; gap:.5rem; align-items:start; font-size:.86rem; }
+.package-gown input { margin-top:.2rem; }
+.package-album-sample { display:flex; align-items:center; text-align:left; gap:.6rem; padding:.35rem; border:1px solid #ddd1bf; border-radius:.4rem; font-size:.8rem; color:#294635; }
+.package-album-sample img { width:66px; height:auto; }
+.package-album-sample span { display:flex; align-items:center; gap:.3rem; }
+.session-drawer { width:min(100%,32rem); max-width:32rem; overflow-y:auto; overscroll-behavior:contain; background:#fffdf8; }
+.session-booking-grid { display:grid; gap:.9rem; margin-top:1rem; }
+.session-booking-grid label { display:grid; gap:.3rem; }
+.session-booking-grid label span { color:#615a50; font-size:.8rem; }
+.session-booking-grid input:not([type=checkbox]), .session-booking-grid select { min-width:0; min-height:44px; padding:.5rem; border:1px solid #c8bdab; border-radius:.4rem; background:#fff; }
+.session-booking-grid .ed-button:disabled { opacity:.55; }
+.session-album-modal { width:min(95vw,960px); max-width:none; max-height:90dvh; overflow:auto; background:#fffdf8; }
+.session-album-modal .album-reader { margin-top:0; }
+
+@media (max-width:1000px) { .photo-package { grid-template-columns:minmax(0,1fr); } .photo-package > img { height:auto; min-height:0; aspect-ratio:4/3; } }
+@media (max-width:650px) { .packages-intro, .photo-package-grid { grid-template-columns:minmax(0,1fr); } .packages-theme-row { grid-row:1; } }

@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { AlbumReader, albums, type AlbumId } from "@/features/albums/AlbumReader";
 import { useGiftPhotoUrls, useGiftSnapshot } from "../gift-design";
 import React, { useState, useEffect, useRef } from "react";
 import { PageFlip } from "page-flip";
@@ -49,15 +50,6 @@ export const COVER_FINISHES: { id: CoverFinish; label: string; desc: string }[] 
   { id: "linen", label: "Natural Textured Linen", desc: "Embossed archival bookcloth binding" },
 ];
 
-const DEFAULT_MAGAZINE_PHOTOS = [
-  "/products/magazine-cover.jpg",
-  "/products/frame-sample-wedding.jpg",
-  "/products/frame-sample-anniversary.jpg",
-  "/products/translight-sample.jpg",
-  "/products/frame-sample-family.jpg",
-  "/products/frame-sample-baby.jpg",
-];
-
 export function CoupleMagazineFlipbook({
   onConfigChanged,
 }: {
@@ -75,10 +67,11 @@ export function CoupleMagazineFlipbook({
   const [customQuote, setCustomQuote] = useState(
     "In all the world, there is no heart for me like yours. In all the world, there is no love for you like mine.",
   );
-  const [photos, setPhotos] = useState<string[]>(DEFAULT_MAGAZINE_PHOTOS);
+  const [photos, setPhotos] = useState<string[]>([]);
   const [qrCodeUrl, setQrCodeUrl] = useState("");
   const [currentPage, setCurrentPage] = useState<number>(0);
-  const [viewMode, setViewMode] = useState<"flipbook" | "flat">("flipbook");
+  const [showDesign, setShowDesign] = useState(false);
+  const [sample, setSample] = useState<AlbumId>("mahir");
 
   useGiftSnapshot("album", { size, coverFinish, pageCount, theme, coupleNames, specialDate, title, songUrl, customQuote }, photos);
 
@@ -88,7 +81,7 @@ export function CoupleMagazineFlipbook({
 
   // Initialize PageFlip instance
   useEffect(() => {
-    if (!bookContainerRef.current || !flipMountRef.current) return;
+    if (!showDesign || !photos.length || !bookContainerRef.current || !flipMountRef.current) return;
 
     if (pageFlipInstanceRef.current) {
       try {
@@ -141,7 +134,7 @@ export function CoupleMagazineFlipbook({
         pageFlipInstanceRef.current = null;
       }
     };
-  }, [viewMode, photos, theme, size, coverFinish, pageCount, coupleNames, specialDate, title, customQuote, qrCodeUrl]);
+  }, [showDesign, photos, theme, size, coverFinish, pageCount, coupleNames, specialDate, title, customQuote, qrCodeUrl]);
 
   const flipPrev = () => {
     if (pageFlipInstanceRef.current) {
@@ -170,6 +163,7 @@ export function CoupleMagazineFlipbook({
     }
 
     setPhotos([...originals, ...newUrls]);
+    setShowDesign(true);
   };
 
   useEffect(() => {
@@ -196,6 +190,16 @@ Please confirm production timeline and proof draft. Thank you!`,
 
   return (
     <div className="flex flex-col gap-5">
+      <div aria-label="Magazine and photobook preview">
+        <div className="album-toolbar">
+          {(["mahir", "jeeva"] as const).map((id) => <button key={id} type="button"
+            aria-pressed={!showDesign && sample === id}
+            onClick={() => { setSample(id); setShowDesign(false); }}>{albums[id].title} sample</button>)}
+          <button type="button" aria-pressed={showDesign} onClick={() => setShowDesign(true)}>My design</button>
+        </div>
+        {!showDesign && <AlbumReader key={sample} album={sample} />}
+        {showDesign && !photos.length && <p>Add your photographs below to preview your own design.</p>}
+      </div>
       {/* SECTION 1: SIZE & SPECIFICATION BAR */}
       <div className="bg-[#FAF7F1] border border-stone-300 rounded-xl p-3 shadow-2xs">
         <div className="flex items-center justify-between mb-2">
@@ -278,8 +282,8 @@ Please confirm production timeline and proof draft. Thank you!`,
         </div>
       </div>
 
-      {/* SECTION 3: 3D PAGE-FLIP STAGE */}
-      <div className="relative mx-auto w-full max-w-[500px] min-h-[470px] bg-stone-900/5 rounded-2xl border border-stone-300 p-4 flex flex-col items-center justify-between shadow-lg overflow-hidden">
+      {/* Personal design preview appears when requested or after a photo upload. */}
+      <div style={showDesign && photos.length ? undefined : { display: "none" }} className="relative mx-auto w-full max-w-[500px] min-h-[470px] bg-stone-900/5 rounded-2xl border border-stone-300 p-4 flex flex-col items-center justify-between shadow-lg overflow-hidden">
         {/* Navigation & Controls */}
         <div className="w-full flex items-center justify-between pb-2 px-1 text-xs text-stone-600">
           <button
@@ -324,7 +328,7 @@ Please confirm production timeline and proof draft. Thank you!`,
 
             <div className="relative flex-1 my-3 bg-stone-200 overflow-hidden rounded shadow-inner flex items-center justify-center">
               <img
-                src={photos[0] || DEFAULT_MAGAZINE_PHOTOS[0]}
+                src={photos[0]}
                 alt="Magazine cover"
                 className="size-full object-cover"
               />
@@ -356,7 +360,7 @@ Please confirm production timeline and proof draft. Thank you!`,
 
             <div className="my-2 flex-1 bg-stone-200 rounded overflow-hidden flex items-center justify-center">
               <img
-                src={photos[1] || photos[0] || DEFAULT_MAGAZINE_PHOTOS[1]}
+                src={photos[1] || photos[0]}
                 alt="Inside portrait"
                 className="size-full object-cover"
               />
@@ -382,14 +386,14 @@ Please confirm production timeline and proof draft. Thank you!`,
             <div className="grid grid-cols-2 gap-2 my-2 flex-1">
               <div className="bg-stone-200 rounded overflow-hidden">
                 <img
-                  src={photos[2] || photos[0] || DEFAULT_MAGAZINE_PHOTOS[2]}
+                  src={photos[2] || photos[0]}
                   alt="Wedding vow"
                   className="size-full object-cover"
                 />
               </div>
               <div className="bg-stone-200 rounded overflow-hidden">
                 <img
-                  src={photos[3] || photos[0] || DEFAULT_MAGAZINE_PHOTOS[3]}
+                  src={photos[3] || photos[0]}
                   alt="Ceremony"
                   className="size-full object-cover"
                 />
@@ -402,7 +406,7 @@ Please confirm production timeline and proof draft. Thank you!`,
             </div>
           </div>
 
-          {Array.from({length:Math.max(0,pageCount-4)},(_,index)=><div key={index} className="magazine-page bg-[#FFFCF7] p-6 flex flex-col justify-between"><p className="text-xs uppercase tracking-widest text-stone-500">{coupleNames || "Your story"}</p><div className="flex-1 my-4 overflow-hidden"><img src={photos[(index+4)%photos.length] || photos[0]} alt={`Photo story page ${index+4}`} className="size-full object-cover"/></div><p className="text-xs text-stone-500">{String(index+4).padStart(2,"0")} · {specialDate}</p></div>)}
+          {Array.from({length:Math.max(0,pageCount-4)},(_,index)=><div key={index} className="magazine-page bg-[#FFFCF7] p-6 flex flex-col justify-between"><p className="text-xs uppercase tracking-widest text-stone-500">{coupleNames || "Your story"}</p><div className="flex-1 my-4 overflow-hidden"><img src={photos[(index+4)%photos.length] || undefined} alt={`Photo story page ${index+4}`} className="size-full object-cover"/></div><p className="text-xs text-stone-500">{String(index+4).padStart(2,"0")} · {specialDate}</p></div>)}
           {/* Hardcover Back with Song QR */}
           <div className="magazine-page relative size-full bg-[#FAF7F1] border-l-2 border-stone-400 p-6 flex flex-col justify-between shadow-md">
             <div className="text-center pt-2">

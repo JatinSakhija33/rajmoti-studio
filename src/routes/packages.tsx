@@ -1,109 +1,125 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Clock3, MessageCircle } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowRight, BookOpen } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { AlbumImage, AlbumReader, type AlbumId } from "@/features/albums/AlbumReader";
+import { SessionBooking, type BookingLink, type SessionPackage } from "@/features/sessions/SessionBooking";
 import { canonicalFor } from "@/lib/seo";
-import { packagesQuery } from "@/lib/queries";
-import { formatPrice, waMessage, whatsappLink } from "@/lib/site";
-import { publishedPackages, type PublicPackage } from "@/lib/published-packages";
+import { formatPrice } from "@/lib/site";
+import portfolio from "@/lib/published-portfolio.json";
+import catalogue from "@/lib/session-packages.json";
+import "@/features/sessions/session-packages.css";
 
 export const Route = createFileRoute("/packages")({
+  validateSearch: (search): { id?: string; token?: string } => ({
+    id: typeof search.id === "string" ? search.id : undefined,
+    token: typeof search.token === "string" ? search.token : undefined,
+  }),
   head: () => ({
     meta: [{ title: "Photography packages & pricing in Jetpur — Rajmoti Studio" },
-      { name: "description", content: "Explore Rajmoti Studio’s baby, maternity, family, wedding and cinematic reel packages in Jetpur." }],
-    links: canonicalFor("/packages").links,
+      { name:"description",content:"Baby, newborn first-year and maternity photography packages in Jetpur. Browse themes, complimentary albums and prices." },
+      { name:"referrer",content:"no-referrer" }],
+    links:canonicalFor("/packages").links,
   }),
   component: Packages,
 });
 
-const primary = [
-  { slug: "baby", title: "Baby photography", session: "Baby" },
-  { slug: "maternity", title: "Maternity photography", session: "Maternity" },
-  { slug: "family", title: "Family portraits", session: "Family" },
-  { slug: "wedding", title: "Wedding photography", session: "Wedding" },
-  { slug: "cinematic-reels", title: "Cinematic reels", session: "Cinematic reels" },
-];
+const themes = [
+  ["dac390d7fe8c318b8b42","Princess"],
+  ["f539e908d6b8d45de2e1","Little Krishna"],
+  ["06482d13d24b28b6e488","Boss Baby"],
+] as const;
+const photos = new Map(portfolio.map((photo) => [photo.id,photo]));
+
+function SessionPhoto({ id, eager = false }: { id: string; eager?: boolean }) {
+  const photo = photos.get(id);
+  if (!photo) return null;
+  const {medium,thumbnail} = photo.variants;
+  return <img src={medium.url} srcSet={`${thumbnail.url} ${thumbnail.width}w, ${medium.url} ${medium.width}w`}
+    sizes="(max-width: 650px) 88vw, 420px" width={medium.width} height={medium.height}
+    alt={photo.alt} loading={eager ? "eager" : "lazy"} decoding="async" />;
+}
 
 function Packages() {
-  const { data } = useQuery(packagesQuery);
-  const catalogue: PublicPackage[] = data?.length ? data : publishedPackages;
-  const sections = new Map(primary.map((entry) => [entry.slug, { ...entry, items: [] as PublicPackage[] }]));
-  for (const item of catalogue) {
-    const category = item.categories ?? (item.slug.endsWith("-cinematic-reel")
-      ? { slug: "cinematic-reels", name: "Cinematic reels" }
-      : { slug: "other", name: "Other collections" });
-    const section = sections.get(category.slug) ?? {
-      slug: category.slug, title: category.name, session: category.name, items: [],
-    };
-    section.items.push(item);
-    sections.set(category.slug, section);
-  }
-  const collections = Array.from(sections.values()).filter((section) => section.items.length > 0);
+  const {id,token}: {id?:string;token?:string} = Route.useSearch();
+  const navigate = useNavigate({from:"/packages"});
+  const [selection,setSelection] = useState<SessionPackage>();
+  const [gowns,setGowns] = useState<Record<string,boolean>>({});
+  const [sample,setSample] = useState<AlbumId>();
+  const [receipt,setReceipt] = useState<BookingLink | undefined>(() => id && token ? {id,token} : undefined);
 
   return (
     <div className="editorial">
       <SiteNav />
-      <main className="ed-wrap packages-page">
-        <p className="ed-kicker">Photography sessions · Jetpur</p>
-        <h1>Photography packages & pricing</h1>
-        <p className="ed-copy">
-          Compare what’s included, then share your dates with the studio. We’ll confirm availability and
-          any details that depend on your session.
-        </p>
-        <nav aria-label="Jump to a package category" className="session-tabs package-category-nav">
-          {collections.map(({ slug, title }) => <a key={slug} href={"#" + slug}>{title}</a>)}
-        </nav>
-        {collections.map(({ slug, title, session, items }) => (
-          <section id={slug} key={slug} className="package-section" aria-labelledby={slug + "-title"}>
-            <div className="package-section-heading">
-              <h2 id={slug + "-title"}>{title}</h2>
-              <p>{items.length} {items.length === 1 ? "package" : "packages"}</p>
-            </div>
-            <div className="package-grid">
-              {items.map((item) => <PackageCard key={item.slug} item={item} session={session} />)}
+      <main className="ed-wrap packages-page photo-packages">
+        <header className="packages-intro">
+          <div>
+            <p className="ed-kicker">Photography sessions · Jetpur</p>
+            <h1>Photography packages</h1>
+            <p className="ed-copy">Explore our studio themes, compare what’s included and choose a date that works for your family.</p>
+            <nav aria-label="Package categories" className="session-tabs">
+              <a href="#baby">Baby & newborn</a><a href="#maternity">Maternity</a><a href="#custom">Family & weddings</a>
+            </nav>
+          </div>
+          <div className="packages-theme-row">
+            {themes.map(([id,label]) => <figure key={id}><SessionPhoto id={id} eager /><figcaption>{label}</figcaption></figure>)}
+          </div>
+        </header>
+
+        {([{id:"baby",title:"Baby & newborn photography"},{id:"maternity",title:"Maternity photography"}] as const).map((section) => (
+          <section id={section.id} key={section.id} className="photo-package-section" aria-labelledby={section.id+"-heading"}>
+            <h2 id={section.id+"-heading"}>{section.title}</h2>
+            <div className="photo-package-grid">
+              {catalogue.filter((item) => item.category === section.id).map((item) => {
+                const gown = !!gowns[item.id];
+                const album = item.album === "mahir" || item.album === "jeeva" ? item.album : undefined;
+                return <article key={item.id} className="photo-package">
+                  {item.id === "baby-outdoor" ? <AlbumImage album="mahir" sheet={1} /> : item.photo && <SessionPhoto id={item.photo} />}
+                  <div className="photo-package-body">
+                    <h3>{item.name}</h3>
+                    <strong className="collection-price">{formatPrice(item.price + (gown ? item.gownPrice ?? 0 : 0))}</strong>
+                    <ul className="package-inclusions">{item.features.map((feature) => <li key={feature}>{feature}</li>)}</ul>
+                    {item.gownPrice && <label className="package-gown"><input type="checkbox" checked={gown}
+                      onChange={(event) => setGowns({...gowns,[item.id]:event.target.checked})} /> Designer gown rental +{formatPrice(item.gownPrice)}</label>}
+                    {album && <button type="button" className="package-album-sample" onClick={() => setSample(album)}>
+                      <AlbumImage album={album} sheet={0} decorative />
+                      <span><BookOpen size={16} aria-hidden="true" /> Preview complimentary album</span>
+                    </button>}
+                    <button type="button" className="ed-button" onClick={() => setSelection(item)}>Book This Package <ArrowRight size={16} aria-hidden="true" /></button>
+                  </div>
+                </article>;
+              })}
             </div>
           </section>
         ))}
-        <section className="wedding-collection">
-          <h2>Need a custom session?</h2>
-          <p>Tell us what you’re planning and we can discuss a package that fits.</p>
-          <Link className="ed-button" to="/contact">
-            Ask the studio <ArrowRight size={16} aria-hidden />
-          </Link>
+
+        <section id="custom" className="photo-package-section" aria-labelledby="custom-heading">
+          <h2 id="custom-heading">Family & weddings</h2>
+          <div className="photo-package-grid">
+            <article className="photo-package"><SessionPhoto id="a9c03d4682cf0ea51fcf" />
+              <div className="photo-package-body"><h3>Family portraits</h3><p>Studio and outdoor portraits for families of all sizes.</p>
+                <Link className="ed-button outline" to="/contact" search={{session:"Family"}}>Ask about family portraits</Link></div>
+            </article>
+            <article className="photo-package"><img src="/products/frame-sample-wedding.jpg" alt="Rajmoti Studio wedding photography sample" loading="lazy" />
+              <div className="photo-package-body"><h3>Weddings</h3><p>Tell us your dates, venue and the events you want covered for a custom quote.</p>
+                <Link className="ed-button outline" to="/contact" search={{session:"Wedding"}}>Ask about wedding coverage</Link></div>
+            </article>
+          </div>
         </section>
       </main>
       <SiteFooter />
+      <SessionBooking item={selection} gown={selection ? !!gowns[selection.id] : false} receipt={receipt}
+        onReceipt={(link) => { setReceipt(link); void navigate({search:link,replace:true,resetScroll:false}); }}
+        onClose={() => { setSelection(undefined); setReceipt(undefined); void navigate({search:{},replace:true,resetScroll:false}); }} />
+      <Dialog open={!!sample} onOpenChange={(open) => { if (!open) setSample(undefined); }}>
+        <DialogContent className="session-album-modal">
+          <DialogTitle>{sample === "mahir" ? "Mahir’s album" : "Jeeva’s first-year photobook"}</DialogTitle>
+          <DialogDescription>Browse an example of our studio’s album design.</DialogDescription>
+          {sample && <AlbumReader key={sample} album={sample} />}
+        </DialogContent>
+      </Dialog>
     </div>
-  );
-}
-
-function PackageCard({ item, session }: { item: PublicPackage; session: string }) {
-  const features = [...item.package_features].sort((a, b) => a.display_order - b.display_order);
-  return (
-    <article className="collection-card">
-      <h3>{item.name.trim()}</h3>
-      <strong className="collection-price">
-        {typeof item.price === "number" && item.price > 0
-          ? formatPrice(item.price, item.currency)
-          : "Ask for a quotation"}
-      </strong>
-      {item.duration && <p className="package-duration"><Clock3 size={14} aria-hidden /> {item.duration}</p>}
-      {item.description?.trim() && <p className="collection-subtitle">{item.description.trim()}</p>}
-      {features.length > 0 && (
-        <ul className="package-inclusions">
-          {features.map(({ feature }, index) => <li key={index}>{feature}</li>)}
-        </ul>
-      )}
-      <div className="package-card-actions">
-        <Link className="ed-button outline" to="/contact" search={{ session, package: item.name.trim() }}>
-          Check availability <ArrowRight size={16} aria-hidden />
-        </Link>
-        <a className="ed-text-button" href={whatsappLink(waMessage.package(item.name.trim()))}
-          target="_blank" rel="noopener noreferrer">
-          <MessageCircle size={15} aria-hidden /> Ask on WhatsApp
-        </a>
-      </div>
-    </article>
   );
 }
