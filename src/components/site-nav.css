@@ -91,9 +91,10 @@
   outline: 2px solid #a17c4f;
   outline-offset: 4px;
 }
-@media (max-width: 1350px) {
+@media (max-width: 1500px) {
   .studio-nav .studio-nav-inner {
-    gap: 18px;
+    padding-inline: 28px;
+    gap: 16px;
   }
   .studio-nav .studio-desktop-links {
     gap: 20px;

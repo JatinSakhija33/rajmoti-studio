@@ -7,6 +7,7 @@ import "./site-nav.css";
 const links = [
   { to: "/", label: "Home" },
   { to: "/portfolios", label: "Photography" },
+  { to: "/albums", label: "Albums" },
   { to: "/gifts", label: "Products" },
   { to: "/packages", label: "Session packages" },
   { to: "/about", label: "Our Studio" },
