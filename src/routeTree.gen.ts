@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AlbumsRouteImport } from './routes/albums'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as CinematicReelsRouteImport } from './routes/cinematic-reels'
@@ -65,6 +66,11 @@ const AboutRoute = AboutRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AlbumsRoute = AlbumsRouteImport.update({
+  id: '/albums',
+  path: '/albums',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -268,6 +274,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
+  '/albums': typeof AlbumsRoute
   '/auth': typeof AuthRoute
   '/book': typeof BookRoute
   '/cinematic-reels': typeof CinematicReelsRoute
@@ -311,6 +318,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/albums': typeof AlbumsRoute
   '/auth': typeof AuthRoute
   '/book': typeof BookRoute
   '/cinematic-reels': typeof CinematicReelsRoute
@@ -355,6 +363,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
+  '/albums': typeof AlbumsRoute
   '/auth': typeof AuthRoute
   '/book': typeof BookRoute
   '/cinematic-reels': typeof CinematicReelsRoute
@@ -401,6 +410,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/admin'
+    | '/albums'
     | '/auth'
     | '/book'
     | '/cinematic-reels'
@@ -444,6 +454,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/albums'
     | '/auth'
     | '/book'
     | '/cinematic-reels'
@@ -487,6 +498,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/admin'
+    | '/albums'
     | '/auth'
     | '/book'
     | '/cinematic-reels'
@@ -532,6 +544,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
+  AlbumsRoute: typeof AlbumsRoute
   AuthRoute: typeof AuthRoute
   BookRoute: typeof BookRoute
   CinematicReelsRoute: typeof CinematicReelsRoute
@@ -571,6 +584,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/albums': {
+      id: '/albums'
+      path: '/albums'
+      fullPath: '/albums'
+      preLoaderRoute: typeof AlbumsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -917,6 +937,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
+  AlbumsRoute: AlbumsRoute,
   AuthRoute: AuthRoute,
   BookRoute: BookRoute,
   CinematicReelsRoute: CinematicReelsRoute,
