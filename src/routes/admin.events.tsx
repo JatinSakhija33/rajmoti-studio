@@ -54,7 +54,8 @@ async function makePreview(file:File):Promise<Blob>{
 }
 function EventGalleries(){
   const [legacyOpen,setLegacyOpen]=useState(false);
-  return <div className="space-y-6"><PrivateProviderEvents/><details className="studio-panel" onToggle={event=>setLegacyOpen(event.currentTarget.open)}><summary className="cursor-pointer font-semibold">Existing archive compatibility</summary>{legacyOpen&&<LegacyEventGalleries/>}</details></div>;
+  const showLegacy = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("legacy") === "1";
+  return <div className="space-y-6"><PrivateProviderEvents/>{showLegacy&&<details className="studio-panel" onToggle={event=>setLegacyOpen(event.currentTarget.open)}><summary className="cursor-pointer font-semibold">Existing archive compatibility (archived records only)</summary>{legacyOpen&&<LegacyEventGalleries/>}</details>}</div>;
 }
 function LegacyEventGalleries(){
   const [overview,setOverview]=useState<Overview|null>(null);
@@ -125,9 +126,7 @@ function LegacyEventGalleries(){
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice&&<p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
     {checking?<p role="status">Checking event storage…</p>:<section className="studio-panel space-y-3">
-      <div className="flex flex-wrap items-center gap-3"><Cloud className="size-7 text-[#344b3d]"/><div className="flex-1"><h2 className="font-display text-xl">Google Drive archive</h2><p className="text-sm text-muted-foreground">{overview?.connection?overview.connection.name:overview?.configured?"Connect your studio Google account":"Storage configuration required"}</p></div>
-      <button className="studio-primary" aria-describedby="event-storage-setup" disabled={busy||!overview?.configured} onClick={()=>void perform(async()=>{const r=await request<{url:string}>({action:"connect"});window.location.assign(r.url)})}>{overview?.connection?"Connect another account":"Connect Google Drive"}</button>
-      {overview?.connection&&<button className="studio-secondary" disabled={busy||!overview.configured} onClick={()=>void perform(async()=>{const r=await request<{url:string}>({action:"reconnect"});window.location.assign(r.url)})}>Reconnect same account</button>}
+      <div className="flex flex-wrap items-center gap-3"><Cloud className="size-7 text-[#344b3d]"/><div className="flex-1"><h2 className="font-display text-xl">Archived R2 compatibility</h2><p className="text-sm text-muted-foreground">{overview?.connection?overview.connection.name:"Read-only compatibility for previously archived records. New Drive connections use the primary Event galleries panel above."}</p></div>
       {overview?.connection&&<button className="studio-secondary" disabled={busy||!overview.configured} onClick={()=>void perform(async()=>{setHealth(null);const result=await request<ConnectionHealth>({action:"test"});setHealth(result);setNotice("Drive token refresh, archive access and private R2 verified: "+result.name)})}>Test connection</button>}</div>
       <p id="event-storage-setup" className="text-sm text-amber-900">{!overview?"Storage status could not load. Use Refresh to retry.":!overview.configured?"Owner setup required: "+(overview.configuration?.missing.join(", ")||"Google Drive OAuth, private R2 and gallery secret")+". Add the missing components in Cloudflare Pages → Settings → Production, then redeploy. Keep R2 private and secrets server-only.":!overview.connection?"Configuration is ready. Connect your studio Google account, then run Test connection.":"Run Test connection to verify offline authorisation, archive access and private R2 read/write permissions."}</p>
       {overview?.configuration&&<dl className="grid gap-2 text-sm sm:grid-cols-2" aria-label="Integration status">{[

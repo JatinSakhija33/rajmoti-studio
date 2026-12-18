@@ -205,6 +205,8 @@ export class DriveStorage extends ProviderHttp {
   async openRead(location, { range, signal } = {}) {
     const metadata = await this.getMetadata(location.file_id);
     checkReadVersion(metadata, location);
+    if (location.drive_source_folder && !metadata.parents.includes(location.drive_source_folder))
+      throw providerError("This photograph moved out of the linked Drive folder.", 409);
     return this.request(API + "files/" + fileId(location.file_id) + "?alt=media", {
       operation: "download",
       signal,

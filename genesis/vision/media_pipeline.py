@@ -15,7 +15,26 @@ ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 DATETIME = re.compile(r"^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$")
 
 
-def process_bytes(data, preview_path, expected_sha256=None):
+def image_metadata(source):
+    if getattr(source, "n_frames", 1) != 1:
+        raise ValueError("Unsupported image format or animation")
+    # PNG.getexif loads the full raster when EXIF is absent. Read only header metadata.
+    return checked_metadata(source.format, source.width, source.height, Image.Image.getexif(source))
+
+
+def checked_metadata(fmt, width, height, exif):
+    if fmt not in ALLOWED_FORMATS or width * height > MAX_PIXELS or min(width, height) < 3:
+        raise ValueError("Unsupported original dimensions")
+    metadata = {"format": fmt, "width": width, "height": height, "orientation": int(exif.get(274, 1))}
+    if not 1 <= metadata["orientation"] <= 8:
+        raise ValueError("Unsupported EXIF orientation")
+    captured = exif.get(36867)
+    if isinstance(captured, str) and DATETIME.fullmatch(captured):
+        metadata["exifDatetimeOriginal"] = captured
+    return metadata
+
+
+def process_bytes(data, preview_path, expected_sha256=None, *, max_decode_pixels=None):
     if not 0 < len(data) <= MAX_BYTES:
         raise ValueError("Unsupported original size")
     digest = hashlib.sha256(data).hexdigest()
@@ -27,21 +46,16 @@ def process_bytes(data, preview_path, expected_sha256=None):
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
         with Image.open(io.BytesIO(data)) as source:
-            if source.format not in ALLOWED_FORMATS or getattr(source, "n_frames", 1) != 1:
-                raise ValueError("Unsupported image format or animation")
-            if source.width * source.height > MAX_PIXELS or min(source.size) < 3:
-                raise ValueError("Unsupported original dimensions")
-            metadata = {"format": source.format, "width": source.width, "height": source.height, "orientation": int(source.getexif().get(274, 1))}
-            if not 1 <= metadata["orientation"] <= 8:
-                raise ValueError("Unsupported EXIF orientation")
-            captured = source.getexif().get(36867)
-            if isinstance(captured, str) and DATETIME.fullmatch(captured):
-                metadata["exifDatetimeOriginal"] = captured
+            metadata = image_metadata(source)
             source.draft("RGB", (1024, 1024))
+            if max_decode_pixels is not None and source.width * source.height > max_decode_pixels:
+                raise ValueError("Reduced decode exceeds memory budget")
             oriented = ImageOps.exif_transpose(source).convert("RGB")
             metrics = analyze_image(oriented)
             oriented.thumbnail((480, 480), Image.Resampling.LANCZOS)
             output = io.BytesIO()
+            # Pillow can preserve an input JPEG comment from Image.info even after RGB conversion.
+            oriented.info.clear()
             oriented.save(output, format="JPEG", quality=82, optimize=True)
             preview = output.getvalue()
             if len(preview) > PREVIEW_MAX_BYTES:

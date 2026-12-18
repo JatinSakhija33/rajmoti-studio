@@ -1,4 +1,5 @@
 import { verifyIndexUpload } from "../../../../../_lib/index-upload.js";
+import { dispatchCloudProcessor } from "../../../../../_lib/cloud-dispatch.js";
 import { assertOrigin, json } from "../../../../../_lib/security.js";
 import { privateFailure, deliveryError } from "../../../../../_lib/event-catalogue.js";
 import {
@@ -8,9 +9,17 @@ import {
   readChunk,
   verifyUploadedVariant,
 } from "../../../../../_lib/event-uploads.js";
+async function checkIndexPolicy(upload, env) {
+  if (upload.session.upload_kind !== "index") return;
+  if (env.EVENT_FACE_PRIVACY_ENABLED !== "true" || env.EVENT_FACE_INDEXING_ENABLED !== "true" || env.GENESIS_QUOTAS_ENABLED !== "true")
+    throw deliveryError("Index processing is paused.", 503);
+  const policy = await upload.catalogue.rpc("event_face_policy_v1", { p_event: upload.session.event_id });
+  if (!policy?.enabled) throw deliveryError("Event consent is disabled.", 403);
+}
 export async function onRequestGet({ request, env, params }) {
   try {
     const upload = await ownerUpload(request, env, params.eventId, params.uploadId);
+    await checkIndexPolicy(upload, env);
     if (upload.session.state === "committed")
       return json({
         state: "verified",
@@ -57,11 +66,7 @@ export async function onRequestPut({ request, env, params }) {
       !Number.isSafeInteger(offset)
     )
       throw deliveryError("Invalid upload chunk");
-    if (
-      upload.session.upload_kind === "index" &&
-      (env.EVENT_FACE_INDEXING_ENABLED !== "true" || env.GENESIS_QUOTAS_ENABLED !== "true")
-    )
-      throw deliveryError("Index processing is paused.", 503);
+    await checkIndexPolicy(upload, env);
     if (upload.session.state === "committed") {
       await request.body?.cancel();
       return json({
@@ -109,10 +114,11 @@ export async function onRequestPut({ request, env, params }) {
     return privateFailure(error);
   }
 }
-export async function onRequestPost({ request, env, params }) {
+export async function onRequestPost({ request, env, params, waitUntil }) {
   try {
     assertOrigin(request);
     const upload = await ownerUpload(request, env, params.eventId, params.uploadId);
+    await checkIndexPolicy(upload, env);
     if (upload.session.state === "committed")
       return json({
         state: "verified",
@@ -123,8 +129,6 @@ export async function onRequestPost({ request, env, params }) {
       });
     return await withUploadLease(upload, env, async ({ transfer, save, checkpoint, lease }) => {
       if (upload.session.upload_kind === "index") {
-        if (env.EVENT_FACE_INDEXING_ENABLED !== "true" || env.GENESIS_QUOTAS_ENABLED !== "true")
-          throw deliveryError("Index processing is paused.", 503);
         const index = await inspectVariant(upload, "index", transfer, save);
         if (!index.complete)
           throw deliveryError("Upload every index chunk before verification.", 409);
@@ -151,7 +155,19 @@ export async function onRequestPost({ request, env, params }) {
           p_lease: lease,
         },
       );
-      return json({ assetId, state: "verified", publication: "unreviewed" }, 201);
+
+      // Asset verification enqueues atomically. HTTP dispatch only reduces latency.
+      const processingState = await dispatchCloudProcessor(
+        upload.catalogue,
+        env,
+        params.eventId,
+        { assetId, reason: "verified_upload", timeoutMs: 2500 },
+      );
+
+      return json(
+        { assetId, state: "verified", publication: "unreviewed", processing: processingState },
+        201,
+      );
     });
   } catch (error) {
     return privateFailure(error);

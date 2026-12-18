@@ -52,36 +52,9 @@ export function servicePortfolioUrl(slug?: string | null, origin = siteOrigin())
 
 /* -------------------- Phone normalisation -------------------- */
 
-export type PhoneResult = { ok: boolean; digits: string; reason?: string };
+import { normalizePhone, type PhoneResult } from "../../shared/phone.js";
 
-/**
- * Normalise a phone number into a wa.me-safe digit string.
- * Indian numbers: 9876543210 / +91 9876543210 / 09876543210 -> 919876543210
- * International numbers with a country code are preserved as-is.
- */
-export function normalizePhone(raw?: string | null, defaultCountry = "91"): PhoneResult {
-  if (!raw || !raw.trim()) return { ok: false, digits: "", reason: "No mobile number" };
-  const hadPlus = raw.trim().startsWith("+");
-  let d = raw.replace(/\D/g, "");
-  if (!d) return { ok: false, digits: "", reason: "No digits in number" };
-
-  if (hadPlus) {
-    // Already international — trust it.
-    return d.length >= 8 && d.length <= 15
-      ? { ok: true, digits: d }
-      : { ok: false, digits: d, reason: "Number looks invalid" };
-  }
-
-  // Strip a single national trunk prefix (e.g. 09876543210).
-  if (d.length > 10 && d.startsWith("0")) d = d.replace(/^0+/, "");
-
-  if (d.startsWith(defaultCountry) && d.length === defaultCountry.length + 10) {
-    return { ok: true, digits: d };
-  }
-  if (d.length === 10) return { ok: true, digits: defaultCountry + d };
-  if (d.length >= 11 && d.length <= 15) return { ok: true, digits: d };
-  return { ok: false, digits: d, reason: "Number looks invalid" };
-}
+export { normalizePhone, type PhoneResult };
 
 /** Digits-only key used for duplicate detection. */
 export function phoneKey(raw?: string | null): string {

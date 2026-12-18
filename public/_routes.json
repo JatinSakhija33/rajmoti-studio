@@ -1,5 +1,25 @@
 {
   "version": 1,
   "include": ["/*"],
-  "exclude": ["/assets/*", "/albums/mahir/*", "/albums/jeeva/*", "/portfolio/*", "/products/*", "/editorial/*", "/deities/*", "/demo/*", "/robots.txt", "/sitemap.xml"]
+  "exclude": [
+    "/assets/*",
+    "/albums/mahir/*",
+    "/albums/jeeva/*",
+    "/portfolio/*",
+    "/products/collections/*",
+    "/products/temple-frames/*",
+    "/products/frame-sample-anniversary.jpg",
+    "/products/frame-sample-baby.jpg",
+    "/products/frame-sample-engagement.jpg",
+    "/products/frame-sample-family.jpg",
+    "/products/frame-sample-wedding.jpg",
+    "/products/magazine-cover.jpg",
+    "/products/mug-sample-couple.jpg",
+    "/products/translight-sample.jpg",
+    "/editorial/*",
+    "/deities/*",
+    "/demo/*",
+    "/robots.txt",
+    "/sitemap.xml"
+  ]
 }

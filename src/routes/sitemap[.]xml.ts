@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 
-const BASE_URL = (process.env.VITE_PUBLIC_SITE_URL || "https://rajmotistudio.lovable.app").replace(/\/$/, "");
+const BASE_URL = (process.env.VITE_PUBLIC_SITE_URL || "https://rajmotistudio.in").replace(/\/$/, "");
 
 type Entry = { path: string; changefreq?: string; priority?: string };
 
@@ -10,6 +10,19 @@ const STATIC: Entry[] = [
   { path: "/portfolios", changefreq: "weekly", priority: "0.9" },
   { path: "/cinematic-reels", changefreq: "weekly", priority: "0.9" },
   { path: "/gifts", changefreq: "monthly", priority: "0.8" },
+  { path: "/products", changefreq: "weekly", priority: "0.95" },
+  { path: "/products/devotional-god-frame", changefreq: "weekly", priority: "0.9" },
+  { path: "/products/dwarkadhish-temple-frame", changefreq: "weekly", priority: "0.9" },
+  { path: "/products/jalaram-bapa-temple-frame", changefreq: "weekly", priority: "0.9" },
+  { path: "/products/memorial-tribute-temple-frame", changefreq: "weekly", priority: "0.9" },
+  { path: "/products/MUG-001", changefreq: "monthly", priority: "0.7" },
+  { path: "/products/MUG-008", changefreq: "monthly", priority: "0.7" },
+  { path: "/products/KEY-012", changefreq: "monthly", priority: "0.7" },
+  { path: "/products/TEX-003", changefreq: "monthly", priority: "0.7" },
+  { path: "/products/TEX-008", changefreq: "monthly", priority: "0.7" },
+  { path: "/products/LED-002", changefreq: "monthly", priority: "0.7" },
+  { path: "/products/WOD-001", changefreq: "monthly", priority: "0.7" },
+  { path: "/products/FRM-006", changefreq: "monthly", priority: "0.7" },
   { path: "/packages", changefreq: "monthly", priority: "0.8" },
   { path: "/about", changefreq: "yearly", priority: "0.6" },
   { path: "/contact", changefreq: "yearly", priority: "0.7" },

@@ -12,7 +12,7 @@ export async function onRequestPost({ request, env, params }) {
   try {
     const owner = await ownerCatalogue(request, env);
     assertOrigin(request);
-    if (env.EVENT_FACE_INDEXING_ENABLED !== "true")
+    if (env.EVENT_FACE_PRIVACY_ENABLED !== "true" || env.EVENT_FACE_INDEXING_ENABLED !== "true")
       throw deliveryError("Private face indexing awaits model and staging approval.", 503);
     const eventId = uuid(params.eventId),
       body = await readLimitedJson(request, 2048),
@@ -31,11 +31,12 @@ export async function onRequestPost({ request, env, params }) {
       await owner.request(
         "event_projects?id=eq." +
           eventId +
-          "&select=tenant_id,original_connection_id,archive_folder_state",
+          "&select=tenant_id,original_connection_id,archive_folder_state,face_consent_enabled",
       )
     )[0];
     if (
-      !project?.tenant_id ||
+      !project?.face_consent_enabled ||
+      !project.tenant_id ||
       !project.original_connection_id ||
       project.archive_folder_state !== "ready"
     )

@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { eventWorkerFixture } from "./helpers/event-worker-fixture.mjs";
-import { role } from "./helpers/private-delivery-fixture.mjs";
+import { privateDeliveryFixture, role } from "./helpers/private-delivery-fixture.mjs";
 import {
   onRequestGet as status,
   onRequestPost as owner,
 } from "../functions/api/owner/events/[eventId]/worker.js";
 import { onRequestGet as analysis } from "../functions/api/owner/events/[eventId]/analysis.js";
 import { onRequestPost as worker } from "../functions/api/studio/worker.js";
-import { safeMediaResult } from "../functions/_lib/event-worker.js";
+import { ensureCloudWorkerSession, safeMediaResult } from "../functions/_lib/event-worker.js";
 const metrics = {
   dhash: "0".repeat(16),
   laplacian: 10,
@@ -228,4 +228,39 @@ test("result schema rejects nested biometric GPS model and local path fields", (
       modelVersions: { ...result(job).modelVersions, pretrainedModels: ["unapproved"] },
     }),
   );
+});
+
+test("cloud sessions renew in place and survive local pairing, never explicit revocation", async () => {
+  const f = await privateDeliveryFixture();
+  try {
+    const { id: eventId } = await f.ownerRpc("event_create_project_v3", {
+      p_name: "Synthetic cloud session",
+      p_date: null,
+      p_request: crypto.randomUUID(),
+    });
+    const secret = crypto.randomUUID();
+    const connect = (id) => ensureCloudWorkerSession(f.catalogue, id, secret);
+    const session = await connect(eventId);
+    await role(f.db, "postgres");
+    await f.db.query(
+      "update public.event_worker_sessions set expires_at=now()-interval '1 hour',is_cloud=false where id=$1",
+      [session.id],
+    );
+    assert.deepEqual(await connect(eventId.toUpperCase()), session);
+    const ownerAction = (action) =>
+      owner({ env: f.env, params: { eventId }, request: ownerRequest(action) });
+    assert.equal((await ownerAction("pair")).status, 201);
+    assert.deepEqual(await connect(eventId), session);
+    assert.equal((await ownerAction("revoke")).status, 200);
+    await assert.rejects(connect(eventId), { status: 403 });
+    await assert.rejects(connect(eventId.toUpperCase()), { status: 403 });
+    const legacy = await f.event();
+    await assert.rejects(connect(legacy.id), { status: 403 });
+    await assert.rejects(
+      f.ownerRpc("event_cloud_session_v1", { p_event: eventId, p_hash: "f".repeat(64) }),
+      /permission denied/,
+    );
+  } finally {
+    await f.close();
+  }
 });

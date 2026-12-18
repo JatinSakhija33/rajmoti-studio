@@ -22,6 +22,7 @@ type Event = {
   publication_state: string;
   version: number;
   original_connection_id: string | null;
+  drive_folder_id: string | null;
   archive_folder_state: string;
   lifecycle: string;
   previous_lifecycle: string | null;
@@ -106,6 +107,8 @@ async function preview(file: File, mime = "image/webp") {
       canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.width * ratio));
     canvas.height = Math.max(1, Math.round(image.height * ratio));
+    if (image.width * image.height > 40_000_000 || Math.min(canvas.width, canvas.height) < 3)
+      throw Error("Choose a photograph up to 40 MP with a preview at least 3 pixels per side.");
     const context = canvas.getContext("2d");
     if (!context) throw Error("Preview processing is unavailable.");
     context.fillStyle = "#fff";
@@ -169,13 +172,38 @@ export function PrivateProviderEvents() {
     [confirmed, setConfirmed] = useState(false);
   const requestId = useRef(crypto.randomUUID()),
     locked = useRef(false);
+  const [driveFolderMode, setDriveFolderMode] = useState("create");
+  const [driveFolder, setDriveFolder] = useState("");
+  const [drivePage, setDrivePage] = useState<{ eventId: string; token: string } | null>(null);
   const event = events.find((e) => e.id === selected);
+  const drives = connections.filter(
+    (account) => account.provider === "drive" && account.status === "connected",
+  );
+  const eventDrive = drives.find((account) => account.id === event?.original_connection_id);
   const input = "studio-field w-full";
   const archived = event?.lifecycle === "archived";
   const [loading, setLoading] = useState(true);
   const [readiness, setReadiness] = useState<{
     studioPhotoStorage: boolean;
-    privateDelivery: { providers: Record<string, { canConnect: boolean; missing: string[] }> };
+    privateDelivery: {
+      enabled?: boolean;
+      providers: Record<string, { canConnect: boolean; missing: string[]; callbackPath?: string | null }>;
+      checks?: {
+        databaseSchema?: {
+          ready: boolean;
+          status?: "ready" | "outdated_schema" | "unavailable" | "not_checked";
+          checked: boolean;
+          missingTables: string[];
+          error?: string | null;
+        };
+        serverCatalogue?: { ready: boolean; missingEnv: string[] };
+        featureFlag?: { ready: boolean; envVar: string };
+        encryption?: { ready: boolean; version: string; envVar: string };
+        googleOAuth?: { ready: boolean; callbackPath?: string | null };
+        microsoftOAuth?: { ready: boolean; callbackPath?: string | null };
+        workerConnectivity?: { ready: boolean; activeWorkers: number };
+      };
+    };
   } | null>(null);
   const [health, setHealth] = useState<Record<string, string>>({});
   const [assetCursor, setAssetCursor] = useState<string | null>(null);
@@ -281,10 +309,10 @@ export function PrivateProviderEvents() {
       for (const file of files) {
         if (
           !file.size ||
-          file.size > 10 * 1024 * 1024 ||
+          file.size > 25 * 1024 * 1024 ||
           !["image/jpeg", "image/png", "image/webp"].includes(file.type)
         )
-          throw Error("Choose JPEG, PNG or WebP originals up to 10 MB.");
+          throw Error("Choose JPEG, PNG or WebP originals up to 25 MiB.");
         setNotice("Preparing " + file.name);
         let queued = await prepareQueuedUpload(event.id, file);
         if (queued.state !== "verified" || !queued.assetId) {
@@ -314,7 +342,7 @@ export function PrivateProviderEvents() {
         (await queuedEventUploads(event.id)).filter((row) => row.state !== "verified"),
       );
       await loadAssets();
-      setNotice("Archive transfer verified. Local quality processing is tracked separately.");
+      setNotice("Archive transfer verified. Quality processing is tracked separately.");
     });
   }
   async function refresh() {
@@ -465,11 +493,107 @@ export function PrivateProviderEvents() {
         </p>
       </header>
       {!enabled && (
-        <p role="status" className="text-sm">
-          {loading
-            ? "Checking event workspace…"
-            : "Private event schema and server configuration are required. R2 is optional."}
-        </p>
+        <div
+          role="status"
+          className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-stone-900"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium">
+              {loading
+                ? "Checking event workspace…"
+                : "Event intelligence setup checklist — complete the pending items below to activate. R2 is optional."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="studio-secondary !bg-white text-xs"
+                disabled={busy || loading}
+                onClick={() =>
+                  void perform(async () => {
+                    await refresh();
+                  })
+                }
+              >
+                Re-check readiness
+              </button>
+              <a href="/admin/settings?tab=connections" className="studio-secondary !bg-white text-xs">
+                Open Connect workspace
+              </a>
+            </div>
+          </div>
+          {!loading && readiness?.privateDelivery?.checks && (
+            <ul className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  label: "Database schema",
+                  ready: readiness.privateDelivery.checks.databaseSchema?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.databaseSchema?.ready
+                    ? "All 7 event tables verified"
+                    : readiness.privateDelivery.checks.databaseSchema?.status === "not_checked"
+                      ? "Awaiting server catalogue credentials"
+                      : readiness.privateDelivery.checks.databaseSchema?.status === "unavailable"
+                        ? readiness.privateDelivery.checks.databaseSchema?.error || "Database unreachable or auth failed"
+                        : readiness.privateDelivery.checks.databaseSchema?.missingTables?.length
+                          ? "Outdated schema — missing: " + readiness.privateDelivery.checks.databaseSchema.missingTables.slice(0, 3).join(", ")
+                          : "Apply Dec 11 migrations",
+                },
+                {
+                  label: "Server catalogue credentials",
+                  ready: readiness.privateDelivery.checks.serverCatalogue?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.serverCatalogue?.ready
+                    ? "Supabase server bindings present"
+                    : "Missing: " + (readiness.privateDelivery.checks.serverCatalogue?.missingEnv?.join(", ") || "server keys"),
+                },
+                {
+                  label: "Feature flag",
+                  ready: readiness.privateDelivery.checks.featureFlag?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.featureFlag?.ready
+                    ? "EVENT_ENGINE_V2_ENABLED=true"
+                    : "Set EVENT_ENGINE_V2_ENABLED=true",
+                },
+                {
+                  label: "Storage encryption",
+                  ready: readiness.privateDelivery.checks.encryption?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.encryption?.ready
+                    ? "Key " + readiness.privateDelivery.checks.encryption.version + " ready"
+                    : "Set " + (readiness.privateDelivery.checks.encryption?.envVar || "EVENT_GALLERY_SECRET"),
+                },
+                {
+                  label: "Google OAuth",
+                  ready: readiness.privateDelivery.checks.googleOAuth?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.googleOAuth?.ready
+                    ? "Drive client configured"
+                    : "Add Google Drive OAuth client",
+                },
+                {
+                  label: "Microsoft OAuth (Optional)",
+                  ready: readiness.privateDelivery.checks.microsoftOAuth?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.microsoftOAuth?.ready
+                    ? "OneDrive client configured"
+                    : "Optional: add OneDrive OAuth client",
+                },
+                {
+                  label: "Worker connectivity",
+                  ready: readiness.privateDelivery.checks.workerConnectivity?.ready ?? false,
+                  detail: readiness.privateDelivery.checks.workerConnectivity?.ready
+                    ? readiness.privateDelivery.checks.workerConnectivity.activeWorkers + " active worker(s)"
+                    : "Connect local worker when ready",
+                },
+              ].map((item) => (
+                <li
+                  key={item.label}
+                  className={`rounded-xl border p-2.5 ${item.ready ? "border-emerald-200 bg-emerald-50/70 text-emerald-950" : "border-amber-200 bg-white text-stone-800"}`}
+                >
+                  <div className="flex items-center justify-between gap-2 font-semibold">
+                    <span>{item.label}</span>
+                    <span>{item.ready ? "Ready" : "Pending"}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] opacity-85">{item.detail}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
       <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
         {[
@@ -521,6 +645,26 @@ export function PrivateProviderEvents() {
               setTab("Delivery & QR");
               setName("");
               setDate("");
+              const chosenDrive = drives.length === 1
+                ? drives[0]
+                : drives.find((account) => account.id === connectionId);
+              if (chosenDrive && !events.some((existing) => existing.id === result.id)) {
+                try {
+                  await api("/api/owner/events/" + result.id + "/storage", {
+                    connectionId: chosenDrive.id,
+                    ...(driveFolderMode === "link" ? { driveFolder } : {}),
+                  });
+                  setDriveFolder("");
+                  setDriveFolderMode("create");
+                } catch (error) {
+                  setTab("Overview");
+                  setConnectionId(chosenDrive.id);
+                  setNotice("Event QR created. Retry Drive folder setup in Overview.");
+                  throw error;
+                }
+                setNotice("Event QR created. Private Drive folder setup started.");
+                await refresh();
+              }
             });
           }}
         >
@@ -534,6 +678,29 @@ export function PrivateProviderEvents() {
               onChange={(e) => setName(e.target.value)}
             />
           </label>
+          <label className="block text-sm">
+            Google Drive folder
+            <select aria-label="Google Drive folder" className={input} value={driveFolderMode} onChange={(e) => setDriveFolderMode(e.target.value)}>
+              <option value="create">Create a new private folder automatically</option>
+              <option value="link">Link an existing restricted folder</option>
+            </select>
+          </label>
+          {drives.length > 1 && (
+            <label className="block text-sm">
+              Google Drive account
+              <select aria-label="Google Drive account" className={input} value={connectionId} onChange={(e) => setConnectionId(e.target.value)} required={driveFolderMode === "link"}>
+                <option value="">Choose a connected Drive account</option>
+                {drives.map((account) => <option key={account.id} value={account.id}>{account.display_name}</option>)}
+              </select>
+            </label>
+          )}
+          {driveFolderMode === "link" && (
+            <label className="block text-sm">
+              Drive folder URL or ID
+              <input className={input} value={driveFolder} maxLength={1024} required onChange={(e) => setDriveFolder(e.target.value)} />
+              {drives.length === 0 && <span>Connect Google Drive before linking a folder.</span>}
+            </label>
+          )}
           <label className="block text-sm">
             Event date
             <input
@@ -567,7 +734,7 @@ export function PrivateProviderEvents() {
               ))}
             </select>
           </label>
-          <button className="studio-primary" disabled={busy || !enabled}>
+          <button className="studio-primary" disabled={busy || !enabled || (driveFolderMode === "link" && !drives.length)}>
             Create event & permanent QR
           </button>
         </form>
@@ -750,6 +917,30 @@ export function PrivateProviderEvents() {
               </div>
               <p>Publication · {event.publication_state.replaceAll("_", " ")}</p>
               <p>Storage setup · {event.archive_folder_state}</p>
+              {event.drive_folder_id && <p>Drive source · linked restricted folder</p>}
+              {eventDrive && event.archive_folder_state === "ready" && (
+                <button
+                  className="studio-primary"
+                  disabled={busy || archived}
+                  onClick={() => void perform(async () => {
+                    const token = drivePage?.eventId === event.id ? drivePage.token : undefined;
+                    const result = await api<{
+                      added: number; unchanged: number; conflicts: number; unsupported: number; nextPageToken: string | null;
+                    }>("/api/admin/events/" + event.id + "/sync-drive", { pageToken: token });
+                    setDrivePage(result.nextPageToken ? { eventId: event.id, token: result.nextPageToken } : null);
+                    setNotice(`${result.added} queued, ${result.unchanged} already known, ${result.conflicts} changed, ${result.unsupported} unsupported.`);
+                  })}
+                >
+                  {drivePage?.eventId === event.id ? "Sync next Drive page" : "Sync Photos from Drive"}
+                </button>
+              )}
+              {!event.drive_folder_id && driveFolderMode === "link" && (
+                <label className="block text-sm">
+                  Retry with Drive folder URL or ID
+                  <input className={input} value={driveFolder} maxLength={1024} onChange={(e) => setDriveFolder(e.target.value)} />
+                </label>
+              )}
+
               <label className="block text-sm">
                 Private account
                 <select
@@ -770,7 +961,11 @@ export function PrivateProviderEvents() {
                 disabled={busy || archived || !connectionId}
                 onClick={() =>
                   void perform(async () => {
-                    await api("/api/owner/events/" + event.id + "/storage", { connectionId });
+                    await api("/api/owner/events/" + event.id + "/storage", {
+                      connectionId,
+                      ...(!event.drive_folder_id && driveFolderMode === "link" && driveFolder.trim()
+                        ? { driveFolder } : {}),
+                    });
                     await refresh();
                     setNotice(
                       "Folder setup is queued. Refresh if the provider requests reconnection.",
@@ -791,8 +986,9 @@ export function PrivateProviderEvents() {
                 </p>
               )}
               <p>
-                Upload JPEG, PNG or WebP originals up to 10 MB each. Previews are processed before
-                upload. Keep this page open. Re-select the same files after interruption.
+                Upload still JPEG, PNG or WebP photographs up to 40 MP and 25 MiB each. Originals
+                over 10 MiB need the cloud quality worker and use a private preview for analysis.
+                Keep this page open. Re-select the same files after interruption.
               </p>
               <div
                 className="rounded-xl border-2 border-dashed border-stone-300 p-4"

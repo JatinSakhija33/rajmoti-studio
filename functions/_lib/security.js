@@ -1,4 +1,5 @@
 import { adminEmail, allowedAdminEmail, verifiedAdminIdentity } from "./admin-access.js";
+import { indianTenDigitPhone } from "../../shared/phone.js";
 import {photoExtension} from "./image-validation.js";
 import { catalogueProducts } from "./catalogue-prices.js";
 export const STAGES = ["received","editing","review","printing","framing","ready","delivered","cancelled"];
@@ -15,6 +16,28 @@ export function calculateVariantPricePaise(productId = "", variantSize = "", fin
   const p = String(productId || "").toUpperCase();
   const s = String(variantSize || "").toLowerCase();
   const f = String(finish || "").toLowerCase();
+
+  // Devotional God, Memorial & Carved Temple Frames — exact studio price list.
+  // Variant IDs in gift-extras.json: 8x12/10x14/12x18/16x24 simple, 12x18/16x24/18x24 acrylic, 18x24 temple.
+  if (p === "DEVOTIONAL-FRAMES") {
+    const size = s.replace(/[×\s]/g, "x");
+    if (f.includes("temple")) {
+      if (size.includes("18x24")) return 579900; // ₹5,799 Mandir Edition
+      throw Error("Unsupported temple frame variant");
+    }
+    const acrylic = f.includes("acrylic") || f.includes("unbreakable") || f.includes("glassless");
+    if (acrylic) {
+      if (size.includes("12x18")) return 85000;  // ₹850
+      if (size.includes("16x24")) return 185000; // ₹1,850
+      if (size.includes("18x24")) return 195000; // ₹1,950
+      throw Error("Unsupported glassless acrylic variant");
+    }
+    if (size.includes("8x12")) return 39900;   // ₹399
+    if (size.includes("10x14")) return 49900;  // ₹499
+    if (size.includes("12x18")) return 65000;  // ₹650
+    if (size.includes("16x24")) return 149900; // ₹1,499
+    throw Error("Unsupported devotional frame variant");
+  }
 
   // Mugs
   if (p.includes("MUG") || s.includes("mug")) {
@@ -95,9 +118,7 @@ export function json(data,status=200) { return Response.json(data,{status,header
 export function failure(message,status=400) { return json({error:message},status); }
 export function clean(s,max=120) {return typeof s==="string"?s.trim().slice(0,max):"";}
 export function phoneNumber(s) {
- const digits=String(s??"").replace(/\D/g,"");
- const ten=digits.startsWith("91") && digits.length===12 ? digits.slice(2) : digits;
- return /^[6-9]\d{9}$/.test(ten)?ten:null;
+ return indianTenDigitPhone(s);
 }
 export function cleanOrder(raw = {}, prices = {}) {
  if(!raw || typeof raw!=="object" || Array.isArray(raw)) throw Error("Invalid form");

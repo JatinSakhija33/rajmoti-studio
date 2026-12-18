@@ -145,28 +145,35 @@ export function byteRange(value, size) {
     throw deliveryError("Invalid byte range", 416);
   return { header: `bytes=${start}-${end}`, start, end };
 }
-export function guardedStream(upstream, recheck, abort, expectedBytes, { maxRechecks = 20 } = {}) {
+export function guardedStream(
+  upstream,
+  recheck,
+  abort,
+  expectedBytes,
+  { maxRechecks = 20, expiresAt = Infinity } = {},
+) {
   const reader = upstream.getReader();
   let bytes = 0,
     lastCheck = 0,
     checked = false,
     transferred = 0,
     rechecks = 0;
+  async function checkAccess() {
+    if (rechecks >= maxRechecks)
+      throw deliveryError(
+        "Transfer check budget reached. Resume the authorized download from its confirmed byte range.",
+        503,
+      );
+    await recheck();
+    rechecks++;
+    checked = true;
+    bytes = 0;
+    lastCheck = Date.now();
+  }
   return new ReadableStream({
     async pull(controller) {
       try {
-        if (!checked || bytes >= 1024 * 1024 || Date.now() - lastCheck >= 5000) {
-          if (rechecks >= maxRechecks)
-            throw deliveryError(
-              "Transfer check budget reached. Resume the authorized download from its confirmed byte range.",
-              503,
-            );
-          await recheck();
-          rechecks++;
-          checked = true;
-          bytes = 0;
-          lastCheck = Date.now();
-        }
+        if (!checked || bytes >= 1024 * 1024 || Date.now() - lastCheck >= 5000) await checkAccess();
         const next = await reader.read();
         if (next.done) {
           if (transferred !== expectedBytes)
@@ -175,6 +182,10 @@ export function guardedStream(upstream, recheck, abort, expectedBytes, { maxRech
           reader.releaseLock();
           return;
         }
+        // A stalled provider can cross the authorization window during reader.read().
+        if (Date.now() - lastCheck >= 5000) await checkAccess();
+        if (Date.now() >= expiresAt)
+          throw deliveryError("Guest session expired during transfer.", 403);
         transferred += next.value.byteLength;
         if (transferred > expectedBytes)
           throw deliveryError("Provider transfer exceeds the authorized size.", 502);
@@ -205,7 +216,9 @@ export async function deliverGuestAsset(
   const authorize = () =>
     catalogue.rpc("event_guest_asset_v2", { p_hash: hash, p_asset: assetId, p_variant: variant });
   const authorized = await authorize();
-  if (!authorized) throw deliveryError("This photograph is unavailable for this guest.", 404);
+  const expiresAt = Date.parse(authorized?.context?.expires_at);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now())
+    throw deliveryError("This photograph is unavailable for this guest.", 404);
   const { asset, location } = authorized;
   const etag = await representationTag(asset, location, variant);
   if (request.headers.has("If-Match") && request.headers.get("If-Match") !== etag)
@@ -268,6 +281,7 @@ export async function deliverGuestAsset(
       },
       abort,
       expectedBytes,
+      { expiresAt },
     ),
     { status: response.status, headers },
   );

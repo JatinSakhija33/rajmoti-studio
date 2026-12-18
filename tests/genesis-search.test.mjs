@@ -24,7 +24,7 @@ test("trusted matching returns only existing authorized grants and works with no
       "insert into public.photographer_tenants(id,name,search_enabled) values($1,'Synthetic studio',true)",
       [tenant],
     );
-    await f.db.query("update public.event_projects set tenant_id=$1 where id=$2", [
+    await f.db.query("update public.event_projects set face_consent_enabled=true,tenant_id=$1 where id=$2", [
       tenant,
       event.id,
     ]);
@@ -263,7 +263,7 @@ test("private index registration uses actual owner auth, provider bytes, event r
       [tenant],
     );
     await f.db.query(
-      "update public.event_projects set tenant_id=$1,original_connection_id=$2,archive_folder_state='ready' where id=$3",
+      "update public.event_projects set face_consent_enabled=true,tenant_id=$1,original_connection_id=$2,archive_folder_state='ready' where id=$3",
       [tenant, connection, event.id],
     );
     await f.db.query(
@@ -437,7 +437,7 @@ test("index shards upload through scoped resumable endpoints and commit quota wi
       [tenant],
     );
     await f.db.query(
-      "update public.event_projects set tenant_id=$1,original_connection_id=$2,archive_folder_state='ready' where id=$3",
+      "update public.event_projects set face_consent_enabled=true,tenant_id=$1,original_connection_id=$2,archive_folder_state='ready' where id=$3",
       [tenant, connection, event.id],
     );
     await f.db.query(

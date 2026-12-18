@@ -7,6 +7,7 @@ import {
   deliveryError,
 } from "../../../../_lib/event-catalogue.js";
 import { ownerEvent, WORKER_PROTOCOL } from "../../../../_lib/event-worker.js";
+import { dispatchCloudProcessor } from "../../../../_lib/cloud-dispatch.js";
 export async function onRequestGet({ request, env, params }) {
   try {
     const { event, catalogue } = await ownerEvent(request, env, params.eventId);
@@ -20,12 +21,29 @@ export async function onRequestGet({ request, env, params }) {
           limit: "1",
         }),
     );
+    const failedJobs = status.processing?.failed
+      ? await catalogue.request(
+          "event_processing_jobs?" +
+            new URLSearchParams({
+              event_id: "eq." + event.id,
+              status: "eq.failed",
+              select: "id,asset_id,last_error,attempts,updated_at",
+              order: "updated_at.desc,id.desc",
+              limit: "5",
+            }),
+        )
+      : [];
     const session = sessions[0],
       expired = session && Date.parse(session.expires_at) <= Date.now();
     return json({
+      ...(env.EVENT_FACE_PRIVACY_ENABLED === "true"
+        ? { facePolicy: await catalogue.rpc("event_face_policy_v1", { p_event: event.id }) }
+        : {}),
       mode: "quality-only",
       biometrics: false,
+      cloudProcessorConfigured: Boolean(env.CLOUD_PROCESSOR_URL && env.CLOUD_PROCESSOR_SECRET),
       processing: status.processing,
+      failedJobs,
       worker: {
         connected: Boolean(
           session &&
@@ -57,6 +75,13 @@ export async function onRequestPost({ request, env, params }) {
     const { event, catalogue } = await ownerEvent(request, env, params.eventId);
     assertOrigin(request);
     const body = await readLimitedJson(request, 2048);
+    if (body.action === "face_policy") {
+      if (env.EVENT_FACE_PRIVACY_ENABLED !== "true" || typeof body.enabled !== "boolean")
+        throw deliveryError("Privacy controls unavailable", 403);
+      return json(await catalogue.rpc("event_face_policy_v1", {
+        p_event: event.id, p_enabled: body.enabled,
+      }));
+    }
     if (body.action === "revoke") {
       await catalogue.request(
         "event_worker_sessions?" +
@@ -66,8 +91,28 @@ export async function onRequestPost({ request, env, params }) {
       );
       return json({ revoked: true });
     }
-    if (!["pair", "enqueue", "retry"].includes(body.action) || event.lifecycle === "archived")
+    if (!["pair", "enqueue", "retry", "dispatch_cloud"].includes(body.action) || event.lifecycle === "archived")
       throw deliveryError("Restore the event before starting local processing", 409);
+    if (body.action === "dispatch_cloud") {
+      if (!env.CLOUD_PROCESSOR_URL || !env.CLOUD_PROCESSOR_SECRET)
+        throw deliveryError("Serverless cloud processor is not configured yet.", 503);
+      const queued = await catalogue.rpc("event_enqueue_quality_v1", {
+        p_event: event.id,
+        p_limit: 500,
+      });
+      const dispatchState = await dispatchCloudProcessor(catalogue, env, event.id, {
+        reason: "manual_dispatch",
+        timeoutMs: 4000,
+      });
+      if (dispatchState === "queued_dispatch_failed")
+        throw deliveryError("Cloud processor dispatch failed. Queued jobs remain safe.", 502);
+      return json({
+        dispatched: dispatchState === "dispatched",
+        dispatchState,
+        queued,
+        biometrics: false,
+      });
+    }
     if (body.action === "retry")
       return json({
         queued: await catalogue.rpc("event_retry_quality_v1", { p_event: event.id, p_limit: 500 }),
@@ -96,7 +141,7 @@ export async function onRequestPost({ request, env, params }) {
       expiresAt = new Date(Date.now() + 30 * 60000).toISOString();
     await catalogue.request(
       "event_worker_sessions?" +
-        new URLSearchParams({ event_id: "eq." + event.id, revoked_at: "is.null" }),
+        new URLSearchParams({ event_id: "eq." + event.id, is_cloud: "eq.false", revoked_at: "is.null" }),
       "PATCH",
       { revoked_at: new Date().toISOString() },
     );

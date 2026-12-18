@@ -272,8 +272,20 @@ try {
   assert.match(zip.suggestedFilename(), /\.zip$/);
   await zip.saveAs(resolve(out, "synthetic-selection.zip"));
   report.push("Multi-select streams an authorized ZIP through a native form download");
-  await guestPage.getByRole("button", { name: "Load more photographs" }).click();
+  await guestPage.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await guestPage.waitForFunction(() => document.querySelectorAll(".photo").length === 27);
+  assert.equal(await guestPage.locator("#more").isHidden(), true);
+  report.push("Scrolling loads the second page automatically");
+
+  const manualPage = await guestContext.newPage();
+  await manualPage.addInitScript(() => {
+    Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true } });
+  });
+  await manualPage.goto(publicUrl);
+  await manualPage.waitForFunction(() => document.querySelectorAll(".photo").length === 24);
+  await manualPage.getByRole("button", { name: "Load more photographs" }).click();
+  await manualPage.waitForFunction(() => document.querySelectorAll(".photo").length === 27);
+  await manualPage.close();
   report.push("Second cursor page adds the final three authorized assets without duplicates");
   for (const width of [320, 768]) {
     await guestPage.setViewportSize({ width, height: 900 });
@@ -310,6 +322,66 @@ try {
   ).rows[0];
   assert.equal(restored.publication_state, "paused");
   report.push("Archive/restore preserves QR and requires explicit republishing");
+
+  await page.reload();
+  await workspace.locator("dl div").filter({
+    has: page.getByText("Google Drive", { exact: true }),
+  }).getByText("Connected", { exact: true }).waitFor();
+  await workspace.getByLabel("Event name", { exact: true }).fill("Automatic private Drive folder");
+  await workspace.getByRole("button", { name: "Create event & permanent QR" }).click();
+  await workspace
+    .getByRole("status")
+    .filter({ hasText: "Private Drive folder setup started." })
+    .waitFor();
+  const autoUrl = await workspace.getByLabel("Permanent event URL").inputValue();
+  assert.notEqual(autoUrl, publicUrl);
+  await workspace.getByRole("button", { name: "Overview", exact: true }).click();
+  await workspace.getByRole("button", { name: "Refresh event", exact: true }).click();
+  await workspace.getByText("Storage setup · ready", { exact: true }).waitFor();
+  await role(f.db, "postgres");
+  const autoRoot = (
+    await f.db.query(
+      `select r.event_id, r.provider_folder_id from public.event_storage_roots r
+       join public.event_projects e on e.id=r.event_id
+       where e.public_code=$1 and r.connection_id=$2`,
+      [autoUrl.split("/").at(-1), connection],
+    )
+  ).rows[0];
+  const folder = fixture.provider.files.get(autoRoot.provider_folder_id);
+  assert.equal(folder.mimeType, "application/vnd.google-apps.folder");
+  assert.deepEqual(folder.parents, ["private-root"]);
+  assert.deepEqual(folder.permissions, [{ type: "user" }]);
+  assert.equal(folder.appProperties.rajmotiEvent, autoRoot.event_id);
+  report.push(
+    "Creating an event with one connected Drive provisions its private folder and guest QR",
+  );
+
+  const linkedFolder = {
+    id: "restricted-test-folder",
+    mimeType: "application/vnd.google-apps.folder",
+    trashed: false,
+    capabilities: { canListChildren: true },
+    permissions: [{ type: "anyone", role: "reader" }],
+  };
+  fixture.provider.files.set(linkedFolder.id, linkedFolder);
+  await workspace.getByLabel("Event name", { exact: true }).fill("Existing Drive source event");
+  await workspace.getByLabel("Google Drive folder", { exact: true }).selectOption("link");
+  await workspace.getByLabel("Drive folder URL or ID", { exact: true }).fill(
+    "https://drive.google.com/drive/folders/" + linkedFolder.id,
+  );
+  await workspace.getByRole("button", { name: "Create event & permanent QR" }).click();
+  await workspace.getByRole("alert").filter({ hasText: "This Drive folder is publicly shared." }).waitFor();
+  linkedFolder.permissions = [{ type: "user", role: "owner" }];
+  await workspace.getByRole("button", { name: "Set private storage" }).click();
+  await workspace.getByRole("button", { name: "Refresh event", exact: true }).click();
+  await workspace.getByText("Drive source · linked restricted folder", { exact: true }).waitFor();
+  await workspace.getByRole("button", { name: "Sync Photos from Drive", exact: true }).click();
+  await workspace.getByText("0 queued, 0 already known, 0 changed, 0 unsupported.", { exact: true }).waitFor();
+  await workspace.getByRole("button", { name: "Delivery & QR", exact: true }).click();
+  const linkedUrl = await workspace.getByLabel("Permanent event URL").inputValue();
+  assert.match(linkedUrl, new RegExp("^" + base + "/e/[a-f0-9]{32}$"));
+  assert.notEqual(linkedUrl, autoUrl);
+  report.push("Linking blocks a public folder, retries the same event, and enables owner-only manual sync");
 
   assert.deepEqual(errors, []);
   await writeFile(

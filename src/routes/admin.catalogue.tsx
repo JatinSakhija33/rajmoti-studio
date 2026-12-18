@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { CataloguePriceEditor } from "@/components/admin/catalogue-price-editor";
+import { DevotionalCatalogueAdmin } from "@/components/admin/devotional-catalogue-admin";
 import { Plus, Save, Download, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -329,6 +330,7 @@ function Manager() {
           {!matches.length && <p>No products match this search.</p>}
         </>
       )}
+      <DevotionalCatalogueAdmin />
     </div>
   );
 }

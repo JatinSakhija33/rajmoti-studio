@@ -47,6 +47,8 @@ import { Route as AdminWorkflowRouteImport } from './routes/admin.workflow'
 import { Route as GiftsProductSlugRouteImport } from './routes/gifts_.$productSlug'
 import { Route as PhotoShortIdRouteImport } from './routes/photo.$shortId'
 import { Route as PortfoliosIndexRouteImport } from './routes/portfolios.index'
+import { Route as ProductsIndexRouteImport } from './routes/products.index'
+import { Route as ProductsSlugRouteImport } from './routes/products.$slug'
 import { Route as ReelShortIdRouteImport } from './routes/reel.$shortId'
 import { Route as StudioServicesServiceRouteImport } from './routes/studio-services.$service'
 import { Route as TrackIdRouteImport } from './routes/track.$id'
@@ -243,6 +245,16 @@ const PortfoliosIndexRoute = PortfoliosIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PortfoliosRoute,
 } as any)
+const ProductsIndexRoute = ProductsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ProductsRoute,
+} as any)
+const ProductsSlugRoute = ProductsSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => ProductsRoute,
+} as any)
 const ReelShortIdRoute = ReelShortIdRouteImport.update({
   id: '/reel/$shortId',
   path: '/reel/$shortId',
@@ -282,7 +294,7 @@ export interface FileRoutesByFullPath {
   '/gifts': typeof GiftsRoute
   '/packages': typeof PackagesRoute
   '/portfolios': typeof PortfoliosRouteWithChildren
-  '/products': typeof ProductsRoute
+  '/products': typeof ProductsRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/returns-and-refunds': typeof ReturnsAndRefundsRoute
   '/stories': typeof StoriesRoute
@@ -307,11 +319,13 @@ export interface FileRoutesByFullPath {
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts/$productSlug': typeof GiftsProductSlugRoute
   '/photo/$shortId': typeof PhotoShortIdRoute
+  '/products/$slug': typeof ProductsSlugRoute
   '/reel/$shortId': typeof ReelShortIdRoute
   '/studio-services/$service': typeof StudioServicesServiceRoute
   '/track/$id': typeof TrackIdRoute
   '/admin/': typeof AdminIndexRoute
   '/portfolios/': typeof PortfoliosIndexRoute
+  '/products/': typeof ProductsIndexRoute
   '/portfolios/$category/$subcategory': typeof PortfoliosCategorySubcategoryRoute
   '/portfolios/$category/': typeof PortfoliosCategoryIndexRoute
 }
@@ -325,7 +339,6 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/gifts': typeof GiftsRoute
   '/packages': typeof PackagesRoute
-  '/products': typeof ProductsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/returns-and-refunds': typeof ReturnsAndRefundsRoute
   '/stories': typeof StoriesRoute
@@ -350,11 +363,13 @@ export interface FileRoutesByTo {
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts/$productSlug': typeof GiftsProductSlugRoute
   '/photo/$shortId': typeof PhotoShortIdRoute
+  '/products/$slug': typeof ProductsSlugRoute
   '/reel/$shortId': typeof ReelShortIdRoute
   '/studio-services/$service': typeof StudioServicesServiceRoute
   '/track/$id': typeof TrackIdRoute
   '/admin': typeof AdminIndexRoute
   '/portfolios': typeof PortfoliosIndexRoute
+  '/products': typeof ProductsIndexRoute
   '/portfolios/$category/$subcategory': typeof PortfoliosCategorySubcategoryRoute
   '/portfolios/$category': typeof PortfoliosCategoryIndexRoute
 }
@@ -371,7 +386,7 @@ export interface FileRoutesById {
   '/gifts': typeof GiftsRoute
   '/packages': typeof PackagesRoute
   '/portfolios': typeof PortfoliosRouteWithChildren
-  '/products': typeof ProductsRoute
+  '/products': typeof ProductsRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/returns-and-refunds': typeof ReturnsAndRefundsRoute
   '/stories': typeof StoriesRoute
@@ -396,11 +411,13 @@ export interface FileRoutesById {
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts_/$productSlug': typeof GiftsProductSlugRoute
   '/photo/$shortId': typeof PhotoShortIdRoute
+  '/products/$slug': typeof ProductsSlugRoute
   '/reel/$shortId': typeof ReelShortIdRoute
   '/studio-services/$service': typeof StudioServicesServiceRoute
   '/track/$id': typeof TrackIdRoute
   '/admin/': typeof AdminIndexRoute
   '/portfolios/': typeof PortfoliosIndexRoute
+  '/products/': typeof ProductsIndexRoute
   '/portfolios/$category/$subcategory': typeof PortfoliosCategorySubcategoryRoute
   '/portfolios/$category/': typeof PortfoliosCategoryIndexRoute
 }
@@ -443,11 +460,13 @@ export interface FileRouteTypes {
     | '/admin/workflow'
     | '/gifts/$productSlug'
     | '/photo/$shortId'
+    | '/products/$slug'
     | '/reel/$shortId'
     | '/studio-services/$service'
     | '/track/$id'
     | '/admin/'
     | '/portfolios/'
+    | '/products/'
     | '/portfolios/$category/$subcategory'
     | '/portfolios/$category/'
   fileRoutesByTo: FileRoutesByTo
@@ -461,7 +480,6 @@ export interface FileRouteTypes {
     | '/contact'
     | '/gifts'
     | '/packages'
-    | '/products'
     | '/reset-password'
     | '/returns-and-refunds'
     | '/stories'
@@ -486,11 +504,13 @@ export interface FileRouteTypes {
     | '/admin/workflow'
     | '/gifts/$productSlug'
     | '/photo/$shortId'
+    | '/products/$slug'
     | '/reel/$shortId'
     | '/studio-services/$service'
     | '/track/$id'
     | '/admin'
     | '/portfolios'
+    | '/products'
     | '/portfolios/$category/$subcategory'
     | '/portfolios/$category'
   id:
@@ -531,11 +551,13 @@ export interface FileRouteTypes {
     | '/admin/workflow'
     | '/gifts_/$productSlug'
     | '/photo/$shortId'
+    | '/products/$slug'
     | '/reel/$shortId'
     | '/studio-services/$service'
     | '/track/$id'
     | '/admin/'
     | '/portfolios/'
+    | '/products/'
     | '/portfolios/$category/$subcategory'
     | '/portfolios/$category/'
   fileRoutesById: FileRoutesById
@@ -552,7 +574,7 @@ export interface RootRouteChildren {
   GiftsRoute: typeof GiftsRoute
   PackagesRoute: typeof PackagesRoute
   PortfoliosRoute: typeof PortfoliosRouteWithChildren
-  ProductsRoute: typeof ProductsRoute
+  ProductsRoute: typeof ProductsRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReturnsAndRefundsRoute: typeof ReturnsAndRefundsRoute
   StoriesRoute: typeof StoriesRoute
@@ -831,6 +853,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortfoliosIndexRouteImport
       parentRoute: typeof PortfoliosRoute
     }
+    '/products/': {
+      id: '/products/'
+      path: '/'
+      fullPath: '/products/'
+      preLoaderRoute: typeof ProductsIndexRouteImport
+      parentRoute: typeof ProductsRoute
+    }
+    '/products/$slug': {
+      id: '/products/$slug'
+      path: '/$slug'
+      fullPath: '/products/$slug'
+      preLoaderRoute: typeof ProductsSlugRouteImport
+      parentRoute: typeof ProductsRoute
+    }
     '/reel/$shortId': {
       id: '/reel/$shortId'
       path: '/reel/$shortId'
@@ -933,6 +969,20 @@ const PortfoliosRouteWithChildren = PortfoliosRoute._addFileChildren(
   PortfoliosRouteChildren,
 )
 
+interface ProductsRouteChildren {
+  ProductsSlugRoute: typeof ProductsSlugRoute
+  ProductsIndexRoute: typeof ProductsIndexRoute
+}
+
+const ProductsRouteChildren: ProductsRouteChildren = {
+  ProductsSlugRoute: ProductsSlugRoute,
+  ProductsIndexRoute: ProductsIndexRoute,
+}
+
+const ProductsRouteWithChildren = ProductsRoute._addFileChildren(
+  ProductsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
@@ -945,7 +995,7 @@ const rootRouteChildren: RootRouteChildren = {
   GiftsRoute: GiftsRoute,
   PackagesRoute: PackagesRoute,
   PortfoliosRoute: PortfoliosRouteWithChildren,
-  ProductsRoute: ProductsRoute,
+  ProductsRoute: ProductsRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
   ReturnsAndRefundsRoute: ReturnsAndRefundsRoute,
   StoriesRoute: StoriesRoute,

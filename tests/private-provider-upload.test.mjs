@@ -9,6 +9,7 @@ import {
   CUSTOMER,
 } from "./helpers/private-delivery-fixture.mjs";
 import { privateDriveHttp } from "./helpers/private-drive-http.mjs";
+import { verifyUploadedVariant } from "../functions/_lib/event-uploads.js";
 import { sealTokens } from "../functions/_lib/storage-connections.js";
 import { prepareJpegPreview } from "../functions/_lib/image-preview.js";
 import { onRequestPost as prepare } from "../functions/api/owner/events/[eventId]/assets.js";
@@ -33,9 +34,17 @@ function request(path, method = "GET", body, extra = {}) {
   });
 }
 
-for (const previewMime of ["image/jpeg", "image/webp"])
+for (const [previewMime, comments] of [
+  ["image/jpeg", 21],
+  ["image/webp", 21],
+  ["image/webp", 161],
+])
   test(
-    "actual chunk endpoints verify and recover " + previewMime + " originals and derivatives",
+    "actual chunk endpoints verify and recover " +
+      previewMime +
+      " originals and derivatives (" +
+      comments +
+      " comments)",
     async () => {
       const f = await privateDeliveryFixture();
       const originalFetch = globalThis.fetch;
@@ -63,7 +72,7 @@ for (const previewMime of ["image/jpeg", "image/webp"])
         );
         const preview =
           previewMime === "image/webp" ? syntheticWebP : prepareJpegPreview(syntheticJpeg);
-        // Valid JPEG comment segments after the frame header make a two-chunk synthetic original.
+        // Valid JPEG comment segments after the frame header span multiple synthetic chunks.
         const position = syntheticJpeg.findIndex(
           (value, index) => value === 255 && syntheticJpeg[index + 1] === 192,
         );
@@ -71,10 +80,10 @@ for (const previewMime of ["image/jpeg", "image/webp"])
           position + 2 + new DataView(syntheticJpeg.buffer).getUint16(position + 2);
         const comment = new Uint8Array(65536);
         comment.set([255, 254, 255, 254]);
-        const original = new Uint8Array(syntheticJpeg.length + comment.length * 21);
+        const original = new Uint8Array(syntheticJpeg.length + comment.length * comments);
         original.set(syntheticJpeg.subarray(0, afterFrame));
-        for (let i = 0; i < 21; i++) original.set(comment, afterFrame + comment.length * i);
-        original.set(syntheticJpeg.subarray(afterFrame), afterFrame + comment.length * 21);
+        for (let i = 0; i < comments; i++) original.set(comment, afterFrame + comment.length * i);
+        original.set(syntheticJpeg.subarray(afterFrame), afterFrame + comment.length * comments);
         assert.ok(preview.length < 307200);
         const uploadId = crypto.randomUUID(),
           base = "/api/owner/events/" + event.id,
@@ -89,6 +98,23 @@ for (const previewMime of ["image/jpeg", "image/webp"])
           previewMime,
           previewSha256: hash(preview),
         };
+        if (original.length > 10 * 1024 * 1024) {
+          const attempt = (bytes) =>
+            prepare({
+              request: request(base + "/assets", "POST", { ...body, bytes }),
+              env: f.env,
+              params,
+            });
+          assert.equal((await attempt(original.length)).status, 413, "local worker limit");
+          f.env.CLOUD_PROCESSOR_URL = "https://synthetic.invalid";
+          f.env.CLOUD_PROCESSOR_SECRET = "synthetic-test-secret".repeat(2);
+          assert.equal((await attempt(25 * 1024 * 1024 + 1)).status, 413);
+          const fallback = globalThis.fetch;
+          globalThis.fetch = (input, init) =>
+            input === f.env.CLOUD_PROCESSOR_URL + "/process-event"
+              ? Response.json({}, { status: 202 })
+              : fallback(input, init);
+        }
         const started = await prepare({
           request: request(base + "/assets", "POST", body),
           env: f.env,
@@ -146,6 +172,7 @@ for (const previewMime of ["image/jpeg", "image/webp"])
           file.name.includes(".original"),
         );
         const correctBytes = storedOriginal.content;
+        assert.deepEqual(correctBytes, original);
         storedOriginal.content = new Uint8Array(correctBytes);
         storedOriginal.content[storedOriginal.content.length - 1] ^= 1;
         const corrupted = await complete({ request: request(url, "POST", {}), env: f.env, params });
@@ -315,4 +342,40 @@ test("upload credentials and refresh fencing reject unauthorized roles and stale
   } finally {
     await f.close();
   }
+});
+
+test("quality uploads reject animation and dimensions that cannot produce usable previews", async () => {
+  // Synthetic 6x8 still and two-frame files encoded with Pillow.
+  const still = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAYAAAAICAIAAABVpBlvAAAAE0lEQVR4nGNkcGFAA0zoAgMhBAAtMABUxxvRLgAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const animatedPng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAYAAAAICAIAAABVpBlvAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAAGAAAACAAAAAAAAAAAAAAAAQAAVwZqpQAAABNJREFUeJxjZHBhQANM6AIDIQQALTAAVMcb0S4AAAAaZmNUTAAAAAEAAAAGAAAACAAAAAAAAAAAAAAAAQAAzHWAcQAAABhmZEFUAAAAAnicY/zf0cGACpgYMAD9hQA6qAIfsNU2SAAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const animatedWebP = Buffer.from(
+    "UklGRrwAAABXRUJQVlA4WAoAAAACAAAABQAABwAAQU5JTQYAAAAAAAAAAABBTk1GQgAAAAAAAAAAAAUAAAcAAAAAAAJWUDggKgAAADABAJ0BKgYACAABQCYlmAADcAD++kXL/9avrb9o0q//8B/YH/YHYgAAAEFOTUZGAAAAAAAAAAAABQAABwAAAAAAAFZQOCAuAAAANAEAnQEqBgAIAAAAJiWgAANwAP7wRd//xv76vKpB///q0P/+Wh//y0P27AAAAA==",
+    "base64",
+  );
+  function verify(bytes, mime) {
+    return verifyUploadedVariant(
+      { storage: { openRead: async () => new Response(bytes) } },
+      {
+        metadata: { id: "synthetic", version: "1" },
+        details: { mime, bytes: bytes.length, hash: hash(bytes) },
+      },
+      "original",
+    );
+  }
+  assert.equal((await verify(still, "image/png")).bytes, still.length);
+  await assert.rejects(verify(animatedPng, "image/png"), /still photograph/);
+  await assert.rejects(verify(animatedWebP, "image/webp"), /still photograph/);
+  const thin = Buffer.from(still);
+  thin.writeUInt32BE(2, 16);
+  await assert.rejects(verify(thin, "image/png"), /dimensions/);
+  const excessive = Buffer.from(still);
+  excessive.writeUInt32BE(8000, 16);
+  excessive.writeUInt32BE(6000, 20);
+  await assert.rejects(verify(excessive, "image/png"), /oversized/);
 });

@@ -13,6 +13,7 @@ import * as assets from "../../functions/api/owner/events/[eventId]/assets.js";
 import * as uploads from "../../functions/api/owner/events/[eventId]/uploads/[uploadId].js";
 import * as activity from "../../functions/api/owner/events/[eventId]/activity.js";
 import * as projects from "../../functions/api/owner/event-projects-v2.js";
+import * as syncDrive from "../../functions/api/admin/events/[id]/sync-drive.js";
 import * as storage from "../../functions/api/owner/events/[eventId]/storage.js";
 import * as collections from "../../functions/api/owner/events/[eventId]/collections.js";
 import * as collectionAssets from "../../functions/api/owner/events/[eventId]/collections/[collectionId]/assets.js";
@@ -46,6 +47,7 @@ export async function privateGalleryServer() {
     [/^\/api\/owner\/events$/, ownerEvents, []],
     [/^\/api\/owner\/event-projects-v2$/, projects, []],
     [/^\/api\/owner\/events\/([^/]+)\/storage$/, storage, ["eventId"]],
+    [/^\/api\/admin\/events\/([^/]+)\/sync-drive$/, syncDrive, ["id"]],
     [/^\/api\/owner\/events\/([^/]+)\/worker$/, worker, ["eventId"]],
     [/^\/api\/owner\/events\/([^/]+)\/analysis$/, analysis, ["eventId"]],
     [/^\/api\/owner\/events\/([^/]+)\/collections$/, collections, ["eventId"]],

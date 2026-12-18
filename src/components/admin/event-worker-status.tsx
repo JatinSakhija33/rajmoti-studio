@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { eventApi } from "@/lib/event-workspace-api";
+type FailedJob = {
+  id: string;
+  asset_id: string;
+  last_error: string | null;
+  attempts: number;
+  updated_at: string;
+};
 type Status = {
   mode: "quality-only";
   biometrics: false;
+  facePolicy?: { enabled: boolean; requests: number };
   worker: { connected: boolean; state: string; lastSeen: string | null };
   processing: { queued: number; running: number; done: number; failed: number };
+  failedJobs?: FailedJob[];
 };
 export function EventWorkerStatus({ eventId, archived }: { eventId: string; archived: boolean }) {
   const [status, setStatus] = useState<Status | null>(null),
@@ -35,15 +44,20 @@ export function EventWorkerStatus({ eventId, archived }: { eventId: string; arch
       clearInterval(timer);
     };
   }, [endpoint]);
-  async function act(action: "pair" | "revoke" | "retry") {
+  async function act(action: "pair" | "revoke" | "retry" | "face_policy") {
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      const result = await eventApi<{ queued?: number }>(endpoint, { action });
-      if (action === "pair") {
+      const result = await eventApi<{ queued?: number }>(
+        endpoint,
+        action === "face_policy" ? { action, enabled: !status?.facePolicy?.enabled } : { action },
+      );
+      if (action === "face_policy") {
+        setMessage("Consent settings saved.");
+      } else if (action === "pair") {
         const url = URL.createObjectURL(
             new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }),
           ),
@@ -81,16 +95,64 @@ export function EventWorkerStatus({ eventId, archived }: { eventId: string; arch
           : "Available when worker is connected"}
         . Biometric processing is disabled.
       </p>
-      {status && (
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {Object.entries(status.processing).map(([label, count]) => (
-            <div key={label} className="rounded-lg bg-stone-50 p-3">
-              <dt className="capitalize text-sm">{label}</dt>
-              <dd className="text-lg font-semibold">{count}</dd>
-            </div>
-          ))}
-        </dl>
+      {status?.facePolicy && (
+        <div className="space-y-1 text-sm">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={status.facePolicy.enabled}
+              disabled={busy || (archived && !status.facePolicy.enabled)}
+              onChange={() => void act("face_policy")}
+            />
+            Allow individual face-search consent for this event
+          </label>
+          <p>
+            Turning this off retires existing indexes. Model approval and individual consent are
+            still required.
+          </p>
+          <p>Face data removal requests for review: {status.facePolicy.requests}</p>
+        </div>
       )}
+      {status && (() => {
+        const totalJobs =
+          status.processing.queued +
+          status.processing.running +
+          status.processing.done +
+          status.processing.failed;
+        const pct = totalJobs > 0 ? Math.round((status.processing.done / totalJobs) * 100) : 0;
+        return (
+          <div className="space-y-2">
+            {totalJobs > 0 && (
+              <div role="status" className="space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span>Analysis progress</span>
+                  <span>
+                    {status.processing.done} / {totalJobs} ({pct}%)
+                  </span>
+                </div>
+                <progress className="w-full" max={totalJobs} value={status.processing.done} />
+              </div>
+            )}
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {Object.entries(status.processing).map(([label, count]) => (
+                <div key={label} className="rounded-lg bg-stone-50 p-3">
+                  <dt className="capitalize text-sm">{label}</dt>
+                  <dd className="text-lg font-semibold">{count}</dd>
+                </div>
+              ))}
+            </dl>
+            {Boolean(status.failedJobs?.length) && (
+              <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950">
+                {status.failedJobs!.map((job) => (
+                  <li key={job.id} className="truncate">
+                    Attempt {job.attempts}: {job.last_error || "Analysis failed"}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })()}
       {status?.worker.lastSeen && (
         <p className="text-xs">
           Last heartbeat · {new Date(status.worker.lastSeen).toLocaleString()}

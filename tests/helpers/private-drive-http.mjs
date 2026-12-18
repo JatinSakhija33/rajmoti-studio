@@ -27,12 +27,30 @@ export function privateDriveHttp(previous) {
           size: 0,
           trashed: false,
           permissions: [{ type: "user" }],
-          capabilities: { canAddChildren: true },
+          capabilities: { canAddChildren: true, canListChildren: true },
         };
         files.set(file.id, file);
         return Response.json({ id: file.id });
       }
-      const query = url.searchParams.get("q") || "",
+      const query = url.searchParams.get("q") || "";
+      if (url.searchParams.get("pageSize") === "1000") {
+        const folder = /^'([A-Za-z0-9_-]+)' in parents and trashed=false and mimeType contains 'image\/'$/.exec(query)?.[1];
+        if (!folder)
+          throw Error("Unexpected Drive sync query");
+        const contents = [...files.values()].filter(
+          (file) => file.mimeType.startsWith("image/") && file.parents?.includes(folder),
+        );
+        const limit = files.get(folder)?.testPageLength ?? contents.length;
+        const start = Number(url.searchParams.get("pageToken") || 0);
+        return Response.json({
+          ...(start + limit < contents.length ? { nextPageToken: String(start + limit) } : {}),
+          files: contents.slice(start, start + limit)
+            .map(({ id, name, mimeType, size, sha256Checksum, version }) => ({
+              id, name, mimeType, size: String(size), sha256Checksum, version,
+            })),
+        });
+      }
+      const
         name = /name='([^']+)'/.exec(query)?.[1];
       return Response.json({
         files: [...files.values()]

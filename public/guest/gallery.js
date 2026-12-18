@@ -8,6 +8,22 @@ const gallery = document.querySelector("#gallery");
 const photos = document.querySelector("#photos");
 const more = document.querySelector("#more");
 const eventCode = root.dataset.event;
+document.querySelector("#erase-face")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const feedback = document.querySelector("#erase-status");
+  button.disabled = true;
+  try {
+    const response = await api("/api/guest/face-data?event=" + encodeURIComponent(eventCode), {
+      method: "DELETE",
+    });
+    const receipt = await response.json();
+    if (!receipt.sessionResultsCleared) throw Error("Missing receipt");
+    feedback.textContent = "Session results cleared. The studio must review shared index removal.";
+  } catch {
+    feedback.textContent = "Request unconfirmed. Retry or contact the studio for removal.";
+    button.disabled = false;
+  }
+});
 let browserStorage;
 try {
   browserStorage = sessionStorage;

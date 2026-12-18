@@ -7,7 +7,8 @@ import { onRequest, searchPage } from "../functions/_middleware.js";
 
 const site = "https://rajmotistudio.in";
 const html = '<html><head><meta name="robots" content="noindex,nofollow"><title>Studio</title></head><body><div id="root"></div></body></html>';
-const pages = [content.home, ...content.pages, ...content.services, ...content.products];
+const pages = [content.home, ...content.pages, ...content.services, ...content.products,
+  ...(content.devotionalProducts || []), ...(content.featuredGiftProducts || [])];
 const request = (path, options) => new Request(new URL(path, site), options);
 const next = (body = html, contentType = "text/html") => new Response(body, { headers: { "Content-Type": contentType } });
 

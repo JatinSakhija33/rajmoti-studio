@@ -43,7 +43,7 @@ export async function verifyArchivePermit(
   const parts = typeof permit === "string" && permit.length < 160 ? permit.split(".") : [];
   const expires = Number(parts[0]),
     now = Math.floor(Date.now() / 1000);
-  if (parts.length !== 2 || !/^\d{10}$/.test(parts[0]) || expires < now || expires > now + 60)
+  if (parts.length !== 2 || !/^\d{10}$/.test(parts[0]) || expires <= now || expires > now + 60)
     throw deliveryError("Prepare this download again.", 403);
   const { hash, context } = await guestContext(request, env, catalogue);
   if (

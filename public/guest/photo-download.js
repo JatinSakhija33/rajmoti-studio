@@ -1,4 +1,5 @@
 export const PHOTO_CHUNK_BYTES = 512 * 1024;
+const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 const MIN_CHUNK_BYTES = 64 * 1024;
 let providerRetryUntil = 0;
 const failure = (message, status) => Object.assign(Error(message), status ? { status } : {});
@@ -40,12 +41,12 @@ export async function downloadPrivatePhoto(url, options = {}) {
     )
   )
     throw failure("Invalid photo endpoint.", 400);
-  const maxBytes = options.maxBytes ?? 20 * 1024 * 1024;
+  const maxBytes = options.maxBytes ?? MAX_PHOTO_BYTES;
   let total = options.expectedBytes ?? null;
   if (
     !Number.isSafeInteger(maxBytes) ||
     maxBytes < 1 ||
-    maxBytes > 20 * 1024 * 1024 ||
+    maxBytes > MAX_PHOTO_BYTES ||
     (total !== null && (!Number.isSafeInteger(total) || total < 1 || total > maxBytes))
   )
     throw failure("Use ordinary Download for this larger photograph.", 413);

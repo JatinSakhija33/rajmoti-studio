@@ -25,5 +25,25 @@
   Cache-Control: public, max-age=86400
 /products/stories/*
   Cache-Control: public, max-age=86400
+/products/temple-frames/*
+  Cache-Control: public, max-age=86400
+/products/collections/*
+  Cache-Control: public, max-age=86400
+/products/frame-sample-anniversary.jpg
+  Cache-Control: public, max-age=86400
+/products/frame-sample-baby.jpg
+  Cache-Control: public, max-age=86400
+/products/frame-sample-engagement.jpg
+  Cache-Control: public, max-age=86400
+/products/frame-sample-family.jpg
+  Cache-Control: public, max-age=86400
+/products/frame-sample-wedding.jpg
+  Cache-Control: public, max-age=86400
+/products/magazine-cover.jpg
+  Cache-Control: public, max-age=86400
+/products/mug-sample-couple.jpg
+  Cache-Control: public, max-age=86400
+/products/translight-sample.jpg
+  Cache-Control: public, max-age=86400
 /portfolio/*
   Cache-Control: public, max-age=31536000, immutable

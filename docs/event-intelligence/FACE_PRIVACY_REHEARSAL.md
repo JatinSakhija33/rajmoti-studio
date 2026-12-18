@@ -1,0 +1,13 @@
+# Face privacy rehearsal
+
+Biometric processing remains disabled. V1 needs none of this optional schema. Keep EVENT_FACE_PRIVACY_ENABLED, EVENT_FACE_INDEXING_ENABLED, EVENT_FACE_SEARCH_ENABLED and FACE_MODEL_COMMERCIAL_APPROVED off on the live site.
+
+In disposable staging, run the existing Genesis rehearsal schema after the event schema, then scripts/event-intelligence/face-privacy.sql once. Use synthetic vectors only. Enable EVENT_FACE_PRIVACY_ENABLED alone to expose the owner consent switch and guest withdrawal control. The event switch defaults off. It permits individual requests, grants no guest access and supplies no model approval. A search still requires explicit face-search-v1 consent on each request. Turning the switch off clears event search results and retires all indexes for the event.
+
+Guests use **Face search privacy → Delete my face data** while their invitation session remains active. The backend verifies the guest cookie and public event code, erases that session's search results and budget, and blocks new claims and late writes for that session. The admin sees the removal request count. Requests persist on guest_sessions.face_erasure_requested_at. The server does not persist the query vector. Requests outside an active session require studio assistance.
+
+Each binary index holds multiple vectors. Their common database shard records model_id and a frozen model_version from the approved model revision. Existing legacy shards retire at installation. Use a new model registry entry and new shard for a different model. A repeated registration cannot extend an existing expiry. Search excludes expired shards. When pg_cron is installed the hourly studio-face-retention task marks expired indexes retired and removes expired query results and obsolete budgets. The maximum index access period is 30 days and can be shorter with event expiry.
+
+**Physical erasure is a release blocker.** Current index rows identify photographs and carry no guest-to-subject mapping. The request therefore signals a studio review. A studio operator must verify who is requesting removal, handle all affected invitations, retire affected indexes and verify provider-side and backup erasure. Never delete a source photograph or assume that an entire shared index belongs to one guest. Keep all matching disabled until a reviewed system for subject-level consent, withdrawal, provider cleanup, model licensing, retention and accuracy has passed independent validation.
+
+Run the local contracts with `node --import ./tests/json-imports.mjs --test tests/face-privacy.test.mjs tests/genesis-search.test.mjs`.

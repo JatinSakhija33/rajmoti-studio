@@ -14,7 +14,7 @@ export async function onRequestGet({ request, env }) {
     if (env.EVENT_ENGINE_V2_ENABLED !== "true") return json({ enabled: false, events: [] });
     const catalogue = await ownerCatalogue(request, env);
     const events = await catalogue.request(
-      "event_projects?select=id,name,event_date,public_code,publication_state,access_version,version,original_connection_id,archive_folder_state,lifecycle,previous_lifecycle,customer_id,booking_id,created_at&order=created_at.desc,id.desc&limit=100",
+      "event_projects?select=id,name,event_date,public_code,publication_state,access_version,version,original_connection_id,drive_folder_id,archive_folder_state,lifecycle,previous_lifecycle,customer_id,booking_id,created_at&order=created_at.desc,id.desc&limit=100",
     );
     return json({ enabled: true, events });
   } catch (error) {
@@ -37,7 +37,8 @@ export async function onRequestPost({ request, env }) {
         p_due: project.due_on,
         p_notes: project.notes,
       });
-      return json({ ...event, publicUrl: "https://rajmotistudio.in/e/" + event.public_code }, 201);
+      const origin = (request?.url ? new URL(request.url).origin : env.VITE_PUBLIC_SITE_URL || "https://rajmotistudio.in").replace(/\/$/, "");
+      return json({ ...event, publicUrl: origin + "/e/" + event.public_code }, 201);
     }
     const id = uuid(body.eventId);
     if (body.action === "publish" || body.action === "invite") {

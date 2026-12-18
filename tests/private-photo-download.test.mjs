@@ -114,3 +114,14 @@ test("older complete responses remain bounded without merging versions", async (
     /size/i,
   );
 });
+
+test("25 MiB private originals stay within bounded ranges and reject excess size", async () => {
+  const size = 25 * 1024 * 1024;
+  const result = await downloadPrivatePhoto(url, { expectedBytes: size, fetcher: provider(size) });
+  assert.equal(result.blob.size, size);
+  assert.equal(result.requests, 50);
+  await assert.rejects(
+    downloadPrivatePhoto(url, { expectedBytes: size + 1, fetcher: provider(size + 1) }),
+    (error) => error.status === 413,
+  );
+});

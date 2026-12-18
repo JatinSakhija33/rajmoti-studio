@@ -14,14 +14,22 @@ export async function searchGuestFaces(
   body,
   { catalogue = new EventCatalogue(env), openStorage = storageForLocation } = {},
 ) {
-  if (env.EVENT_FACE_SEARCH_ENABLED !== "true" || env.FACE_MODEL_COMMERCIAL_APPROVED !== "true")
+  if (
+    env.EVENT_FACE_PRIVACY_ENABLED !== "true" ||
+    env.EVENT_FACE_SEARCH_ENABLED !== "true" ||
+    env.FACE_MODEL_COMMERCIAL_APPROVED !== "true"
+  )
     throw deliveryError("Face discovery awaits model approval and staging validation.", 503);
   if (body.consent !== true || body.consentVersion !== "face-search-v1")
     throw deliveryError("Explicit face-search consent is required.");
   const { hash, context } = await guestContext(request, env, catalogue);
   const project = (
-    await catalogue.request("event_projects?id=eq." + uuid(context.event_id) + "&select=tenant_id")
+    await catalogue.request(
+      "event_projects?id=eq." + uuid(context.event_id) + "&select=tenant_id,face_consent_enabled",
+    )
   )[0];
+  if (!project?.face_consent_enabled)
+    throw deliveryError("Face search is disabled for this event.", 403);
   if (!project?.tenant_id)
     throw deliveryError("This event has no validated photographer tenant.", 503);
   const tenant = (
@@ -74,6 +82,8 @@ export async function searchGuestFaces(
   const matches = new Map();
   for (const shard of shards) {
     // Reduced precision needs separate labelled accuracy evidence and model approval.
+    if (!shard.model_version || shard.model_version !== model.revision)
+      throw deliveryError("The index needs a reviewed model revision.", 503);
     if (shard.precision !== "float32")
       throw deliveryError("This index precision requires recognition accuracy approval.", 503);
     const storage = await openStorage(env, catalogue, {

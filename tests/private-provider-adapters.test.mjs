@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DriveStorage } from "../functions/_lib/providers/drive.js";
@@ -189,4 +190,49 @@ test("encrypted provider tokens are bound to their connection and R2 never silen
     ),
     (e) => e.status === 503,
   );
+});
+
+test("Workers SHA-256 stream matches portable readback and aborts incomplete data", async () => {
+  const chunks = [new Uint8Array(65536).fill(2), new Uint8Array(7).fill(1)];
+  const stream = () =>
+    new ReadableStream({
+      start(controller) {
+        for (const bytes of chunks) controller.enqueue(bytes);
+        controller.close();
+      },
+    });
+  const length = chunks[0].length + chunks[1].length;
+  const portable = await verifyReadback(stream(), length, { captureLimit: 3 });
+  let writes = 0,
+    aborts = 0;
+  crypto.DigestStream = class extends WritableStream {
+    constructor(algorithm) {
+      assert.equal(algorithm, "SHA-256");
+      const hash = createHash("sha256");
+      const digest = Promise.withResolvers();
+      super({
+        write(bytes) {
+          writes++;
+          hash.update(bytes);
+        },
+        close() {
+          digest.resolve(hash.digest());
+        },
+        abort() {
+          aborts++;
+          digest.reject(Error("Aborted"));
+        },
+      });
+      this.digest = digest.promise;
+    }
+  };
+  try {
+    assert.deepEqual(await verifyReadback(stream(), length, { captureLimit: 3 }), portable);
+    assert.equal(writes, 2);
+    await assert.rejects(verifyReadback(stream(), length + 1), /incomplete/);
+    await assert.rejects(verifyReadback(stream(), length - 1), /exceed/);
+    assert.equal(aborts, 2);
+  } finally {
+    delete crypto.DigestStream;
+  }
 });

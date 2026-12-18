@@ -9,6 +9,16 @@ import { validateMetrics, VISION_VERSION } from "./vision-quality.js";
 export const MEDIA_RECIPE = "genesis-media-v1";
 export const WORKER_PROTOCOL = "rajmoti-event-worker-v1";
 export const LEASE_SECONDS = 90;
+
+export async function ensureCloudWorkerSession(catalogue, eventId, secret) {
+  const id = uuid(eventId).toLowerCase();
+  const session = await catalogue.rpc("event_cloud_session_v1", {
+    p_event: id,
+    p_hash: await hashSecret("cloud:" + id + ":" + secret),
+  });
+  if (!session?.id) throw deliveryError("Cloud worker access unavailable or revoked", 403);
+  return session;
+}
 export async function ownerEvent(request, env, eventId) {
   const owner = await ownerCatalogue(request, env),
     id = uuid(eventId);

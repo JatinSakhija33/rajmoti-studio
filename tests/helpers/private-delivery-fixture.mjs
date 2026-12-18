@@ -35,7 +35,13 @@ export async function privateDeliveryFixture() {
         email_confirmed_at: bearer === "Bearer qa-admin" ? "2026-12-01T00:00:00Z" : null,
       });
     if (url.pathname === "/rest/v1/user_roles")
-      return Response.json(bearer === "Bearer qa-admin" ? [{ role: "admin" }] : []);
+      return Response.json(
+        bearer === "Bearer qa-admin"
+          ? [{ role: "admin" }]
+          : bearer === "Bearer synthetic-service-only"
+            ? [{ user_id: OWNER, role: "admin" }]
+            : [],
+      );
     if (url.pathname.startsWith("/rest/v1/rpc/")) {
       const name = url.pathname.split("/").at(-1);
       if (!/^[a-z0-9_]+$/.test(name)) throw Error("Unsafe fixture RPC name");
@@ -51,7 +57,7 @@ export async function privateDeliveryFixture() {
       });
       try {
         const values = keys.map((key) =>
-          args[key] && typeof args[key] === "object" && !Array.isArray(args[key])
+          args[key] && typeof args[key] === "object" && (!Array.isArray(args[key]) || key === "p_files")
             ? JSON.stringify(args[key])
             : args[key],
         );
@@ -77,6 +83,9 @@ export async function privateDeliveryFixture() {
       ![
         "event_projects",
         "event_media_assets",
+        "event_collections",
+        "event_collection_assets",
+        "event_processing_jobs",
         "event_delivery_audit",
         "storage_connections",
         "event_storage_objects",

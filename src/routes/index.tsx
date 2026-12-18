@@ -1,18 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { siteContentQuery } from "@/lib/queries";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, Heart, Check, MessageCircle } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Heart, Check } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { PhotographyChapters } from "@/components/photography-chapters";
 import { StudioMap } from "@/components/studio-map";
 import { HomePhotoCarousel } from "@/components/home-photo-carousel";
+import { HomePathGateway } from "@/components/home-path-gateway";
+import { HomeBestSellers } from "@/components/home-best-sellers";
+import { HomePortfolioMasonry } from "@/components/home-portfolio-masonry";
+import { HomeReviewsSummary } from "@/components/home-reviews-summary";
+import { HomeQuickInquiryBar } from "@/components/home-quick-bar";
 import { HomeGiftCollections } from "@/components/home-gift-collections";
 import { HomeGalleryMarquee } from "@/components/home-gallery-marquee";
 import { InstagramFeed, type InstagramCms } from "@/components/instagram-feed";
 import "@/features/editorial/home-gallery.css";
+import "@/features/editorial/storefront.css";
 import { useStyles } from "@/features/catalogue/store";
-import { directionsLink, SITE, whatsappLink } from "@/lib/site";
+import { directionsLink, SITE } from "@/lib/site";
 import { searchPageHead, localBusinessJsonLd } from "@/lib/seo";
 import searchPages from "@/lib/search-pages.json";
 export const Route = createFileRoute("/")({
@@ -52,33 +58,37 @@ function Home() {
   const [styles, setStyles] = useStyles();
   const saved = styles.some((s) => s.id === "demo-family-story");
   return (
-    <div className="editorial">
+    <div className="editorial home-with-quickbar">
       <SiteNav />
       <main>
         <HomePhotoCarousel content={content.hero}>
-          <p className="ed-kicker">{heroText("eyebrow") || "Jetpur, Gujarat · Since 1982"}</p>
+          <p className="ed-kicker">{heroText("eyebrow") || "Trusted Since 1982 · Jetpur & Junagadh"}</p>
           <h1>
-            {heroText("heading") || "Photo studio"}
+            {heroText("heading") || "Photography, Films"}
             <br />
-            <em>{heroText("heading_italic") || "in Jetpur."}</em>
+            <em>{heroText("heading_italic") || "& Custom Frames."}</em>
           </h1>
           <p className="ed-copy">
-            {heroText("description") || "Baby, maternity, family and wedding photography in Jetpur, plus passport photos, old photo restoration and personalised gifts."}
+            {heroText("description") || "Weddings, maternity, baby & commercial shoots in Jetpur and Junagadh — plus Devotional God Frames, Memorial Tributes & Personalized Gifts starting at ₹399 with Pan-India shipping."}
           </p>
           <div className="ed-actions">
             <a href={heroLink("cta_primary_href", "/portfolios")} className="ed-button">
-              {heroText("cta_primary_label") || "View photography"} <ArrowRight size={17} />
+              {heroText("cta_primary_label") || "Photography & Films"} <ArrowRight size={17} />
             </a>
-            <a href={heroLink("cta_secondary_href", "/gifts")} className="ed-text-button">
-              {heroText("cta_secondary_label") || "Shop photo gifts"} <ArrowUpRight size={16} />
+            <a href={heroLink("cta_secondary_href", "/products")} className="ed-text-button">
+              {heroText("cta_secondary_label") || "Devotional & Gift Store (₹399+)"} <ArrowUpRight size={16} />
             </a>
           </div>
         </HomePhotoCarousel>
+        <HomePathGateway />
         <div className="ed-wrap heritage-line">
-          <span>Photographing generations since 1982</span>
-          <span>Personal guidance, from session to print</span>
-          <span>A studio in the heart of Jetpur</span>
+          <span>Trusted Since 1982 · Jetpur &amp; Junagadh</span>
+          <span>4.8★ Google Rated Studio Experience</span>
+          <span>Pan-India Bubble-Box Gift Shipping</span>
         </div>
+        <HomeBestSellers />
+        <HomePortfolioMasonry />
+        <HomeReviewsSummary />
         <HomeGiftCollections />
         <PhotographyChapters showCollectionsLink />
         <section className="ed-wrap ed-section">
@@ -200,8 +210,8 @@ function Home() {
               Frames, albums, acrylic keepsakes and thoughtful gifts. Explore 18 product families,
               right down to the size and finish.
             </p>
-            <Link to="/gifts" className="ed-button">
-              Discover photo gifts <ArrowRight size={16} />
+            <Link to="/products" className="ed-button">
+              Explore the gift store <ArrowRight size={16} />
             </Link>
           </div>
           <figure>
@@ -243,7 +253,8 @@ function Home() {
           <StudioMap />
         </section>
       </main>
-      <SiteFooter />
+        <SiteFooter />
+      <HomeQuickInquiryBar />
     </div>
   );
 }

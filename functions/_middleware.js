@@ -1,7 +1,10 @@
 import content from "../src/lib/search-pages.json";
 
 const site = "https://rajmotistudio.in";
-const pages = [content.home, ...content.pages, ...content.services, ...content.products];
+const devotionalProducts = content.devotionalProducts || [];
+const featuredGiftProducts = content.featuredGiftProducts || [];
+const pages = [content.home, ...content.pages, ...content.services, ...content.products,
+  ...devotionalProducts, ...featuredGiftProducts];
 const byPath = new Map(pages.map((page) => [page.path, page]));
 const indexPolicy = "index,follow,max-image-preview:large";
 const noIndexPolicy = "noindex, nofollow";
@@ -18,9 +21,13 @@ function relatedPages(page) {
   if (page.path === "/gifts") return [...content.products, byPath.get("/returns-and-refunds"), byPath.get("/contact")];
   if (page.path.startsWith("/gifts/")) return [byPath.get("/gifts"), byPath.get("/returns-and-refunds"), byPath.get("/contact")];
   if (page.path === "/returns-and-refunds") return [byPath.get("/contact"), byPath.get("/gifts")];
+  if (page.path === "/products") return [...devotionalProducts, ...featuredGiftProducts.slice(0, 4), byPath.get("/returns-and-refunds"), byPath.get("/contact")].filter(Boolean);
+  if (page.path.startsWith("/products/")) return [byPath.get("/products"),
+    ...devotionalProducts.filter((item) => item.path !== page.path),
+    ...content.products.filter((item) => item.path !== page.path).slice(0, 2), byPath.get("/returns-and-refunds"), byPath.get("/contact")].filter(Boolean);
   if (page.path.startsWith("/studio-services/")) return [content.home, byPath.get("/contact")];
   return [byPath.get("/portfolios"), ...content.pages.filter((item) => item.path.startsWith("/portfolios/")),
-    ...content.services, byPath.get("/gifts"), byPath.get("/contact")].filter((item) => item.path !== page.path);
+    ...content.services, byPath.get("/gifts"), byPath.get("/products"), byPath.get("/contact")].filter((item) => item.path !== page.path);
 }
 
 function fallback(page) {
@@ -45,6 +52,24 @@ function structuredData(page) {
       sameAs: ["https://www.instagram.com/rajmoti_studio/"],
     };
   }
+  if (page.path.startsWith("/products/")) {
+    const product = {
+      "@context": "https://schema.org", "@type": "Product", name: page.heading, description: page.description,
+      url: site + page.path, brand: { "@type": "Brand", name: "Rajmoti Studio" },
+      image: [site + (page.image || content.home.image)],
+    };
+    if (page.sku) product.sku = page.sku;
+    if (page.category) product.category = page.category;
+    if (page.priceLow && page.priceHigh) {
+      product.offers = {
+        "@type": "AggregateOffer", url: site + page.path, priceCurrency: "INR",
+        lowPrice: String(page.priceLow), highPrice: String(page.priceHigh),
+        offerCount: String(page.offerCount || 1), availability: "https://schema.org/InStock",
+        seller: { "@type": "Organization", name: "Rajmoti Studio" },
+      };
+    }
+    return product;
+  }
   if (page.question || page.path.startsWith("/portfolios/")) {
     return {
       "@context": "https://schema.org", "@type": "Service", name: page.heading, description: page.description,
@@ -57,7 +82,16 @@ function structuredData(page) {
 
 export async function onRequest(context) {
   const { request } = context;
-  const original = await context.next();
+  const route = new URL(request.url).pathname.match(/^\/api\/(guest|studio|owner)(?:\/|$)/)?.[1];
+  let original;
+  try {
+    original = await context.next();
+  } catch (error) {
+    if (route) console.error("studio_api_exception", route);
+    throw error;
+  }
+  if (route && (original.status >= 500 || original.status === 429))
+    console.error("studio_api_error", route, original.status);
   const headers = new Headers(original.headers);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
