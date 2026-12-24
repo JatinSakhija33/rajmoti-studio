@@ -139,7 +139,11 @@ export function safeMediaResult(value) {
   fields(value.modelVersions, ["quality", "decoder", "pretrainedModels"]);
   if (
     value.modelVersions.quality !== VISION_VERSION ||
-    !/^Pillow-[0-9.]{3,20}$/.test(value.modelVersions.decoder) ||
+    typeof value.modelVersions.decoder !== "string" ||
+    // Preserve stable worker compatibility. Accept only the exact approved upstream
+    // security-fix prerelease, not arbitrary development builds or suffixes.
+    (!/^Pillow-[0-9.]{3,20}$/.test(value.modelVersions.decoder) &&
+      value.modelVersions.decoder !== "Pillow-13.1.0.dev0") ||
     !Array.isArray(value.modelVersions.pretrainedModels) ||
     value.modelVersions.pretrainedModels.length !== 0
   )
