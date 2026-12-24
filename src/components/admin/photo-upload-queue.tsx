@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CloudUpload, FolderOpen, ImagePlus, X, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { optimizeAndUpload, removeStoragePaths, validatePhoto } from "@/lib/images";
+import { formatBytes, optimizeAndUpload, removeStoragePaths, validatePhoto } from "@/lib/images";
 import { framingTag, suggestPhotoMetadata, suggestPhotoSubcategory } from "@/lib/photo-suggestions";
 import { adminCategoriesQuery } from "@/lib/queries";
 import type { Database } from "@/integrations/supabase/types";
@@ -13,6 +13,8 @@ type Optimized = Awaited<ReturnType<typeof optimizeAndUpload>>;
 type Entry = {
   id: string;
   file: File | null;
+  sourceBytes: number;
+  webpBytes?: number;
   name: string;
   preview: string;
   key: string;
@@ -93,7 +95,7 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
         message = error instanceof Error ? error.message : "This file could not be selected";
       }
       next.push({
-        id: crypto.randomUUID(), file: message ? null : file, name: file.name, preview, key, categoryId: suggestion.categoryId,
+        id: crypto.randomUUID(), file: message ? null : file, sourceBytes: file.size, name: file.name, preview, key, categoryId: suggestion.categoryId,
         suggestedLabel: suggestion.categoryLabel, suggestedText: suggestion.text,
         subcategoryId: null, tags: suggestion.tags, state: message ? "invalid" : "queued", message,
       });
@@ -126,14 +128,14 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
     set(current.current.filter((entry) => entry.id !== id));
   }
 
-  function status(id: string, state: PhotoState, message = "", published?: boolean) {
+  function status(id: string, state: PhotoState, message = "", published?: boolean, webpBytes?: number) {
     if (activeUser.current) {
       set(current.current.map((item) => {
         if (item.id !== id) return item;
         if (state !== "saved") return { ...item, state, message, published };
         URL.revokeObjectURL(item.preview);
         urls.current.delete(item.preview);
-        return { ...item, state, message, published, file: null, preview: "" };
+        return { ...item, state, message, published, webpBytes, file: null, preview: "" };
       }));
     }
   }
@@ -157,7 +159,7 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
             if (existing.error) throw existing.error;
             if (existing.data) {
               uploaded.current.delete(item.id);
-              status(item.id, "saved", "", !existing.data.hidden);
+              status(item.id, "saved", "", !existing.data.hidden, previous.photo.bytes);
               continue;
             }
           }
@@ -198,7 +200,7 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
           const { error } = await supabase.from("images").insert(row);
           if (error) throw error;
           uploaded.current.delete(item.id);
-          status(item.id, "saved", "", publish);
+          status(item.id, "saved", "", publish, photo.bytes);
         } catch (error) {
           const message = typeof error === "object" && error && "message" in error
             ? String(error.message) : "The photo could not be saved";
@@ -303,7 +305,7 @@ export function PhotoUploadPanel() {
       }} className={`mt-4 rounded-xl border border-dashed px-4 py-6 text-center text-sm ${dragging ? "border-[#52775b] bg-[#e4eee3]" : "border-[#c2c9b8] bg-[#f6f7f1]"} ${busy ? "opacity-60" : ""}`}>
         <CloudUpload aria-hidden className="mx-auto mb-2 size-7 text-[#49634e]" />
         <p className="font-semibold text-[#344b3d]">{busy ? "Upload in progress" : "Drop photos here or choose files"}</p>
-        <p className="mt-1 text-xs text-muted-foreground">JPG, PNG or WebP · Up to 25 MB each · Optimized web copies generated on your device.</p>
+        <p className="mt-1 text-xs text-muted-foreground">JPG, PNG or WebP · Up to 25 MB each · Automatically converted to WebP on your device; no camera originals uploaded.</p>
         {!busy && <button className="studio-secondary mt-3" type="button" onClick={() => fileInput.current?.click()}>Browse files</button>}
       </div>
       {categories.isError && <p role="alert" className="mt-3 text-sm text-destructive">Categories couldn’t load. <button className="underline" onClick={() => void categories.refetch()}>Try again</button></p>}
@@ -343,6 +345,7 @@ export function PhotoUploadPanel() {
                   {item.message && ` · ${uploadHint(item.message)}`}
                   {item.state === "queued" && item.suggestedLabel && ` · Suggested ${item.suggestedLabel}`}
                 </p>
+                <p className="mt-1 text-xs text-muted-foreground">{formatBytes(item.sourceBytes)} source{item.webpBytes !== undefined && ` → ${formatBytes(item.webpBytes)} total across 4 WebP copies`}</p>
               </div>
               {isEditable(item) && <div className="flex flex-wrap gap-2">
                 <select className="studio-field" aria-label={`Category for ${item.name}`} disabled={busy} value={item.categoryId}

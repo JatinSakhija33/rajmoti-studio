@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 function pipeline(options={}){
  const uploaded=[],removed=[];let n=0;
- const bucket={upload:async(path,_blob,config)=>{assert.equal(config.upsert,false);n++;if(options.failUpload===n)return {error:new Error('upload interrupted')};uploaded.push(path);return {error:null}},createSignedUrl:async(path)=>options.failSigning?{error:new Error('signing failed')}:{data:{signedUrl:'https://example.invalid/'+path},error:null},list:async()=>({data:options.missing?[]:uploaded.map(path=>({name:path.split('/').pop()})),error:null}),remove:async(paths)=>{removed.push(...paths);return {error:null}}};
+ const bucket={upload:async(path,_blob,config)=>{assert.equal(config.upsert,false);assert.equal(config.contentType,'image/webp');assert.match(path,/\.webp$/);n++;if(options.failUpload===n)return {error:new Error('upload interrupted')};uploaded.push(path);return {error:null}},createSignedUrl:async(path)=>options.failSigning?{error:new Error('signing failed')}:{data:{signedUrl:'https://example.invalid/'+path},error:null},list:async()=>({data:options.missing?[]:uploaded.map(path=>({name:path.split('/').pop()})),error:null}),remove:async(paths)=>{removed.push(...paths);return {error:null}}};
  const exports={};const source=ts.transpileModule(fs.readFileSync('src/lib/images.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  vm.runInNewContext(source,{exports,require:()=>({supabase:{storage:{from:()=>bucket}}}),Blob,console,...options.canvas});return {api:exports,uploaded,removed};
 }
@@ -44,9 +44,21 @@ test('large source uploads enforce the two browsing budgets and retain full-scre
   assert.ok(thumbnail.blob.size <= 50 * 1024);
   assert.ok(medium.blob.size <= 100 * 1024);
   assert.ok(medium.width < 800, 'detailed photos can resize again to meet the budget');
+  assert.equal(large.blob.type, "image/webp");
+  assert.equal(original.blob.type, "image/webp");
+  assert.equal(large.blob.size, Math.ceil(large.width * large.height * 0.90));
+  assert.equal(original.blob.size, Math.ceil(original.width * original.height * 0.92));
   assert.equal(large.width, 1600);
   assert.equal(original.width, 2560);
   assert.equal(original.blob.type, 'image/webp');
   assert.equal(source.size, 8 * 1024 * 1024);
   assert.equal(closed, true);
+});
+
+
+test('screen-copy WebP quality floors protect large previews and gallery encodes', () => {
+  const {api} = pipeline();
+  assert.equal(api.WEBP_QUALITY.large, 0.90);
+  assert.equal(api.WEBP_QUALITY.original, 0.92);
+  assert.ok(api.WEBP_QUALITY.medium >= 0.80);
 });

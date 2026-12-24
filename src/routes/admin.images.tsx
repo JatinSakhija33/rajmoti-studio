@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { adminCategoriesQuery, allImagesQuery } from "@/lib/queries";
 import { variantUrl } from "@/lib/images";
 import { PhotoUploadPanel } from "@/components/admin/photo-upload-queue";
+import { WebpOptimizer } from "@/components/admin/webp-optimizer";
 import { publishedPhotoLibraryQuery } from "@/lib/published-portfolio";
 
 export const Route = createFileRoute("/admin/images")({
@@ -156,6 +157,7 @@ function AdminImages() {
         <div><strong>{managed.data?.filter(photo => photo.hidden).length ?? "—"}</strong><span>Managed drafts</span></div>
       </div>
       <PhotoUploadPanel />
+      <WebpOptimizer />
 
       <div className="mb-4 flex flex-wrap gap-2" aria-label="Photo source">
         {([["all", "All photos"], ["managed", "Managed uploads"], ["bundled", "Website archive"]] as const).map(([id, label]) => (
