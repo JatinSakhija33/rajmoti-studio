@@ -38,6 +38,8 @@ PYREPORT
     npm_status=0
     osv_status=0
     trivy_status=0
+    source_status=0
+    python3 scripts/security/check-pillow-source.py || source_status=$?
     npm audit --audit-level=high --json > "$report_dir/npm-audit.json" || npm_status=$?
     "$tool_dir/bin/osv-scanner" scan source -r --format json . > "$report_dir/osv.json" || osv_status=$?
     "$tool_dir/bin/trivy" fs --scanners vuln,secret,misconfig --skip-dirs node_modules,dist,.git,.security-tools,security-results --severity HIGH,CRITICAL --exit-code 1 --format json --output "$report_dir/trivy.json" . || trivy_status=$?
@@ -72,7 +74,7 @@ for result in read("trivy.json").get("Results", []):
     for finding in result.get("Misconfigurations") or []:
         print(json.dumps({"scanner": "trivy", "target": result.get("Target"), "id": finding.get("ID")}))
 PYREPORT
-    if (( npm_status != 0 || osv_status != 0 || trivy_status != 0 )); then
+    if (( npm_status != 0 || osv_status != 0 || trivy_status != 0 || source_status != 0 )); then
       exit 1
     fi
     ;;

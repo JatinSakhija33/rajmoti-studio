@@ -18,9 +18,11 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
-  page.on("response", async (response) => {
-    if (response.url().startsWith(base + "/api/") && response.status() >= 400)
-      console.log(response.url(), response.status(), await response.text());
+  page.on("response", (response) => {
+    if (response.url().startsWith(base + "/api/") && response.status() >= 400) {
+      // Diagnostic-only metadata; response bodies may disappear during OAuth navigation.
+      console.log(new URL(response.url()).pathname, response.status());
+    }
   });
   await page.route("https://qa-auth.invalid/**", async (route) => {
     const url = new URL(route.request().url());
