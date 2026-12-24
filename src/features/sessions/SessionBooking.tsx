@@ -92,7 +92,7 @@ function BookingForm({ item, gown, onReceipt }: {
 
   return (
     <form className="session-booking-grid" onSubmit={submit}>
-      <p><strong>{formatPrice(total)}</strong>{gown ? " · Includes designer gown rental" : ""}</p>
+      <p><strong>{formatPrice(total)}</strong>{gown ? " · Includes designer gown rental" : item.gownPrice ? " · Gown charges extra" : ""}</p>
       <label>Preferred date<input type="date" min={today} required value={date} onChange={(event) => {
         setSlot(""); setAvailabilityError(""); setDate(event.target.value);
       }} /></label>

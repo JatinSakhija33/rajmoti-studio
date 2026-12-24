@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { packagesQuery, adminCategoriesQuery } from "@/lib/queries";
 import { formatPrice } from "@/lib/site";
+import liveCatalogue from "@/lib/session-packages.json";
 
 export const Route = createFileRoute("/admin/packages")({
   component: AdminPackages,
@@ -62,6 +63,11 @@ function AdminPackages() {
         </button>
       </header>
 
+      <section className="studio-panel mb-6">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-semibold">Public booking catalogue</h2><p className="mt-1 text-sm text-muted-foreground">These are the current website booking rates, shared with the booking server. The separate database collections below do not change these rates.</p></div><Link to="/packages" className="studio-secondary">View public packages</Link></div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{liveCatalogue.map(item => <article key={item.id} className="rounded-xl border border-onyx/10 bg-[#fbfaf6] p-4"><h3 className="text-sm font-semibold">{item.name}</h3><strong className="mt-2 block text-xl text-[#344b3d]">{formatPrice(item.price)}</strong>{item.gownPrice && <p className="text-xs text-muted-foreground">Gown charges extra · +{formatPrice(item.gownPrice)}</p>}<ul className="mt-3 space-y-1 text-xs text-muted-foreground">{item.features.map(feature => <li key={feature}>· {feature}</li>)}</ul></article>)}</div>
+      </section>
+      <h2 className="mb-3 text-xl font-semibold">Database collections</h2>
       <div className="space-y-4">
         {packages.map((p: any) => (
           <div key={p.id} className="bg-white border border-onyx/10 p-6">

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CloudUpload, FolderOpen, ImagePlus, X } from "lucide-react";
+import { CloudUpload, FolderOpen, ImagePlus, X, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { optimizeAndUpload, removeStoragePaths, validatePhoto } from "@/lib/images";
@@ -234,6 +234,13 @@ async function subcategoriesFor(categoryId: string) {
   return data ?? [];
 }
 
+function uploadHint(message: string) {
+  if (/bucket not found/i.test(message)) return "Gallery storage is not configured. Ask the studio owner to check the gallery bucket in Supabase, then retry.";
+  if (/row.level security|not authorized|permission denied|403|unauthorized/i.test(message)) return "Check that your studio owner session is signed in and the gallery policies are enabled, then retry.";
+  if (/network|fetch|timeout/i.test(message)) return "Check your internet connection, then retry. You do not need to select the same file again.";
+  return message;
+}
+
 const STATUS: Record<PhotoState, string> = {
   queued: "Ready to review", preparing: "Preparing web copies", saving: "Saving to gallery",
   saved: "Saved", failed: "Needs retry", invalid: "Unsupported file",
@@ -246,7 +253,8 @@ export function PhotoUploadPanel() {
   const [batch, setCategory] = useState("");
   const [subcategory, setSubcategory] = useState<string | null>(null);
   const [approved, setApproved] = useState(false);
-  const [folderSupported] = useState(() => "webkitdirectory" in document.createElement("input"));
+  const [folderSupported] = useState(() => typeof document !== "undefined" && "webkitdirectory" in document.createElement("input"));
+  const [dragging, setDragging] = useState(false);
   const subcategories = useQuery({
     queryKey: ["photo-upload-subcategories", batch],
     queryFn: () => subcategoriesFor(batch),
@@ -260,13 +268,15 @@ export function PhotoUploadPanel() {
   const failed = items.filter((item) => item.state === "failed").length;
   const invalid = items.filter((item) => item.state === "invalid").length;
   const retrying = ready.length > 0 && ready.every((item) => item.state === "failed");
+  const preparing = items.filter(item => item.state === "preparing" || item.state === "saving").length;
+  const finished = saved + failed + invalid;
 
   return (
-    <section className="studio-panel mb-6" id="photo-upload" aria-labelledby="upload-title">
+    <section className="studio-panel mb-6 studio-upload-panel" id="photo-upload" aria-labelledby="upload-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 id="upload-title" className="text-xl font-semibold">Add gallery photos</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Suggestions use filenames, folder names and photo shape on this device.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Select photographs, review their category and save drafts. Publish only images approved for public use.</p>
         </div>
         <div className="flex gap-2">
           <button className="studio-secondary" type="button" disabled={busy || categories.isPending} onClick={() => folderInput.current?.click()} hidden={!folderSupported}><FolderOpen className="size-4" /> Add folder</button>
@@ -285,13 +295,17 @@ export function PhotoUploadPanel() {
           event.currentTarget.value = "";
           setApproved(false);
         }} />
-      {!items.length && <div onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
-        event.preventDefault();
+      <div onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => {
+        event.preventDefault(); setDragging(false);
+        if (busy) return;
         add(event.dataTransfer.files);
         setApproved(false);
-      }} className="mt-4 rounded-xl border border-dashed border-onyx/20 bg-onyx/[0.02] px-4 py-7 text-center text-sm text-muted-foreground">
-        <CloudUpload aria-hidden className="mx-auto mb-2 size-6" /> Drop JPG, PNG or WebP files here. Up to 25 MB per photo.
-      </div>}
+      }} className={`mt-4 rounded-xl border border-dashed px-4 py-6 text-center text-sm ${dragging ? "border-[#52775b] bg-[#e4eee3]" : "border-[#c2c9b8] bg-[#f6f7f1]"} ${busy ? "opacity-60" : ""}`}>
+        <CloudUpload aria-hidden className="mx-auto mb-2 size-7 text-[#49634e]" />
+        <p className="font-semibold text-[#344b3d]">{busy ? "Upload in progress" : "Drop photos here or choose files"}</p>
+        <p className="mt-1 text-xs text-muted-foreground">JPG, PNG or WebP · Up to 25 MB each · Optimized web copies generated on your device.</p>
+        {!busy && <button className="studio-secondary mt-3" type="button" onClick={() => fileInput.current?.click()}>Browse files</button>}
+      </div>
       {categories.isError && <p role="alert" className="mt-3 text-sm text-destructive">Categories couldn’t load. <button className="underline" onClick={() => void categories.refetch()}>Try again</button></p>}
       {pending.length > 1 && <div className="mt-5 flex flex-wrap items-end gap-2">
         <label className="grid gap-1 text-xs font-medium">Batch category
@@ -310,16 +324,23 @@ export function PhotoUploadPanel() {
         <button type="button" className="studio-secondary" disabled={!batch || busy} onClick={() => setBatch(batch, subcategory)}>Apply to pending photos</button>
       </div>}
       {items.length > 0 && <>
-        <p className="my-3 text-sm text-muted-foreground" role="status">{saved} saved · {failed} need retry · {pending.length - ready.length} need a category{invalid ? ` · ${invalid} unsupported` : ""}</p>
+        <div className="studio-upload-stats">
+          <div><strong>{items.length}</strong><span>In queue</span></div><div><strong>{saved}</strong><span>Saved</span></div><div><strong>{failed}</strong><span>Need retry</span></div><div><strong>{pending.length - ready.length}</strong><span>Need category</span></div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground" role="status">{saved} saved · {failed} need retry · {pending.length - ready.length} need a category{preparing ? ` · ${preparing} processing` : ""}{invalid ? ` · ${invalid} unsupported` : ""}</p>
+          {!busy && saved > 0 && <button type="button" className="studio-secondary" onClick={() => items.filter(item => item.state === "saved").forEach(item => discard(item.id))}>Clear saved from queue</button>}
+        </div>
+        <progress className="studio-upload-progress" value={finished} max={items.length} aria-label="Files processed" />
         <ul className="max-h-[32rem] divide-y divide-onyx/10 overflow-auto rounded-xl border border-onyx/10">
           {items.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center gap-3 p-3">
               {item.preview && <img className="size-12 rounded-md object-cover" src={item.preview} alt="" loading="lazy" />}
               <div className="min-w-0 basis-32 flex-1">
-                <p className="truncate text-sm font-medium" title={item.name}>{item.name}</p>
+                <p className="flex items-center gap-1.5 text-sm font-medium" title={item.name}>{item.state === "saved" ? <CheckCircle2 className="size-4 shrink-0 text-green-700" aria-hidden /> : item.state === "failed" || item.state === "invalid" ? <AlertCircle className="size-4 shrink-0 text-destructive" aria-hidden /> : null}<span className="truncate">{item.name}</span></p>
                 <p className={`text-xs ${item.message ? "text-destructive" : "text-muted-foreground"}`}>
                   {item.published ? "Published" : item.state === "saved" ? "Saved as draft" : STATUS[item.state]}
-                  {item.message && ` · ${item.message}`}
+                  {item.message && ` · ${uploadHint(item.message)}`}
                   {item.state === "queued" && item.suggestedLabel && ` · Suggested ${item.suggestedLabel}`}
                 </p>
               </div>

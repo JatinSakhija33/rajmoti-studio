@@ -76,7 +76,7 @@ test("price guide is a real HTML table driven by the approved session-packages.j
     ],
     [800, 2500, 6500, 10500],
   );
-  assert.deepEqual([prices["maternity-studio"], prices["maternity-outdoor"]], [3500, 6500]);
+  assert.deepEqual([prices["maternity-studio"], prices["maternity-outdoor"]], [4000, 6500]);
   assert.match(answers, /NEWBORN_YEAR/, "the newborn first-year plan is quoted on the homepage");
 });
 

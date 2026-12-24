@@ -1,8 +1,72 @@
 [
-  {"id":"baby-one-theme","name":"Baby · One Theme","category":"baby","price":800,"photo":"dac390d7fe8c318b8b42","features":["One themed baby photography session"]},
-  {"id":"baby-three-themes","name":"Baby · Three Themes","category":"baby","price":2500,"photo":"f539e908d6b8d45de2e1","features":["Three themes","Five edited digital photographs","All photographs taken during the session","Complimentary 8×12 album with five printed photographs"],"album":"mahir"},
-  {"id":"baby-outdoor","name":"Baby · Outdoor & Reel","category":"baby","price":6500,"features":["Outdoor baby photography session","Cinematic reel"]},
-  {"id":"newborn-first-year","name":"Newborn · First Year","category":"baby","price":10500,"photo":"65f7241adf402c114b90","features":["One themed shoot every month for 12 months","One complimentary family shoot with Mum and Dad","Complimentary handy photobook"],"album":"jeeva"},
-  {"id":"maternity-studio","name":"Maternity · Studio","category":"maternity","price":3500,"photo":"985da6394e166b385fb5","features":["Studio maternity session","7–8 edited photographs"],"gownPrice":500},
-  {"id":"maternity-outdoor","name":"Maternity · Outdoor","category":"maternity","price":6500,"photo":"198fba06955028a04643","features":["Outdoor maternity session"],"gownPrice":500}
+  {
+    "id": "baby-one-theme",
+    "name": "Baby · One Theme",
+    "category": "baby",
+    "price": 800,
+    "photo": "dac390d7fe8c318b8b42",
+    "features": [
+      "One themed baby photography session"
+    ]
+  },
+  {
+    "id": "baby-three-themes",
+    "name": "Baby · Three Themes",
+    "category": "baby",
+    "price": 2500,
+    "photo": "f539e908d6b8d45de2e1",
+    "features": [
+      "Three themes",
+      "Five edited digital photographs",
+      "All photographs taken during the session",
+      "Complimentary 8×12 album with five printed photographs"
+    ],
+    "album": "mahir"
+  },
+  {
+    "id": "baby-outdoor",
+    "name": "Baby · Outdoor & Reel",
+    "category": "baby",
+    "price": 6500,
+    "features": [
+      "Outdoor baby photography session",
+      "Cinematic reel"
+    ]
+  },
+  {
+    "id": "newborn-first-year",
+    "name": "Newborn · First Year",
+    "category": "baby",
+    "price": 10500,
+    "photo": "65f7241adf402c114b90",
+    "features": [
+      "One themed shoot every month for 12 months",
+      "One complimentary family shoot with Mum and Dad",
+      "Complimentary handy photobook"
+    ],
+    "album": "jeeva"
+  },
+  {
+    "id": "maternity-studio",
+    "name": "Maternity · Studio",
+    "category": "maternity",
+    "price": 4000,
+    "photo": "985da6394e166b385fb5",
+    "features": [
+      "Studio maternity session",
+      "7–8 edited photographs"
+    ],
+    "gownPrice": 500
+  },
+  {
+    "id": "maternity-outdoor",
+    "name": "Maternity · Outdoor",
+    "category": "maternity",
+    "price": 6500,
+    "photo": "198fba06955028a04643",
+    "features": [
+      "Outdoor maternity session"
+    ],
+    "gownPrice": 500
+  }
 ]

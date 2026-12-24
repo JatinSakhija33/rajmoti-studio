@@ -89,3 +89,15 @@
 @media (prefers-reduced-motion: reduce) {
   .studio-shell *, .studio-command * { scroll-behavior: auto !important; transition: none !important; }
 }
+
+.studio-media-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; }
+.studio-upload-panel { border-color:#ced5c5; }
+.studio-upload-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.65rem; margin-top:1rem; }
+.studio-upload-stats > div { min-width:0; display:grid; gap:.15rem; padding:.75rem .9rem; border:1px solid #e1e1d7; border-radius:.7rem; background:#fffefa; }
+.studio-upload-stats strong { font-size:1.4rem; line-height:1.1; color:#344b3d; font-variant-numeric:tabular-nums; }
+.studio-upload-stats span { font-size:.7rem; color:#6e6d62; }
+.studio-upload-progress { display:block; width:100%; height:7px; margin:.65rem 0 .85rem; accent-color:#52775b; border:0; border-radius:999px; overflow:hidden; }
+.studio-upload-progress::-webkit-progress-bar { background:#e2e6dc; }
+.studio-upload-progress::-webkit-progress-value { background:#52775b; transition:width .25s ease; }
+@media (max-width:640px) { .studio-upload-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .studio-upload-stats > div { padding:.65rem; } }
+@media (prefers-reduced-motion:reduce) { .studio-upload-progress::-webkit-progress-value { transition:none; } }

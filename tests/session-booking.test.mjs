@@ -9,7 +9,8 @@ test("studio rates are authoritative and Jetpur availability excludes closed and
   assert.equal(sessionPrice("baby-three-themes", false).total, 2500);
   assert.equal(sessionPrice("baby-outdoor", false).total, 6500);
   assert.equal(sessionPrice("newborn-first-year", false).total, 10500);
-  assert.equal(sessionPrice("maternity-studio", true).total, 4000);
+  assert.equal(sessionPrice("maternity-studio", false).total, 4000);
+  assert.equal(sessionPrice("maternity-studio", true).total, 4500);
   assert.equal(sessionPrice("maternity-outdoor", true).total, 7000);
   assert.throws(() => sessionPrice("baby-one-theme", true));
   const simulate = (tables) => ({ request: async (path) => tables[path.split("?")[0]] ?? [] });
@@ -60,7 +61,7 @@ test("requests remain pending and only a confirmed studio booking exposes verifi
   assert.equal((await available.json()).slots[0].id,"testslot");
   const submitted = await newRequest(input);
   assert.equal(submitted.status,201);
-  assert.equal(saved.get(requestId).total_price,4000);
+  assert.equal(saved.get(requestId).total_price,4500);
   assert.equal(saved.get(requestId).status,"new");
   const receipt = await submitted.json();
   assert.equal((await newRequest(input)).status,200);
@@ -68,11 +69,11 @@ test("requests remain pending and only a confirmed studio booking exposes verifi
   const read = (link) => getBooking({env,request:new Request("http://localhost/api/session-bookings?"+new URLSearchParams(link))});
   assert.deepEqual(await (await read(receipt)).json(),{status:"requested"});
   assert.equal((await read({...receipt,id:crypto.randomUUID()})).status,403);
-  booking = {status:"confirmed",session_date:next,total_amount:4000,paid_amount:1000};
+  booking = {status:"confirmed",session_date:next,total_amount:4500,paid_amount:1000};
   const confirmed = await (await read(receipt)).json();
-  assert.equal(confirmed.payment.amountPaise,300000);
-  assert.equal(new URL(confirmed.payment.upiUri).searchParams.get("am"),"3000.00");
-  booking.paid_amount=4000;
+  assert.equal(confirmed.payment.amountPaise,350000);
+  assert.equal(new URL(confirmed.payment.upiUri).searchParams.get("am"),"3500.00");
+  booking.paid_amount=4500;
   assert.equal((await (await read(receipt)).json()).payment,null);
   booking.status="cancelled";
   assert.deepEqual(await (await read(receipt)).json(),{status:"closed"});
