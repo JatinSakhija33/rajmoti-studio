@@ -1,5 +1,5 @@
-import { assertOrigin, failure, json, readLimitedJson, requireOwner } from "../_lib/security.js";
-import { EventCatalogue, privateFailure } from "../_lib/event-catalogue.js";
+import { assertOrigin, failure, json, readLimitedJson, requireOwner } from "../../_lib/security.js";
+import { EventCatalogue, privateFailure } from "../../_lib/event-catalogue.js";
 
 function cleanId(value) {
   if (typeof value !== "string" || !/^[a-z0-9-]{2,64}$/.test(value.trim())) {
