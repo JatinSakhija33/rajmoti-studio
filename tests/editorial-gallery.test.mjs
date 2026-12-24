@@ -6,8 +6,6 @@ const read = (path) => readFileSync(process.cwd() + "/" + path, "utf8");
 const photos = JSON.parse(read("src/lib/published-portfolio.json"));
 const categories = JSON.parse(read("src/lib/published-portfolio-taxonomy.json"));
 const config = read("src/lib/homepage-gallery.ts");
-const home = read("src/routes/index.tsx");
-const marquee = read("src/components/home-gallery-marquee.tsx");
 const available = new Set(photos.flatMap((photo) =>
   Object.values(photo.variants).map((variant) => variant.url)));
 
@@ -37,22 +35,11 @@ test("the five selected hero photos use distinct, matching published variants", 
   }
 });
 
-test("all 385 Cloudflare photos feed the loop with only 14 tiles mounted", () => {
-  assert.equal(photos.length, 385);
-  assert.match(marquee, /loadPublishedPhotos\(\)/);
-  assert.match(marquee, /interleaveGalleryPhotos\(published\)/);
-  assert.match(marquee, /length: 14/);
-  assert.match(marquee, /onAnimationIteration/);
-  assert.ok(home.indexOf("<HomeGalleryMarquee />") > home.indexOf("<PhotographyChapters"));
-  assert.ok(home.indexOf("<HomeGalleryMarquee />") < home.indexOf("<StudioMap />"));
-  assert.match(read("src/features/editorial/home-gallery.css"), /prefers-reduced-motion: reduce/);
-});
-
-test("hero, chapters, portfolios and gallery show the entire foreground photo", () => {
+test("hero, chapters, portfolios show the entire foreground photo", () => {
   const editorial = read("src/features/editorial/editorial.css");
   const gallery = read("src/features/editorial/home-gallery.css");
   assert.match(editorial, /\.chapter-image img\s*\{[^}]*object-fit:\s*contain/);
   assert.match(gallery, /\.home-carousel-slide img\s*\{[^}]*object-fit:\s*contain/);
-  assert.match(gallery, /\.home-gallery-tile img\s*\{[^}]*object-fit:\s*contain/);
-  assert.match(read("src/routes/portfolios.index.tsx"), /size-full object-contain/);
+  // Portfolio covers are sized from the photo's own shape instead of being letterboxed.
+  assert.match(read("src/routes/portfolios.index.tsx"), /aspectRatio: ratio/);
 });

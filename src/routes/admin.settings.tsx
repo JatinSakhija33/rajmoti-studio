@@ -23,11 +23,11 @@ export const Route = createFileRoute("/admin/settings")({
 });
 
 const TABS = [
-  { id: "general", label: "General" },
+  { id: "general", label: "Business" },
   { id: "communication", label: "Communication" },
   { id: "website", label: "Website" },
   { id: "messages", label: "Messages" },
-  { id: "studio", label: "Studio day" },
+  { id: "studio", label: "Booking times" },
   { id: "connections", label: "Connections" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -48,7 +48,7 @@ function AdminSettings() {
         </p>
       </header>
 
-      <div role="tablist" aria-label="Settings sections" className="flex gap-1 border-b border-onyx/10 mb-8 overflow-x-auto">
+      <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-1 border-b border-onyx/10 mb-8">
         {TABS.map((t) => (
           <button
             key={t.id} role="tab" aria-selected={tab === t.id}
@@ -191,7 +191,7 @@ function GeneralSection() {
 
   return (
     <>
-      <SectionCard title="Studio identity" hint="Used across messages and the public site. Stored privately — only signed-in staff can read it.">
+      <SectionCard title="Studio identity" hint="Used in your customer messages. The phone, email and address printed on the website are not changed from here yet.">
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="Studio name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
           <Field label="Tagline" value={form.tagline} onChange={(v) => setForm({ ...form, tagline: v })} />
@@ -265,7 +265,12 @@ function CommunicationSection() {
       <div className="sticky bottom-4">
         <div className="bg-white border border-onyx/10 px-4 py-3">
           <SaveBar dirty={dirty} state={saver.state}
-            onSave={() => saver.run("communication", draft, "Communication settings saved")} />
+            onSave={async () => {
+              // The website reads the Google link from its own public key.
+              try { await saveSetting("google_profile_share_url", draft.google.profileUrl.trim()); }
+              catch { return toast.error("Could not save. Please try again."); }
+              await saver.run("communication", draft, "Communication settings saved");
+            }} />
         </div>
       </div>
     </>

@@ -6,11 +6,11 @@ import { MobileCtaBar } from "@/components/mobile-cta-bar";
 
 export const Route = createFileRoute("/portfolios")({
   component: () => (
-    <div className="bg-cream text-onyx min-h-dvh">
+    <div className="editorial min-h-dvh">
       <SiteNav />
-      <div className="pt-20">
+      <main className="ed-wrap pg-page">
         <Outlet />
-      </div>
+      </main>
       <SiteFooter />
       <WhatsAppFloat />
       <MobileCtaBar />

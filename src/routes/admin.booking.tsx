@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
@@ -14,11 +14,11 @@ import {
 import { allImagesQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/admin/booking")({
-  head: () => ({ meta: [{ title: "Booking CMS — Rajmoti Studio" }] }),
+  head: () => ({ meta: [{ title: "Booking setup — Rajmoti Studio" }] }),
   component: AdminBooking,
 });
 
-const TABS = ["Services", "Packages", "Themes", "Poses", "Hours", "Blocked dates", "Offers"] as const;
+const TABS = ["Hours", "Blocked dates", "Services", "Packages", "Themes", "Poses", "Offers"] as const;
 type Tab = typeof TABS[number];
 
 function slugify(s: string) {
@@ -28,17 +28,16 @@ function slugify(s: string) {
 const tbl = (name: string) => supabase.from(name as any);
 
 function AdminBooking() {
-  const [tab, setTab] = useState<Tab>("Services");
+  const [tab, setTab] = useState<Tab>("Hours");
   return (
     <div>
       <header className="mb-8">
-        <p className="eyebrow text-gold mb-2">Booking CMS</p>
-        <h1 className="font-display text-4xl">Booking management</h1>
+        <h1 className="font-display text-4xl">Booking setup</h1>
         <p className="text-sm text-muted-foreground mt-2 max-w-2xl">
-          Everything customers see during booking is managed here — services, packages, themes, poses, working hours, closures and offers.
+          Set the days and hours you take session requests. Prices are under <Link to="/admin/packages" className="underline">Session packages</Link>.
         </p>
       </header>
-      <div className="border-b border-onyx/10 mb-8 -mx-6 md:-mx-10 px-6 md:px-10 overflow-x-auto">
+      <div className="border-b border-onyx/10 mb-8 overflow-x-auto">
         <div className="flex gap-1 min-w-max">
           {TABS.map((t) => (
             <button key={t} onClick={() => setTab(t)}
@@ -50,6 +49,7 @@ function AdminBooking() {
           ))}
         </div>
       </div>
+      {tab !== "Hours" && tab !== "Blocked dates" && <p className="studio-notice">Kept for your records: the website does not show this list yet.</p>}
       {tab === "Services" && <ServicesTab />}
       {tab === "Packages" && <PackagesTab />}
       {tab === "Themes" && <ThemesTab />}

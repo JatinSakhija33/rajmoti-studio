@@ -143,26 +143,29 @@ export async function hybridPublicCounts() {
   };
   if (!studioConnected) return base;
   try {
-    const [categories, subs, images] = await Promise.all([
-      supabase.from("categories").select("id,slug"),
-      supabase.from("subcategories").select("id,slug,category_id"),
-      supabase.from("images").select("category_id,subcategory_id,featured,image_url").eq("hidden", false).limit(1000),
-    ]);
-    if (categories.error || subs.error || images.error) return base;
-    const catSlugs = new Map((categories.data ?? []).map((x) => [x.id, x.slug]));
-    const subSlugs = new Map((subs.data ?? []).map((x) => [x.id, x]));
-    for (const image of images.data ?? []) {
-      if (image.image_url?.includes("/portfolio/")) continue; // already in manifest
-      if (!image.category_id) continue;
-      const slug = catSlugs.get(image.category_id);
-      const cId = slug && publishedCategory(slug) ? `published:${slug}` : image.category_id;
-      base.byCategory[cId] = (base.byCategory[cId] ?? 0) + 1;
-      if (image.featured) base.featuredByCategory[cId] = (base.featuredByCategory[cId] ?? 0) + 1;
-      if (image.subcategory_id) {
-        const sub = subSlugs.get(image.subcategory_id);
-        const sId = sub && slug && publishedCategory(slug)
-          ? `published:${slug}:${sub.slug}` : image.subcategory_id;
-        base.bySubcategory[sId] = (base.bySubcategory[sId] ?? 0) + 1;
+    // Counted by the database per category, so there is no row limit at 10,000+ photos.
+    let q = supabase.from("categories").select(
+      "id,slug,images!category_id(count),featured:images!category_id(count),subcategories(id,slug,images!subcategory_id(count))",
+    );
+    for (const path of ["images", "featured", "subcategories.images"]) {
+      q = q.eq(`${path}.hidden`, false)
+        .not(`${path}.image_url`, "like", "%/portfolio/%"); // bundled rows are already counted
+    }
+    const { data, error } = await q.eq("featured.featured", true);
+    if (error) return base;
+    type Count = { count: number }[];
+    const rows = (data ?? []) as unknown as {
+      id: string; slug: string; images: Count; featured: Count;
+      subcategories: { id: string; slug: string; images: Count }[];
+    }[];
+    for (const row of rows) {
+      const published = publishedCategory(row.slug);
+      const cId = published ? `published:${row.slug}` : row.id;
+      base.byCategory[cId] = (base.byCategory[cId] ?? 0) + (row.images[0]?.count ?? 0);
+      base.featuredByCategory[cId] = row.featured[0]?.count ?? 0;
+      for (const sub of row.subcategories) {
+        const sId = published ? `published:${row.slug}:${sub.slug}` : sub.id;
+        base.bySubcategory[sId] = (base.bySubcategory[sId] ?? 0) + (sub.images[0]?.count ?? 0);
       }
     }
   } catch {

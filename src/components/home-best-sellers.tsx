@@ -4,76 +4,19 @@ import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { giftSample } from "@/features/catalogue/GiftDiscovery";
 import { minimumGiftPrice } from "@/features/catalogue/gift-pricing";
 import { useProducts, type Product } from "@/features/catalogue/store";
+import { useHomeContent } from "./home-content";
 
-type Slide =
-  | {
-      id: string;
-      title: string;
-      category: string;
-      badge: string;
-      note: string;
-      image: string;
-      alt: string;
-      gold?: boolean;
-      slug: string;
-      search?: Record<string, string>;
-    }
-  | {
-      id: string;
-      title: string;
-      category: string;
-      badge: string;
-      note: string;
-      image: string;
-      alt: string;
-      gold?: boolean;
-      productId: string;
-    };
-
-const FRAME_SLIDES: Slide[] = [
-  {
-    id: "dwarkadhish-temple-frame",
-    title: "18×24 Carved Temple Frame (Canopy Lights & Brass Ghanti)",
-    category: "Grand Carved Temple Frames · 18×24 Mandir Edition",
-    badge: "₹5,799 · Complete Mandir Edition",
-    note: "Dual warm overhead spotlights, twin hanging brass ghanti & carved gold cornices — delivered in a crate-style box.",
-    image: "/products/temple-frames/dwarkadhish-18x24-temple-frame.jpg",
-    alt: "Rajadhiraj Dwarkadhish 18x24 carved gold mandir temple frame with dual canopy spotlights and brass ghanti bells",
-    gold: true,
-    slug: "dwarkadhish-temple-frame",
-  },
-  {
-    id: "jalaram-bapa-temple-frame",
-    title: "Devotional God & Sant Frames — Simple to Temple",
-    category: "Devotional God & Sant Frames",
-    badge: "Starting at ₹399",
-    note: "17 deities including Dwarkadhish, Shrinathji, Khodiyar Maa, Jalaram Bapa & Salangpur Hanumanji, in 8 priced sizes.",
-    image: "/products/temple-frames/jalaram-bapa-18x24-temple-frame.jpg",
-    alt: "Shree Jalaram Bapa devotional photo frame in carved gold mandir border with canopy spotlights and brass bells",
-    slug: "jalaram-bapa-temple-frame",
-  },
-  {
-    id: "memorial-tribute-temple-frame",
-    title: "Memorial & Pitru Tribute Frames (Swargiya)",
-    category: "Memorial & Pitru Tribute Frames",
-    badge: "From ₹399",
-    note: "Background retouching and a custom Gujarati / Hindi / English nameplate with Tithi.",
-    image: "/products/temple-frames/memorial-tribute-18x24-temple-frame.jpg",
-    alt: "Custom Memorial Swargiya Pitru Tribute frame with Gujarati name and Tithi plate, canopy spotlights and brass ghanti",
-    slug: "memorial-tribute-temple-frame",
-  },
-  {
-    id: "glassless-acrylic-frame",
-    title: "Glassless Acrylic Shrinathji Frame (Unbreakable)",
-    category: "Devotional God & Sant Frames · Glassless Acrylic",
-    badge: "From ₹850 · Unbreakable",
-    note: "Frameless crystal-clear acrylic that is shatterproof and moisture-resistant — ideal for pooja rooms and family homes.",
-    image: "/deities/shrinathji.jpg",
-    alt: "Shrinathji devotional portrait available in unbreakable glassless acrylic frame",
-    slug: "dwarkadhish-temple-frame",
-    search: { finish: "acrylic", size: "12x18" },
-  },
-];
+type Slide = {
+  id: string;
+  title: string;
+  category: string;
+  badge: string;
+  note: string;
+  image: string;
+  alt: string;
+  product: string;
+  options: string;
+};
 
 function pickGift(products: Product[], category: string, pattern: RegExp) {
   const inCategory = products.filter((product) => product.category === category && product.id !== "DEVOTIONAL-FRAMES");
@@ -89,6 +32,7 @@ function giftImage(product: Product) {
 
 export function HomeBestSellers() {
   const [products] = useProducts();
+  const { gifts } = useHomeContent();
   const trackRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
 
@@ -108,7 +52,8 @@ export function HomeBestSellers() {
       const minPrice = minimumGiftPrice(product);
       giftSlides.push({
         id: product.id,
-        productId: product.id,
+        product: product.id,
+        options: "",
         title: product.name,
         category: "Personalized Photo Gifts",
         badge: minPrice != null ? `Starting at ₹${minPrice.toLocaleString("en-IN")}` : "Personalized to order",
@@ -117,8 +62,9 @@ export function HomeBestSellers() {
         alt: `${product.name} personalised by Rajmoti Studio`,
       });
     }
-    return [...FRAME_SLIDES, ...giftSlides].slice(0, 8);
-  }, [products]);
+    const frames = gifts.slides.map((slide, index) => ({ ...slide, id: `${slide.product}-${index}` }));
+    return [...frames, ...giftSlides].slice(0, 8);
+  }, [products, gifts.slides]);
 
   const goTo = useCallback(
     (index: number) => {
@@ -181,15 +127,13 @@ export function HomeBestSellers() {
     <section className="ed-wrap ed-section" aria-labelledby="best-sellers-heading">
       <div className="ed-section-heading">
         <div>
-          <p className="ed-kicker">Pan-India bubble-box shipping · Handcrafted in Jetpur</p>
+          <p className="ed-kicker">{gifts.eyebrow}</p>
           <h2 id="best-sellers-heading">
-            Featured best-sellers
-            <br />
-            <em>from our studio.</em>
+            {gifts.heading} <em>{gifts.heading_italic}</em>
           </h2>
         </div>
         <Link to="/products" className="ed-button outline">
-          Explore all products <ArrowRight size={16} aria-hidden />
+          {gifts.button} <ArrowRight size={16} aria-hidden />
         </Link>
       </div>
 
@@ -200,10 +144,7 @@ export function HomeBestSellers() {
         aria-label="Featured best-selling frames and personalized gifts"
       >
         <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
-            One best-seller from each product family — swipe, use the arrows, or press ← → on the
-            carousel. Every frame page shows live prices for all 8 size &amp; finish variants.
-          </p>
+          <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">{gifts.note}</p>
           <div className="bs-carousel__toolbar">
             <span className="bs-carousel__count" aria-live="polite">
               {String(active + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}
@@ -246,7 +187,7 @@ export function HomeBestSellers() {
               aria-label={`${index + 1} of ${slides.length}: ${slide.title}`}
             >
               <div className="bs-slide__media">
-                <span className={`bs-slide__badge ${slide.gold ? "bs-slide__badge--gold" : ""}`}>
+                <span className="bs-slide__badge">
                   <Sparkles size={11} aria-hidden /> {slide.badge}
                 </span>
                 <img
@@ -262,24 +203,14 @@ export function HomeBestSellers() {
                 <p className="bs-slide__cat">{slide.category}</p>
                 <h3 className="bs-slide__title">{slide.title}</h3>
                 <p className="bs-slide__note">{slide.note}</p>
-                {"slug" in slide ? (
-                  <Link
-                    to="/products/$slug"
-                    params={{ slug: slide.slug }}
-                    search={slide.search}
-                    className="bs-slide__link"
-                  >
-                    Configure size &amp; finish <ArrowRight size={14} aria-hidden />
-                  </Link>
-                ) : (
-                  <Link
-                    to="/products/$slug"
-                    params={{ slug: slide.productId }}
-                    className="bs-slide__link"
-                  >
-                    Personalize &amp; order <ArrowRight size={14} aria-hidden />
-                  </Link>
-                )}
+                <Link
+                  to="/products/$slug"
+                  params={{ slug: slide.product }}
+                  search={slide.options ? Object.fromEntries(new URLSearchParams(slide.options)) : undefined}
+                  className="bs-slide__link"
+                >
+                  View &amp; order <ArrowRight size={14} aria-hidden />
+                </Link>
               </div>
             </article>
           ))}

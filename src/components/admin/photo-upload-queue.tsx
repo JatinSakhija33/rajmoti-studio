@@ -3,10 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CloudUpload, FolderOpen, ImagePlus, X, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { formatBytes, optimizeAndUpload, removeStoragePaths, validatePhoto } from "@/lib/images";
+import { formatBytes, MEDIA_SETUP, mediaStatus, optimizeAndUpload, validatePhoto } from "@/lib/images";
 import { framingTag, suggestPhotoMetadata, suggestPhotoSubcategory } from "@/lib/photo-suggestions";
 import { adminCategoriesQuery } from "@/lib/queries";
 import type { Database } from "@/integrations/supabase/types";
+import "@/components/admin/media-admin.css";
 
 type PhotoState = "queued" | "preparing" | "saving" | "saved" | "failed" | "invalid";
 type Optimized = Awaited<ReturnType<typeof optimizeAndUpload>>;
@@ -29,6 +30,8 @@ type Entry = {
 };
 type Patch = Partial<Pick<Entry, "categoryId" | "subcategoryId" | "tags">>;
 type Queue = {
+  skipped: File[];
+  addAnyway: () => void;
   items: Entry[];
   busy: boolean;
   add: (files: FileList | File[]) => void;
@@ -48,7 +51,7 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const current = useRef<Entry[]>([]);
   const running = useRef(false);
-  const uploaded = useRef(new Map<string, { categoryId: string; photo: Optimized; writeStarted: boolean }>());
+  const uploaded = useRef(new Map<string, { photo: Optimized; writeStarted: boolean }>());
   const urls = useRef(new Set<string>());
   const activeUser = useRef(true);
 
@@ -76,13 +79,18 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [items]);
 
-  function add(files: FileList | File[]) {
+  const [skipped, setSkipped] = useState<File[]>([]);
+
+  function add(files: FileList | File[], again = false) {
     if (running.current) return;
+    const done = again ? new Set<string>() : savedKeys();
+    const already: File[] = [];
     const seen = new Set(current.current.map((item) => item.key));
     const next: Entry[] = [];
     for (const file of Array.from(files)) {
       const key = [file.webkitRelativePath || file.name, file.size, file.lastModified].join("|");
       if (seen.has(key)) continue;
+      if (done.has(key)) { already.push(file); continue; }
       seen.add(key);
       const suggestion = suggestPhotoMetadata(file.name, file.webkitRelativePath, uploadCategories);
       let preview = "";
@@ -101,7 +109,8 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
       });
     }
     set([...current.current, ...next]);
-    if (!next.length && files.length) toast.info("These files are already in the upload batch.");
+    setSkipped(already);
+    if (!next.length && files.length && !already.length) toast.info("These files are already in the upload batch.");
   }
 
   function edit(id: string, patch: Patch) {
@@ -133,6 +142,7 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
       set(current.current.map((item) => {
         if (item.id !== id) return item;
         if (state !== "saved") return { ...item, state, message, published };
+        rememberSaved(item.key);
         URL.revokeObjectURL(item.preview);
         urls.current.delete(item.preview);
         return { ...item, state, message, published, webpBytes, file: null, preview: "" };
@@ -163,15 +173,10 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
               continue;
             }
           }
-          if (previous && previous.categoryId !== item.categoryId) {
-            await removeStoragePaths(Object.values(previous.photo.variants).map((variant) => variant.path));
-            uploaded.current.delete(item.id);
-            previous = undefined;
-          }
           if (!previous) {
             if (!item.file) throw new Error("Select the photo again before retrying.");
-            const photo = await optimizeAndUpload(item.file, item.categoryId, item.id);
-            previous = { categoryId: item.categoryId, photo, writeStarted: false };
+            const photo = await optimizeAndUpload(item.file);
+            previous = { photo, writeStarted: false };
             uploaded.current.set(item.id, previous);
           }
           if (!activeUser.current) break;
@@ -205,6 +210,8 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
           const message = typeof error === "object" && error && "message" in error
             ? String(error.message) : "The photo could not be saved";
           status(item.id, "failed", message);
+          // Storage is not set up: keep the rest queued instead of failing hundreds of photos.
+          if ((error as { setup?: boolean }).setup) break;
         }
       }
     } finally {
@@ -217,7 +224,7 @@ export function PhotoUploadProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <QueueContext.Provider value={{ items, busy, add, edit, setBatch, discard, run }}>
+    <QueueContext.Provider value={{ items, busy, skipped, addAnyway: () => add(skipped, true), add, edit, setBatch, discard, run }}>
       {children}
     </QueueContext.Provider>
   );
@@ -227,6 +234,39 @@ export function usePhotoUpload() {
   const state = useContext(QueueContext);
   if (!state) throw new Error("Photo uploads require the studio workspace");
   return state;
+}
+
+// Remembers finished files so re-adding a folder after a reload resumes instead of duplicating.
+const SAVED = "rajmoti-uploaded-photos";
+function savedKeys(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(SAVED) || "[]")); } catch { return new Set(); }
+}
+function rememberSaved(key: string) {
+  try { localStorage.setItem(SAVED, JSON.stringify([...savedKeys().add(key)].slice(-20000))); } catch { /* storage full: resume just skips less */ }
+}
+
+/** Dropped folders only list their files through the entry API. */
+async function droppedFiles(data: DataTransfer): Promise<File[]> {
+  const entries = Array.from(data.items ?? []).map((item) => item.webkitGetAsEntry?.()).filter((entry) => !!entry);
+  if (!entries.some((entry) => entry.isDirectory)) return Array.from(data.files);
+  const found: File[] = [];
+  async function walk(entry: FileSystemEntry) {
+    if (entry.isFile) {
+      const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
+      if (file.name.startsWith(".") || /^(thumbs\.db|desktop\.ini)$/i.test(file.name)) return;
+      Object.defineProperty(file, "webkitRelativePath", { value: entry.fullPath.slice(1) });
+      found.push(file);
+    } else {
+      const reader = (entry as FileSystemDirectoryEntry).createReader();
+      for (;;) {
+        const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+        if (!batch.length) break;
+        for (const child of batch) await walk(child);
+      }
+    }
+  }
+  for (const entry of entries) await walk(entry);
+  return found;
 }
 
 async function subcategoriesFor(categoryId: string) {
@@ -249,7 +289,10 @@ const STATUS: Record<PhotoState, string> = {
 };
 
 export function PhotoUploadPanel() {
-  const { items, busy, add, edit, setBatch, discard, run } = usePhotoUpload();
+  const { items, busy, skipped, addAnyway, add, edit, setBatch, discard, run } = usePhotoUpload();
+  const storage = useQuery({ queryKey: ["media-status"], queryFn: () => mediaStatus(), retry: false });
+  const unbound = storage.data?.bound === false;
+  const [rows, setRows] = useState(60);
   const categories = useQuery(adminCategoriesQuery);
   const uploadCategories = categories.data?.filter((category) => !category.hidden && !category.archived_at);
   const [batch, setCategory] = useState("");
@@ -300,14 +343,16 @@ export function PhotoUploadPanel() {
       <div onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => {
         event.preventDefault(); setDragging(false);
         if (busy) return;
-        add(event.dataTransfer.files);
+        void droppedFiles(event.dataTransfer).then(add).catch(() => toast.error("Could not read that folder. Use “Add folder” instead."));
         setApproved(false);
       }} className={`mt-4 rounded-xl border border-dashed px-4 py-6 text-center text-sm ${dragging ? "border-[#52775b] bg-[#e4eee3]" : "border-[#c2c9b8] bg-[#f6f7f1]"} ${busy ? "opacity-60" : ""}`}>
         <CloudUpload aria-hidden className="mx-auto mb-2 size-7 text-[#49634e]" />
-        <p className="font-semibold text-[#344b3d]">{busy ? "Upload in progress" : "Drop photos here or choose files"}</p>
+        <p className="font-semibold text-[#344b3d]">{busy ? "Upload in progress" : "Drop photos or a whole folder here"}</p>
         <p className="mt-1 text-xs text-muted-foreground">JPG, PNG or WebP · Up to 25 MB each · Automatically converted to WebP on your device; no camera originals uploaded.</p>
         {!busy && <button className="studio-secondary mt-3" type="button" onClick={() => fileInput.current?.click()}>Browse files</button>}
       </div>
+      {unbound && <p role="alert" className="ma-notice mt-3">{MEDIA_SETUP}</p>}
+      {skipped.length > 0 && <p role="status" className="ma-notice mt-3">{skipped.length} photo(s) were skipped because this computer already uploaded them. <button type="button" className="underline" disabled={busy} onClick={addAnyway}>Add them anyway</button></p>}
       {categories.isError && <p role="alert" className="mt-3 text-sm text-destructive">Categories couldn’t load. <button className="underline" onClick={() => void categories.refetch()}>Try again</button></p>}
       {pending.length > 1 && <div className="mt-5 flex flex-wrap items-end gap-2">
         <label className="grid gap-1 text-xs font-medium">Batch category
@@ -335,7 +380,7 @@ export function PhotoUploadPanel() {
         </div>
         <progress className="studio-upload-progress" value={finished} max={items.length} aria-label="Files processed" />
         <ul className="max-h-[32rem] divide-y divide-onyx/10 overflow-auto rounded-xl border border-onyx/10">
-          {items.map((item) => (
+          {[...items].sort((a, b) => Number(b.state === "failed") - Number(a.state === "failed") || Number(a.state === "saved") - Number(b.state === "saved")).slice(0, rows).map((item) => (
             <li key={item.id} className="flex flex-wrap items-center gap-3 p-3">
               {item.preview && <img className="size-12 rounded-md object-cover" src={item.preview} alt="" loading="lazy" />}
               <div className="min-w-0 basis-32 flex-1">
@@ -359,13 +404,14 @@ export function PhotoUploadPanel() {
             </li>
           ))}
         </ul>
+        {items.length > rows && <button type="button" className="studio-secondary mt-2" onClick={() => setRows(rows + 60)}>Show more files ({items.length - rows} hidden)</button>}
         {pending.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button className="studio-primary" type="button" disabled={busy || !ready.length} onClick={() => void run(false)}>
+          <button className="studio-primary" type="button" disabled={busy || unbound || !ready.length} onClick={() => void run(false)}>
             {busy ? "Saving photos…" : retrying ? `Retry ${ready.length} as drafts` : `Save ${ready.length} as drafts`}
           </button>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={approved} disabled={busy}
             onChange={(event) => setApproved(event.target.checked)} /> Approved for the public portfolio</label>
-          <button className="studio-secondary" type="button" disabled={busy || !ready.length || !approved}
+          <button className="studio-secondary" type="button" disabled={busy || unbound || !ready.length || !approved}
             onClick={() => { setApproved(false); void run(true); }}>Publish {ready.length}</button>
         </div>}
       </>}

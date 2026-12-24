@@ -21,7 +21,7 @@ export const STUDIO = {
 } as const;
 
 export function absUrl(path: string) {
-  return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  return /^https?:\/\//i.test(path) ? path : `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
 /** Canonical <link> + og:url pair for a public route. */

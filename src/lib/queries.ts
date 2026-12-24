@@ -1,8 +1,8 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { studioConnected } from "@/lib/backend-mode";
-import { hybridPublicCategories, hybridCategoryBySlug, hybridSubcategories, hybridPublicCounts, hybridImagePage, isPublishedId } from "@/lib/hybrid-portfolio";
-import { loadPublishedPhotos, publishedCategories, publishedCounts } from "@/lib/published-portfolio";
+import { hybridPublicCategories, hybridCategoryBySlug, hybridSubcategories, hybridPublicCounts, hybridImagePage } from "@/lib/hybrid-portfolio";
+import { loadPublishedPhotos, publishedCategories } from "@/lib/published-portfolio";
 
 /** Public taxonomy: only published, non-archived categories. */
 export const categoriesQuery = queryOptions({
@@ -127,30 +127,6 @@ export const photoByShortIdQuery = (shortId: string) =>
     },
   });
 
-
-export const imagesByCategoryQuery = (categoryId: string, subcategoryId?: string) =>
-  queryOptions({
-    queryKey: ["images", categoryId, subcategoryId ?? "all"],
-    queryFn: async () => {
-      if (!isPublishedId(categoryId)) {
-        let q = supabase.from("images").select(GALLERY_FIELDS)
-          .eq("hidden", false).eq("category_id", categoryId)
-          .order("display_order").order("created_at", { ascending: false })
-          .order("id");
-        if (subcategoryId) q = q.eq("subcategory_id", subcategoryId);
-        const { data, error } = await q;
-        if (error) throw error;
-        return data ?? [];
-      }
-      const all: any[] = [];
-      for (let page = 0; page < 50; page++) {
-        const batch = await hybridImagePage(categoryId, subcategoryId, page, 100, GALLERY_FIELDS);
-        all.push(...batch);
-        if (batch.length < 100) break;
-      }
-      return all;
-    },
-  });
 
 /** Paged gallery reads: existing Cloudflare assets + new Supabase CMS images. */
 export const imagesByCategoryInfiniteQuery = (categoryId: string, subcategoryId?: string) =>

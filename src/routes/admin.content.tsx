@@ -9,6 +9,8 @@ import { adminCategoriesQuery, siteContentQuery } from "@/lib/queries";
 import { InstagramFeed, lightwidgetUrl, type InstagramCms } from "@/components/instagram-feed";
 import { homeHeroSlides } from "@/lib/homepage-gallery";
 import { instagramHandle } from "@/lib/site";
+import { useHomeDefaults, REELS_DEFAULTS } from "@/components/home-content";
+import { mergeContent, pruneContent } from "@/components/home-merge";
 
 export const Route = createFileRoute("/admin/content")({
   head: () => ({ meta: [{ title: "Content — Rajmoti Studio Admin" }] }),
@@ -40,6 +42,7 @@ type Footer = { blurb?: string; copyright?: string };
 
 function AdminContent() {
   const qc = useQueryClient();
+  const homeDefaults = useHomeDefaults();
   const { data: content = {}, isLoading, isError, refetch } = useQuery(siteContentQuery);
 
   async function save(section: string, data: any): Promise<void> {
@@ -62,13 +65,15 @@ function AdminContent() {
           <Link to="/admin/images" hash="photo-upload" className="studio-secondary"><Images className="size-4" /> Add photos</Link>
         </div>
         <nav aria-label="Content sections" className="mt-5 flex flex-wrap gap-2">
-          {[["homepage-hero", "Homepage hero"], ["portfolio-covers", "Portfolio covers"], ["about-content", "About"], ["contact-content", "Contact"], ["instagram-content", "Instagram"], ["seo-content", "SEO"], ["footer-content", "Footer"]].map(([id, text]) => (
+          {[["homepage-hero", "Homepage hero"], ["home-text", "Home page text"], ["reels-text", "Reels page"], ["portfolio-covers", "Portfolio covers"], ["about-content", "About"], ["contact-content", "Contact"], ["instagram-content", "Instagram"], ["seo-content", "SEO"], ["footer-content", "Footer"]].map(([id, text]) => (
             <a key={id} href={`#${id}`} className="studio-secondary">{text}</a>
           ))}
         </nav>
       </header>
 
       <HeroEditor initial={content.hero ?? {}} onSave={(v) => save("hero", v)} />
+      <TextEditor title="Home page text" id="home-text" defaults={homeDefaults} saved={content.home} onSave={(v) => save("home", v)} />
+      <TextEditor title="Reels page" id="reels-text" defaults={REELS_DEFAULTS} saved={content.reels} onSave={(v) => save("reels", v)} />
       <CategoryDefaultsEditor initial={(content.category_defaults ?? {}) as Record<string, string>} onSave={(v) => save("category_defaults", v)} />
       <AboutEditor initial={content.about ?? {}} onSave={(v) => save("about", v)} />
       <ContactEditor initial={content.contact ?? {}} onSave={(v) => save("contact", v)} />
@@ -107,18 +112,12 @@ function HeroEditor({ initial, onSave }: { initial: Hero; onSave: (v: Hero) => P
       </div>
 
       <div className="grid sm:grid-cols-2 gap-4 mt-4">
-        <F label="Primary CTA label" value={v.cta_primary_label ?? ""} onChange={(x) => update({ cta_primary_label: x })} placeholder="View portfolios" />
-        <F label="Primary CTA link" value={v.cta_primary_href ?? ""} onChange={(x) => update({ cta_primary_href: x })} placeholder="/portfolios" />
-        <F label="Secondary CTA label" value={v.cta_secondary_label ?? ""} onChange={(x) => update({ cta_secondary_label: x })} placeholder="Begin your story" />
-        <F label="Secondary CTA link" value={v.cta_secondary_href ?? ""} onChange={(x) => update({ cta_secondary_href: x })} placeholder="/contact" />
+        <F label="WhatsApp button label" value={v.cta_primary_label ?? ""} onChange={(x) => update({ cta_primary_label: x })} placeholder="Book on WhatsApp" />
+        <F label="Second button label" value={v.cta_secondary_label ?? ""} onChange={(x) => update({ cta_secondary_label: x })} placeholder="Shop photo gifts" />
+        <F label="Second button link" value={v.cta_secondary_href ?? ""} onChange={(x) => update({ cta_secondary_href: x })} placeholder="/products" />
       </div>
 
-      <div className="grid sm:grid-cols-3 gap-4 mt-4 items-end">
-        <label className="block text-sm">
-          <span className="eyebrow text-muted-foreground block mb-1">Overlay darkness</span>
-          <input type="range" min={0} max={100} value={v.overlay_opacity ?? 30} onChange={(e) => update({ overlay_opacity: Number(e.target.value) })} className="w-full" />
-          <span className="text-xs text-muted-foreground">{v.overlay_opacity ?? 30}%</span>
-        </label>
+      <div className="grid sm:grid-cols-2 gap-4 mt-4 items-end">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={v.slideshow !== false} onChange={(e) => update({ slideshow: e.target.checked })} />
           <span>Enable slideshow (cycles hero images)</span>
@@ -128,29 +127,6 @@ function HeroEditor({ initial, onSave }: { initial: Hero; onSave: (v: Hero) => P
           <input type="number" min={2} max={30} value={v.slideshow_seconds ?? 10} onChange={(e) => update({ slideshow_seconds: Number(e.target.value) })} className="w-full border border-onyx/15 px-3 py-2" />
         </label>
       </div>
-
-      <Repeater
-        label="Floating badges"
-        items={v.badges ?? []}
-        onChange={(badges) => update({ badges })}
-        empty={{ text: "" }}
-        render={(item, set) => (
-          <F label="Text" value={item.text} onChange={(x) => set({ text: x })} placeholder="Award-winning studio" />
-        )}
-      />
-
-      <Repeater
-        label="Statistics"
-        items={v.stats ?? []}
-        onChange={(stats) => update({ stats })}
-        empty={{ value: "", label: "" }}
-        render={(item, set) => (
-          <div className="grid grid-cols-2 gap-3">
-            <F label="Value" value={item.value} onChange={(x) => set({ ...item, value: x })} placeholder="500+" />
-            <F label="Label" value={item.label} onChange={(x) => set({ ...item, label: x })} placeholder="Families served" />
-          </div>
-        )}
-      />
 
       <SaveBar onSave={() => onSave(v)} />
       <a href="/" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm underline">Open published homepage <ArrowUpRight className="size-4" /></a>
@@ -370,6 +346,76 @@ function InstagramEditor({ initial, onSave }: { initial: InstagramCms; onSave: (
   );
 }
 
+/* ============================== PAGE TEXT ============================== */
+const fieldLabel = (key: string) => (key[0].toUpperCase() + key.slice(1)).replace(/_/g, " ");
+
+/** Form built from the defaults' shape, so every new default is editable without new admin code. */
+function TextEditor({ title, id, defaults, saved, onSave }: { title: string; id: string; defaults: Record<string, unknown>; saved: unknown; onSave: (v: unknown) => Promise<void> }) {
+  const [v, setV] = useState(() => mergeContent(defaults, saved));
+  useEffect(() => setV(mergeContent(defaults, saved)), [defaults, saved]);
+  return (
+    <Section title={title} id={id}>
+      <p className="text-xs text-muted-foreground mb-4">Open a block to edit it. A field left empty goes back to the original wording.</p>
+      <div className="space-y-3">
+        {Object.entries(v).map(([key, value]) => (
+          <details key={key} className="rounded-xl border border-onyx/10 p-3">
+            <summary className="cursor-pointer text-sm font-semibold">{fieldLabel(key)}</summary>
+            <div className="mt-4"><Field name={key} shape={defaults[key]} value={value} onChange={(next) => setV({ ...v, [key]: next })} /></div>
+          </details>
+        ))}
+      </div>
+      <SaveBar onSave={() => onSave(pruneContent(defaults, v) ?? {})} />
+    </Section>
+  );
+}
+
+function Field({ name, shape, value, onChange }: { name: string; shape: unknown; value: unknown; onChange: (v: unknown) => void }) {
+  if (typeof shape === "string") {
+    const text = String(value ?? "");
+    if (name === "image") return <SingleImage label="Photo" url={text} onChange={onChange} size="medium" />;
+    return (
+      <label className="block text-sm">
+        <span className="eyebrow text-muted-foreground block mb-1">{fieldLabel(name)}</span>
+        {shape.length > 70 || name === "text"
+          ? <textarea rows={3} value={text} onChange={(e) => onChange(e.target.value)} className="w-full border border-onyx/15 px-3 py-2" />
+          : <input value={text} onChange={(e) => onChange(e.target.value)} className="w-full border border-onyx/15 px-3 py-2" />}
+      </label>
+    );
+  }
+  if (Array.isArray(shape)) {
+    const items = value as Record<string, unknown>[];
+    const empty = Object.fromEntries(Object.keys(shape[0]).map((key) => [key, ""]));
+    const move = (from: number, to: number) => {
+      const next = [...items];
+      next.splice(to, 0, ...next.splice(from, 1));
+      onChange(next);
+    };
+    return (
+      <div className="space-y-3">
+        {items.map((item, i) => (
+          <div key={i} className="rounded-lg border border-onyx/10 p-3 space-y-3">
+            <Field name={name} shape={shape[0]} value={item} onChange={(next) => onChange(items.map((x, j) => (j === i ? next : x)))} />
+            <div className="flex justify-end gap-1">
+              <button type="button" className="studio-icon" aria-label={`Move item ${i + 1} up`} disabled={i === 0} onClick={() => move(i, i - 1)}>↑</button>
+              <button type="button" className="studio-icon" aria-label={`Move item ${i + 1} down`} disabled={i === items.length - 1} onClick={() => move(i, i + 1)}>↓</button>
+              <button type="button" className="studio-icon" aria-label={`Remove item ${i + 1}`} disabled={items.length === 1} onClick={() => onChange(items.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
+            </div>
+          </div>
+        ))}
+        <button type="button" className="studio-secondary" onClick={() => onChange([...items, empty])}><Plus className="size-4" /> Add</button>
+      </div>
+    );
+  }
+  const record = value as Record<string, unknown>;
+  return (
+    <div className="grid gap-3">
+      {Object.entries(shape as Record<string, unknown>).map(([key, child]) => (
+        <Field key={key} name={key} shape={child} value={record[key]} onChange={(next) => onChange({ ...record, [key]: next })} />
+      ))}
+    </div>
+  );
+}
+
 /* ============================== reusable UI ============================== */
 function Section({ title, id, children }: { title: string; id: string; children: React.ReactNode }) {
   return (
@@ -400,33 +446,6 @@ function SaveBar({ onSave }: { onSave: () => Promise<void> }) {
       >
         {saving && <Loader2 className="size-3.5 animate-spin" />} {saving ? "Publishing…" : "Save to website"}
       </button>
-    </div>
-  );
-}
-
-function Repeater<T>({ label, items, onChange, render, empty }: { label: string; items: T[]; onChange: (v: T[]) => void; render: (item: T, set: (v: T) => void) => React.ReactNode; empty: T }) {
-  return (
-    <div className="mt-6">
-      <div className="flex items-center justify-between mb-2">
-        <p className="eyebrow text-muted-foreground">{label}</p>
-        <button onClick={() => onChange([...items, { ...(empty as any) }])} className="text-xs inline-flex items-center gap-1 border border-onyx/15 px-2 py-1 hover:border-gold">
-          <Plus className="size-3" /> Add
-        </button>
-      </div>
-      {items.length === 0 ? (
-        <p className="text-xs text-muted-foreground italic">None yet.</p>
-      ) : (
-        <div className="space-y-3">
-          {items.map((it, i) => (
-            <div key={i} className="flex gap-3 items-start border border-onyx/10 p-3">
-              <div className="flex-1">{render(it, (nv) => onChange(items.map((x, j) => (j === i ? nv : x))))}</div>
-              <button onClick={() => onChange(items.filter((_, j) => j !== i))} className="text-destructive p-2 hover:bg-destructive/10">
-                <Trash2 className="size-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

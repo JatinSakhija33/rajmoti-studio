@@ -21,7 +21,9 @@ export function GalleryImage({ image, size = "medium", sizes, alt, className, pr
   const src = variantUrl(image, size);
   const srcSet = variantSrcSet(image, ["thumbnail", "medium"]);
   const bg = image.dominant_color ?? "#e8e2d4";
-  const ratio = image.width && image.height ? `${image.width} / ${image.height}` : undefined;
+  // Rows without stored dimensions still reserve space so the grid never jumps.
+  const known = Boolean(image.width && image.height);
+  const ratio = known ? `${image.width} / ${image.height}` : "3 / 2";
 
   return (
     <span
@@ -39,7 +41,7 @@ export function GalleryImage({ image, size = "medium", sizes, alt, className, pr
         decoding="async"
         {...(priority ? { fetchPriority: "high" as const } : {})}
         onLoad={() => setLoaded(true)}
-        className={`${className ?? ""} transition-[opacity,filter,transform] duration-700 motion-reduce:transition-none ${
+        className={`${className ?? ""} ${known ? "" : "size-full object-contain"} transition-[opacity,filter,transform] duration-700 motion-reduce:transition-none ${
           loaded ? "opacity-100 blur-0" : "opacity-0 blur-md"
         }`}
       />

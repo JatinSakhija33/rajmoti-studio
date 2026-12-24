@@ -29,7 +29,7 @@ export function ReplacePhoto({
     let committed = false;
     let databaseWriteStarted = false;
     try {
-      const uploaded = await optimizeAndUpload(file, image.category_id, image.id);
+      const uploaded = await optimizeAndUpload(file);
       paths = Object.values(uploaded.variants).map((v) => v.path);
       const patch = {
         ...uploaded,

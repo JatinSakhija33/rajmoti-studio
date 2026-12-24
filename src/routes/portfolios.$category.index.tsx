@@ -45,8 +45,8 @@ export const Route = createFileRoute("/portfolios/$category/")({
         { name: "twitter:card", content: "summary_large_image" },
         ...(image
           ? [
-              { property: "og:image", content: image },
-              { name: "twitter:image", content: image },
+              { property: "og:image", content: absUrl(image) },
+              { name: "twitter:image", content: absUrl(image) },
             ]
           : []),
       ],
@@ -125,7 +125,7 @@ function CategoryRoute() {
           session={data.slug}
           whatsappMessage={waMessage.category(data.name)}
         />
-        <div className="container-page py-8 md:py-12">
+        <div className="pg-body">
           <p className="text-muted-foreground mb-10">
             Ask the studio to share recent work from this kind of session.
           </p>
@@ -173,7 +173,7 @@ function CategoryPage({ cat }: { cat: Extract<ReturnType<typeof Route.useLoaderD
         whatsappMessage={waMessage.category(cat.name)}
       />
 
-      <div className="container-page py-6 md:py-9">
+      <div className="pg-body">
         {showSessionTypes && <SubcategoryNav
           categorySlug={params.category}
           subs={subs}
@@ -181,18 +181,18 @@ function CategoryPage({ cat }: { cat: Extract<ReturnType<typeof Route.useLoaderD
           counts={counts?.bySubcategory}
         />}
 
-        <div className={showSessionTypes ? "pt-6 md:pt-8" : undefined}>
+        <div>
           <PortfolioGallery
             categoryId={cat.id}
             contextName={cat.name}
             categoryName={cat.name}
-            whatsappMessage={waMessage.category(cat.name)}
+            total={total}
             onCount={setShown}
           />
         </div>
 
         {testimonial && (
-          <figure className="mt-24 max-w-3xl mx-auto text-center border-t border-onyx/10 pt-16">
+          <figure className="pg-quote">
             <blockquote className="font-display text-2xl md:text-3xl italic leading-relaxed">
               “{testimonial.content}”
             </blockquote>
@@ -204,27 +204,18 @@ function CategoryPage({ cat }: { cat: Extract<ReturnType<typeof Route.useLoaderD
         )}
 
         {packages.length > 0 && (
-          <section className="mt-24">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-onyx/10 pb-4 mb-8">
-              <div>
-                <p className="eyebrow text-gold mb-2">Pricing</p>
-                <h2 className="font-display text-3xl">{cat.name} collections</h2>
-              </div>
-              <Link to="/packages" className="eyebrow text-muted-foreground hover:text-gold transition-colors">
-                All collections →
-              </Link>
+          <section className="photo-package-section">
+            <div className="packages-section-heading">
+              <h2>{cat.name} collections</h2>
+              <Link to="/packages" className="ed-text-button">All collections →</Link>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="pg-cards">
               {packages.map((p: any) => (
-                <article key={p.id} className="border border-onyx/12 p-8 flex flex-col hover:border-gold/60 transition-colors">
-                  <h3 className="font-display text-2xl mb-2">{p.name}</h3>
-                  {p.description && <p className="text-sm text-muted-foreground mb-6">{p.description}</p>}
-                  <p className="font-display text-3xl mb-6 mt-auto">{formatPrice(p.price)}</p>
-                  <Link
-                    to="/contact"
-                    search={{ session: cat.slug, package: p.name }}
-                    className="eyebrow px-5 py-2.5 bg-onyx text-cream text-center hover:bg-gold hover:text-onyx transition-colors"
-                  >
+                <article key={p.id} className="pg-card">
+                  <h3>{p.name}</h3>
+                  {p.description && <p>{p.description}</p>}
+                  <strong className="pg-price">{formatPrice(p.price)}</strong>
+                  <Link to="/contact" search={{ session: cat.slug, package: p.name }} className="ed-button">
                     Enquire about this package
                   </Link>
                 </article>

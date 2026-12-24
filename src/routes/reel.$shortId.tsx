@@ -4,10 +4,12 @@ import { MessageCircle, Phone } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { MobileCtaBar, MobileCtaSpacer } from "@/components/mobile-cta-bar";
-import { ReelPlayer } from "@/components/reels/reel-player";
-import { ReelCard } from "@/components/reels/reel-card";
+import { ReelScreen } from "@/components/reels/reel-screen";
+import { ReelRail, reelBookingLink } from "@/components/reels/reel-rail";
+import { useReelsContent } from "@/components/home-content";
+import "@/features/editorial/home-reels.css";
 import { publicReelTitle, publishedReelsQuery, reelByShortIdQuery } from "@/lib/reels";
-import { formatPrice, telLink, waMessage, whatsappLink } from "@/lib/site";
+import { formatPrice, telLink, waMessage } from "@/lib/site";
 import { absUrl } from "@/lib/seo";
 
 export const Route = createFileRoute("/reel/$shortId")({
@@ -29,7 +31,7 @@ export const Route = createFileRoute("/reel/$shortId")({
     const title = `${publicReelTitle(reel)} — Cinematic Reel | Rajmoti Studio, Jetpur`;
     const desc =
       reel.description?.slice(0, 155) ??
-      `A cinematic reel filmed and edited by Rajmoti Studio in Jetpur. Studio reels from ₹3,500.`;
+      "A cinematic reel filmed and edited by Rajmoti Studio in Jetpur.";
     return {
       meta: [
         { title },
@@ -41,8 +43,9 @@ export const Route = createFileRoute("/reel/$shortId")({
         { name: "twitter:card", content: "summary_large_image" },
         ...(reel.poster_url
           ? [
-              { property: "og:image", content: reel.poster_url },
-              { name: "twitter:image", content: reel.poster_url },
+              // Uploads are stored as /media/... paths; crawlers need a full URL.
+              { property: "og:image", content: new URL(reel.poster_url, absUrl("/")).href },
+              { name: "twitter:image", content: new URL(reel.poster_url, absUrl("/")).href },
             ]
           : []),
       ],
@@ -56,6 +59,7 @@ function ReelPage() {
   const { shortId } = Route.useParams();
   const { data: reel } = useSuspenseQuery(reelByShortIdQuery(shortId));
   const { data: all } = useSuspenseQuery(publishedReelsQuery);
+  const copy = useReelsContent();
 
   if (!reel) {
     return (
@@ -76,83 +80,49 @@ function ReelPage() {
   const title = publicReelTitle(reel);
   const related = all
     .filter((r) => r.id !== reel.id && (!reel.category_id || r.category_id === reel.category_id))
-    .slice(0, 3);
+    .slice(0, 6);
   const price = reel.packages?.price != null ? formatPrice(reel.packages.price, reel.packages.currency) : null;
-  const wa = whatsappLink(
-    waMessage.reel({
-      title,
-      category: reel.categories?.name,
-      reelUrl: absUrl(`/reel/${reel.short_id}`),
-      packageName: reel.packages?.name,
-      price,
-    }),
-  );
-
   return (
-    <div className="bg-onyx text-cream min-h-dvh">
+    <div className="editorial reels-page">
       <SiteNav />
-      <main className="pt-24 md:pt-28 pb-20">
-        <section className="container-page grid lg:grid-cols-[1.1fr_0.9fr] gap-10 lg:gap-16 items-center">
-          <ReelPlayer
-            posterUrl={reel.poster_url}
-            videoUrl={reel.video_url}
-            ratio={reel.aspect_ratio}
-            title={title}
-            className="w-full max-h-[76vh]"
-          />
+      <main className="ed-wrap pb-20">
+        <section className="reel-single">
+          <div className="reel-hero__media">
+            <ReelScreen poster={reel.poster_url} video={reel.video_url} title={title} ratio={reel.aspect_ratio} />
+          </div>
           <div>
-            {reel.categories?.name && <p className="eyebrow text-gold mb-3">{reel.categories.name}</p>}
-            <h1 className="font-display text-4xl md:text-5xl leading-tight">{title}</h1>
-            {reel.description && <p className="mt-5 opacity-75 leading-relaxed">{reel.description}</p>}
+            {reel.categories?.name && <p className="ed-kicker">{reel.categories.name}</p>}
+            <h1 className="text-4xl md:text-5xl leading-tight">{title}</h1>
+            {reel.description && <p className="ed-copy mt-5">{reel.description}</p>}
             {reel.packages?.name && (
-              <p className="mt-6 eyebrow opacity-70">
+              <p className="reel-price">
                 {reel.packages.name}
-                {price ? ` — ${price}` : ""}
+                {price ? ` · ${price}` : ""}
               </p>
             )}
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href={wa}
-                target="_blank"
-                rel="noreferrer"
-                className="px-7 py-4 bg-cream text-onyx text-[10px] uppercase tracking-[0.25em] font-semibold hover:bg-gold hover:text-cream transition-colors flex items-center gap-2"
-              >
-                <MessageCircle className="size-4" aria-hidden /> I want a reel like this
+            <div className="ed-actions mt-6">
+              <a className="ed-button" href={reelBookingLink(reel)} target="_blank" rel="noreferrer">
+                <MessageCircle size={16} aria-hidden /> {copy.showcase.book_label}
               </a>
-              <a
-                href={telLink()}
-                className="px-7 py-4 border border-cream/25 text-[10px] uppercase tracking-[0.25em] font-semibold hover:border-gold hover:text-gold transition-colors flex items-center gap-2"
-              >
-                <Phone className="size-4" aria-hidden /> Call the studio
+              <a className="ed-button outline" href={telLink()}>
+                <Phone size={16} aria-hidden /> {copy.closing.call_button}
               </a>
             </div>
+            <p className="mt-6">
+              <Link to="/cinematic-reels" className="ed-text-button">{copy.hero.link_label}</Link>
+              {reel.categories?.slug && (
+                <Link to="/portfolios/$category" params={{ category: reel.categories.slug }} className="ed-text-button ml-6">
+                  {reel.categories.name} photography
+                </Link>
+              )}
+            </p>
           </div>
         </section>
 
         {related.length > 0 && (
-          <section className="container-page mt-24">
-            <h2 className="font-display text-2xl md:text-3xl mb-8">More like this</h2>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
-              {related.map((r) => (
-                <ReelCard key={r.id} reel={r} />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {reel.categories?.slug && (
-          <section className="container-page mt-20 border-t border-cream/10 pt-10 flex flex-wrap items-end justify-between gap-6">
-            <div>
-              <p className="eyebrow text-gold mb-2">Photography</p>
-              <h2 className="font-display text-2xl">{reel.categories.name} portfolio</h2>
-            </div>
-            <Link
-              to="/portfolios/$category"
-              params={{ category: reel.categories.slug }}
-              className="px-6 py-3 border border-cream/25 text-[10px] uppercase tracking-[0.25em] font-semibold hover:border-gold hover:text-gold transition-colors"
-            >
-              View portfolio
-            </Link>
+          <section className="mt-20">
+            <h2 className="text-2xl md:text-3xl">More like this</h2>
+            <ReelRail reels={related} bookLabel={copy.showcase.book_label} />
           </section>
         )}
       </main>

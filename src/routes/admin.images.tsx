@@ -9,15 +9,16 @@ import {
   Star,
   X,
   Pencil,
-  Search,
-  CheckSquare,
-  Square,
   Link2,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { adminCategoriesQuery, allImagesQuery } from "@/lib/queries";
-import { variantUrl } from "@/lib/images";
+import { adminCategoriesQuery } from "@/lib/queries";
+import { parseVariants, removeStoragePaths, variantUrl } from "@/lib/images";
+import "@/components/admin/media-admin.css";
 import { PhotoUploadPanel } from "@/components/admin/photo-upload-queue";
 import { WebpOptimizer } from "@/components/admin/webp-optimizer";
 import { publishedPhotoLibraryQuery } from "@/lib/published-portfolio";
@@ -41,17 +42,60 @@ async function copyPublicLink(shortId: string) {
   }
 }
 
+// Every managed photo, fetched in pages: the shared query stops at 500.
+const adminImagesQuery = {
+  queryKey: ["images", "admin-all"],
+  staleTime: 5 * 60_000,
+  queryFn: async () => {
+    const page = (from: number) =>
+      supabase.from("images").select("*, categories(name, slug), subcategories(name, slug)")
+        .order("created_at", { ascending: false }).order("id").range(from, from + 999);
+    const all: NonNullable<Awaited<ReturnType<typeof page>>["data"]> = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await page(from);
+      if (error) throw error;
+      all.push(...(data ?? []));
+      if ((data?.length ?? 0) < 1000) return all;
+    }
+  },
+};
+
+function chunks<T>(list: T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+}
+
+/** Deletes the rows first, then their files, so the site never points at a missing photo. */
+async function deletePhotos(ids: string[]) {
+  const rows: { storage_path: string | null; variants: unknown }[] = [];
+  for (const part of chunks(ids, 100)) {
+    const { data, error } = await supabase.from("images").delete().in("id", part).select("storage_path,variants");
+    if (error) throw error;
+    rows.push(...(data ?? []));
+  }
+  const inUse = new Set<string | null>();
+  for (const part of chunks(rows.flatMap((row) => row.storage_path ?? []), 30)) {
+    const { data, error } = await supabase.from("images").select("storage_path").in("storage_path", part);
+    if (error) throw error;
+    data?.forEach((row) => inUse.add(row.storage_path));
+  }
+  await removeStoragePaths(rows.filter((row) => !row.storage_path || !inUse.has(row.storage_path)).flatMap((row) =>
+    [row.storage_path ?? "", ...Object.values(parseVariants(row.variants)).map((variant) => variant.path)]));
+}
+
 function AdminImages() {
   const qc = useQueryClient();
-  const managed = useQuery(allImagesQuery);
+  const managed = useQuery(adminImagesQuery);
   const bundled = useQuery(publishedPhotoLibraryQuery);
   const { data: categories = [] } = useQuery(adminCategoriesQuery);
   const [filterCat, setFilterCat] = useState("");
+  const [status, setStatus] = useState<"all" | "live" | "hidden" | "featured">("all");
   const [search, setSearch] = useState("");
   const [source, setSource] = useState<"all" | "managed" | "bundled">("all");
   const [viewing, setViewing] = useState<any | null>(null);
   const [editing, setEditing] = useState<any | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [arranging, setArranging] = useState(false);
+  const [working, setWorking] = useState(false);
   const [limit, setLimit] = useState(48);
 
   const filtered = useMemo(() => {
@@ -64,22 +108,36 @@ function AdminImages() {
     const photos = source === "managed" ? managedPhotos : source === "bundled" ? bundledPhotos : [...managedPhotos, ...bundledPhotos];
     return photos.filter((img) => {
       if (filterCat && img.categories?.slug !== filterCat) return false;
+      const hidden = "hidden" in img && Boolean(img.hidden);
+      if (status === "live" && hidden) return false;
+      if (status === "hidden" && !hidden) return false;
+      if (status === "featured" && !("featured" in img && img.featured)) return false;
       const tags = "tags" in img ? img.tags : undefined;
       const caption = "caption" in img ? img.caption : undefined;
       return !term || [img.title, caption, img.alt_text, img.categories?.name, img.subcategories?.name, ...(tags ?? [])]
         .filter(Boolean).join(" ").toLowerCase().includes(term);
     });
-  }, [managed.data, bundled.data, filterCat, search, source]);
+  }, [managed.data, bundled.data, filterCat, status, search, source]);
 
   const shown = filtered.slice(0, limit);
-  const selectable = shown.filter((photo) => !photo.bundled);
-  const allSelectedOnPage = selectable.length > 0 && selectable.every((photo) => selected.has(photo.id));
-  function toggleSelectAll() {
-    setSelected((previous) => {
-      const next = new Set(previous);
-      selectable.forEach((photo) => allSelectedOnPage ? next.delete(photo.id) : next.add(photo.id));
-      return next;
-    });
+  const selectable = filtered.filter((photo) => !photo.bundled);
+  const categoriesForFilter = new Map<string, string>();
+  for (const photo of bundled.data ?? []) {
+    if (photo.categories.slug && photo.categories.name) categoriesForFilter.set(photo.categories.slug, photo.categories.name);
+  }
+  for (const category of categories) categoriesForFilter.set(category.slug, category.name);
+
+  function filter(change: () => void) {
+    change();
+    setSelected(new Set());
+    setLimit(48);
+    setArranging(false);
+  }
+
+  function refresh() {
+    qc.invalidateQueries({ queryKey: ["images"] });
+    qc.invalidateQueries({ queryKey: ["photo"] });
+    qc.invalidateQueries({ queryKey: ["taxonomy"] });
   }
 
   function toggleOne(id: string) {
@@ -95,281 +153,154 @@ function AdminImages() {
       toast.error(error.message);
       return false;
     }
-    qc.invalidateQueries({ queryKey: ["images"] });
-    qc.invalidateQueries({ queryKey: ["photo"] });
-    qc.invalidateQueries({ queryKey: ["taxonomy"] });
+    refresh();
     return true;
   }
 
-  async function deleteImage(id: string) {
-    if (!confirm("Delete this photograph? This cannot be undone.")) return;
-    const { error } = await supabase.from("images").delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Deleted");
-    qc.invalidateQueries({ queryKey: ["images"] });
-    qc.invalidateQueries({ queryKey: ["photo"] });
-    qc.invalidateQueries({ queryKey: ["taxonomy"] });
+  async function remove(ids: string[]) {
+    const what = ids.length === 1 ? "this photograph" : `${ids.length} photographs`;
+    if (!ids.length || !confirm(`Permanently delete ${what} and the stored files? A category cover or page that uses one will lose its picture. This cannot be undone.`)) return;
+    setWorking(true);
+    try {
+      await deletePhotos(ids);
+      toast.success(`Deleted ${ids.length} photograph(s)`);
+    } catch (error) {
+      toast.error(`Delete was not fully completed: ${(error as Error).message}`);
+    } finally {
+      setSelected(new Set());
+      setWorking(false);
+      refresh();
+    }
   }
 
   async function bulkUpdate(patch: any) {
     if (selected.size === 0) return;
-    if (patch.hidden === false && !confirm("Publish the selected photos? Confirm they are approved for public use.")) return;
-    const ids = Array.from(selected);
-    const { error } = await supabase.from("images").update(patch).in("id", ids);
-    if (error) return toast.error(error.message);
-    toast.success(`Updated ${ids.length} photograph(s)`);
-    setSelected(new Set());
-    qc.invalidateQueries({ queryKey: ["images"] });
-    qc.invalidateQueries({ queryKey: ["photo"] });
-    qc.invalidateQueries({ queryKey: ["taxonomy"] });
+    if (patch.hidden === false && !confirm(`Publish ${selected.size} photo(s)? Confirm they are approved for public use.`)) return;
+    setWorking(true);
+    let done = 0;
+    for (const part of chunks(Array.from(selected), 100)) {
+      const { error } = await supabase.from("images").update(patch).in("id", part);
+      if (error) {
+        toast.error(`${done} updated, then: ${error.message}`);
+        break;
+      }
+      done += part.length;
+    }
+    setWorking(false);
+    if (done === selected.size) {
+      toast.success(`Updated ${done} photograph(s)`);
+      setSelected(new Set());
+    }
+    refresh();
   }
 
-  async function bulkDelete() {
-    if (selected.size === 0) return;
-    if (!confirm(`Delete ${selected.size} photograph(s)? This cannot be undone.`)) return;
-    const ids = Array.from(selected);
-    const { error } = await supabase.from("images").delete().in("id", ids);
-    if (error) return toast.error(error.message);
-    toast.success(`Deleted ${ids.length} photograph(s)`);
-    setSelected(new Set());
-    qc.invalidateQueries({ queryKey: ["images"] });
-    qc.invalidateQueries({ queryKey: ["photo"] });
-    qc.invalidateQueries({ queryKey: ["taxonomy"] });
-  }
-
-  const categoriesForFilter = new Map<string, string>();
-  for (const photo of bundled.data ?? []) {
-    if (photo.categories.slug && photo.categories.name) categoriesForFilter.set(photo.categories.slug, photo.categories.name);
-  }
-  for (const category of categories) categoriesForFilter.set(category.slug, category.name);
+  const canArrange = Boolean(filterCat) && managed.data?.some((photo) => photo.categories?.slug === filterCat);
+  const count = (hidden: boolean) => managed.data?.filter((photo) => photo.hidden === hidden).length ?? "—";
 
   return (
-    <div data-owner-uploads="enabled">
-      <header className="studio-media-header mb-6">
-        <div><h1 className="font-display text-4xl">Media Library</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Manage public website photos and private gallery drafts. Customer originals stay under Jobs.</p></div>
+    <div className="ma-page" data-owner-uploads="enabled">
+      <header className="ma-head">
+        <div><h1>Your <em>photographs</em></h1>
+          <p>Add a folder of photos, sort them into categories and choose what visitors see. Customer originals stay under Jobs.</p></div>
         <a href="/portfolios" target="_blank" rel="noreferrer" className="studio-secondary">View public portfolio</a>
       </header>
-      <div className="studio-upload-stats mb-6" aria-label="Loaded photograph counts">
-        <div><strong>{bundled.data?.length ?? "—"}</strong><span>Website archive</span></div>
-        <div><strong>{managed.data?.length ?? "—"}</strong><span>Loaded managed photos</span></div>
-        <div><strong>{managed.data?.filter(photo => !photo.hidden).length ?? "—"}</strong><span>Published managed</span></div>
-        <div><strong>{managed.data?.filter(photo => photo.hidden).length ?? "—"}</strong><span>Managed drafts</span></div>
+      <div className="ma-stats" aria-label="Photo counts">
+        <div><strong>{count(false)}</strong><span>Uploaded and live</span></div>
+        <div><strong>{count(true)}</strong><span>Drafts and hidden</span></div>
+        <div><strong>{bundled.data?.length ?? "—"}</strong><span>Built-in website archive</span></div>
       </div>
       <PhotoUploadPanel />
       <WebpOptimizer />
 
-      <div className="mb-4 flex flex-wrap gap-2" aria-label="Photo source">
-        {([["all", "All photos"], ["managed", "Managed uploads"], ["bundled", "Website archive"]] as const).map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={source === id}
-            onClick={() => { setSource(id); setSelected(new Set()); setLimit(48); }}
-            className={source === id ? "studio-primary" : "studio-secondary"}>{label}</button>
-        ))}
-      </div>
-      {source !== "bundled" && managed.isError && <p role="alert" className="mb-4 text-sm text-destructive">Managed uploads couldn’t load. <button className="underline" onClick={() => void managed.refetch()}>Try again</button></p>}
-      {source !== "managed" && bundled.isError && <p role="alert" className="mb-4 text-sm text-destructive">The website archive couldn’t load. <button className="underline" onClick={() => void bundled.refetch()}>Try again</button></p>}
-      {/* Filter + search bar */}
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <select
-          value={filterCat}
-          aria-label="Filter by gallery category"
-          onChange={(e) => { setFilterCat(e.target.value); setSelected(new Set()); setLimit(48); }}
-          className="border border-onyx/15 px-3 py-2 text-sm bg-cream"
-        >
+      <div className="ma-toolbar">
+        <select className="studio-field" aria-label="Photo source" value={source} onChange={(e) => filter(() => setSource(e.target.value as typeof source))}>
+          <option value="all">All photos</option><option value="managed">My uploads</option><option value="bundled">Website archive</option>
+        </select>
+        <select className="studio-field" aria-label="Filter by gallery category" value={filterCat} onChange={(e) => filter(() => setFilterCat(e.target.value))}>
           <option value="">All categories</option>
           {[...categoriesForFilter].map(([slug, name]) => <option key={slug} value={slug}>{name}</option>)}
         </select>
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={search}
-            aria-label="Search photos"
-            onChange={(e) => { setSearch(e.target.value); setSelected(new Set()); setLimit(48); }}
-            placeholder="Search title, caption, tag…"
-            className="w-full border border-onyx/15 pl-9 pr-3 py-2 text-sm bg-cream"
-          />
-        </div>
-        <button
-          onClick={toggleSelectAll}
-          disabled={!selectable.length}
-          className="text-xs inline-flex items-center gap-2 border border-onyx/15 px-3 py-2 hover:border-gold"
-        >
-          {allSelectedOnPage ? <CheckSquare className="size-4" /> : <Square className="size-4" />}
-          {allSelectedOnPage ? "Unselect shown" : "Select managed photos shown"}
+        <select className="studio-field" aria-label="Filter by status" value={status} onChange={(e) => filter(() => setStatus(e.target.value as typeof status))}>
+          <option value="all">Any status</option><option value="live">Live</option><option value="hidden">Draft or hidden</option><option value="featured">Featured</option>
+        </select>
+        <input type="search" className="studio-field" value={search} aria-label="Search photos" placeholder="Search title, caption, tag…"
+          onChange={(e) => filter(() => setSearch(e.target.value))} />
+        <button type="button" className="studio-secondary" disabled={!selectable.length || arranging} onClick={() => setSelected(new Set(selectable.map((photo) => photo.id)))}>
+          Select all {selectable.length}
         </button>
-        <p className="text-xs text-muted-foreground ml-auto">{filtered.length} photograph(s)</p>
+        <button type="button" className="studio-secondary" disabled={!canArrange} aria-pressed={arranging}
+          title={canArrange ? undefined : "Choose a category with uploaded photos first"}
+          onClick={() => { setSelected(new Set()); setArranging(!arranging); }}>
+          <ArrowUpDown className="size-4" aria-hidden /> Arrange order
+        </button>
       </div>
 
-      {/* Bulk action bar */}
+      {source !== "bundled" && managed.isError && <p role="alert" className="ma-notice mb-4">Your uploaded photos couldn’t load. <button className="underline" onClick={() => void managed.refetch()}>Try again</button></p>}
+      {source !== "managed" && bundled.isError && <p role="alert" className="ma-notice mb-4">The website archive couldn’t load. <button className="underline" onClick={() => void bundled.refetch()}>Try again</button></p>}
+
       {selected.size > 0 && (
-        <div className="sticky top-2 z-10 bg-onyx text-cream flex flex-wrap items-center gap-3 px-4 py-3 mb-4 shadow-lg">
-          <span className="eyebrow">{selected.size} selected</span>
-          <button
-            onClick={() => bulkUpdate({ featured: true })}
-            className="text-xs px-3 py-1.5 border border-cream/30 hover:bg-cream hover:text-onyx inline-flex items-center gap-1"
-          >
-            <Star className="size-3" /> Feature
-          </button>
-          <button
-            onClick={() => bulkUpdate({ featured: false })}
-            className="text-xs px-3 py-1.5 border border-cream/30 hover:bg-cream hover:text-onyx"
-          >
-            Unfeature
-          </button>
-          <button
-            onClick={() => bulkUpdate({ hidden: true })}
-            className="text-xs px-3 py-1.5 border border-cream/30 hover:bg-cream hover:text-onyx inline-flex items-center gap-1"
-          >
-            <EyeOff className="size-3" /> Hide
-          </button>
-          <button
-            onClick={() => bulkUpdate({ hidden: false })}
-            className="text-xs px-3 py-1.5 border border-cream/30 hover:bg-cream hover:text-onyx inline-flex items-center gap-1"
-          >
-            <Eye className="size-3" /> Show
-          </button>
-          <BulkAssign categories={categories} onApply={(patch) => bulkUpdate(patch)} />
-          <button
-            onClick={bulkDelete}
-            className="text-xs px-3 py-1.5 bg-destructive/80 hover:bg-destructive inline-flex items-center gap-1 ml-auto"
-          >
-            <Trash2 className="size-3" /> Delete
-          </button>
-          <button
-            onClick={() => setSelected(new Set())}
-            className="text-xs px-2 py-1.5 hover:opacity-70"
-            aria-label="Clear selection"
-          >
-            <X className="size-4" />
-          </button>
+        <div className="ma-bulk" role="toolbar" aria-label="Actions for selected photos">
+          <strong>{selected.size} selected{working ? " · working…" : ""}</strong>
+          <fieldset disabled={working} className="contents">
+            <button type="button" className="studio-secondary" onClick={() => bulkUpdate({ hidden: false })}><Eye className="size-4" aria-hidden /> Publish</button>
+            <button type="button" className="studio-secondary" onClick={() => bulkUpdate({ hidden: true })}><EyeOff className="size-4" aria-hidden /> Hide</button>
+            <button type="button" className="studio-secondary" onClick={() => bulkUpdate({ featured: true })}><Star className="size-4" aria-hidden /> Feature</button>
+            <button type="button" className="studio-secondary" onClick={() => bulkUpdate({ featured: false })}>Unfeature</button>
+            <BulkAssign categories={categories} onApply={(patch) => bulkUpdate(patch)} />
+            <button type="button" className="studio-secondary ma-danger ml-auto" onClick={() => remove(Array.from(selected))}><Trash2 className="size-4" aria-hidden /> Delete</button>
+            <button type="button" className="studio-icon" aria-label="Clear selection" onClick={() => setSelected(new Set())}><X className="size-4" /></button>
+          </fieldset>
         </div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-        {shown.map((img: any) => {
-          const isSelected = selected.has(img.id);
-          return (
-            <div
-              key={`${img.bundled ? "archive" : "managed"}-${img.id}`}
-              className={`relative group overflow-hidden rounded-xl bg-white border ${isSelected ? "border-gold ring-2 ring-gold" : "border-onyx/10"}`}
-            >
-              <button
-                aria-label={`Preview ${img.title || "photograph"}`}
-                className="block w-full"
-                onClick={() => setViewing(img)}
-              >
-                <img
-                  src={variantUrl(img, "thumbnail")}
-                  alt={img.alt_text || img.title || ""}
-                  loading="lazy"
-                  decoding="async"
-                  width={400}
-                  height={400}
-                  className={`w-full aspect-square object-cover ${img.hidden ? "opacity-40" : ""}`}
-                  style={{ backgroundColor: img.dominant_color ?? "#e8e2d4" }}
-                />
+      {arranging ? (
+        <ArrangeOrder
+          photos={(managed.data ?? []).filter((photo) => photo.categories?.slug === filterCat)
+            .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0) || b.created_at.localeCompare(a.created_at))}
+          onDone={() => { setArranging(false); refresh(); }}
+        />
+      ) : (
+        <ul className="ma-grid">
+          {shown.map((img: any) => (
+            <li key={`${img.bundled ? "archive" : "managed"}-${img.id}`} className="ma-tile" data-selected={selected.has(img.id)} data-hidden={Boolean(img.hidden)}>
+              <button type="button" className="block w-full" aria-label={`Preview ${img.title || "photograph"}`} onClick={() => setViewing(img)}>
+                <img className="ma-thumb" src={variantUrl(img, "thumbnail")} alt={img.alt_text || img.title || ""} loading="lazy" decoding="async" width={400} height={500} />
               </button>
-              {!img.bundled && <button
-                onClick={() => toggleOne(img.id)}
-                aria-label={isSelected ? "Unselect" : "Select"}
-                className={`absolute top-2 left-2 size-6 flex items-center justify-center rounded-sm border ${isSelected ? "bg-gold border-gold text-cream" : "bg-cream/90 border-onyx/20 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"} transition-opacity`}
-              >
-                {isSelected && <CheckSquare className="size-3.5" />}
-              </button>}
-              <div className="p-3 text-xs">
-                <p className="truncate font-medium">{img.title || "Untitled"}</p>
-                <p className="text-muted-foreground truncate text-[10px]">
-                  {img.categories?.name}
-                  {img.subcategories?.name ? ` · ${img.subcategories.name}` : ""}
-                  {img.theme ? ` · ${img.theme}` : ""}
-                </p>
-                <div className="mt-2 flex items-center gap-2">
-                  {img.hidden ? <span className="text-muted-foreground">Draft or hidden</span> : <>
-                  {img.bundled && <span className="text-muted-foreground">Website archive</span>}
-                  <a
-                    href={publicPhotoPath(img.short_id)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-mono text-[10px] text-muted-foreground truncate hover:text-gold"
-                  >
-                    {img.bundled ? "Open" : `/photo/${img.short_id}`}
-                  </a>
-                  <button
-                    title="Copy public link"
-                    onClick={() => copyPublicLink(img.short_id)}
-                    className="ml-auto inline-flex items-center gap-1 border border-onyx/15 px-2 py-1 text-[10px] hover:border-gold hover:text-gold"
-                  >
-                    <Link2 className="size-3" /> Copy link
-                  </button>
+              {!img.bundled && <label className="ma-check">
+                <input type="checkbox" checked={selected.has(img.id)} onChange={() => toggleOne(img.id)} aria-label={`Select ${img.title || "photograph"}`} />
+              </label>}
+              <div className="ma-tile-body">
+                <p className="font-semibold">{img.title || img.categories?.name || "Untitled"}</p>
+                <p className="text-muted-foreground">{[img.categories?.name, img.subcategories?.name, img.theme].filter(Boolean).join(" · ")}</p>
+                <span className="ma-badge mt-1" data-tone={img.hidden ? "muted" : undefined}>{img.hidden ? "Hidden" : img.bundled ? "Archive" : img.featured ? "Featured" : "Live"}</span>
+                <div className="ma-actions">
+                  {!img.bundled && <>
+                    <button type="button" className="studio-icon" title="Edit" aria-label="Edit photo" onClick={() => setEditing(img)}><Pencil className="size-3.5" /></button>
+                    <button type="button" className="studio-icon" title={img.hidden ? "Publish" : "Hide"} aria-label={img.hidden ? "Publish photo" : "Hide photo"} onClick={() => updateImage(img.id, { hidden: !img.hidden })}>{img.hidden ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}</button>
+                    <button type="button" className="studio-icon" title="Feature" aria-label="Feature photo" aria-pressed={Boolean(img.featured)} onClick={() => updateImage(img.id, { featured: !img.featured })}><Star className="size-3.5" fill={img.featured ? "currentColor" : "none"} /></button>
+                    <button type="button" className="studio-icon ma-danger" title="Delete" aria-label="Delete photo" onClick={() => remove([img.id])}><Trash2 className="size-3.5" /></button>
                   </>}
+                  {!img.hidden && <button type="button" className="studio-icon" title="Copy public link" aria-label="Copy public link" onClick={() => copyPublicLink(img.short_id)}><Link2 className="size-3.5" /></button>}
                 </div>
               </div>
-              {!img.bundled && <div className="absolute top-2 right-2 flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
-                <button
-                  title="Edit"
-                  onClick={() => setEditing(img)}
-                  className="p-1.5 rounded bg-cream/90 text-onyx hover:bg-onyx hover:text-cream"
-                >
-                  <Pencil className="size-3" />
-                </button>
-                <button
-                  title="Feature"
-                  onClick={() => updateImage(img.id, { featured: !img.featured })}
-                  className={`p-1.5 rounded ${img.featured ? "bg-gold text-cream" : "bg-cream/90 text-onyx"} hover:bg-gold hover:text-cream`}
-                >
-                  <Star className="size-3" />
-                </button>
-                <button
-                  title={img.hidden ? "Publish photo" : "Hide photo"}
-                  onClick={() => updateImage(img.id, { hidden: !img.hidden })}
-                  className="p-1.5 rounded bg-cream/90 text-onyx hover:bg-onyx hover:text-cream"
-                >
-                  {img.hidden ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
-                </button>
-                <button
-                  title="Delete"
-                  onClick={() => deleteImage(img.id)}
-                  className="p-1.5 rounded bg-cream/90 text-destructive hover:bg-destructive hover:text-cream"
-                >
-                  <Trash2 className="size-3" />
-                </button>
-              </div>}
-              {img.featured && !img.hidden && (
-                <span className="absolute top-2 right-2 group-hover:hidden eyebrow bg-gold text-cream px-2 py-1">
-                  Featured
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
-      {filtered.length > limit && <button type="button" className="studio-secondary mt-4" onClick={() => setLimit(limit + 48)}>Show more photos</button>}
+      {!arranging && filtered.length > limit && <button type="button" className="studio-secondary mt-4" onClick={() => setLimit(limit + 48)}>Show more photos ({filtered.length - limit} left)</button>}
       {filtered.length === 0 && (
-        <div className="text-center py-24 text-muted-foreground border border-dashed border-onyx/20">
-          <p className="font-display text-2xl mb-2">{managed.isLoading || bundled.isLoading ? "Loading photos…" : "No photographs match"}</p>
-          <p className="text-sm">{search || filterCat ? "Try clearing the search or category filter." : "Choose photos above to start a new batch."}</p>
+        <div className="ma-empty">
+          <p className="ma-title text-2xl">{managed.isLoading || bundled.isLoading ? "Loading photos…" : "No photographs match"}</p>
+          <p className="text-sm">{search || filterCat || status !== "all" ? "Try clearing the search or filters." : "Drop a folder above to start."}</p>
         </div>
       )}
 
       {viewing && (
-        <div
-          role="dialog"
-          aria-label="Photo preview"
-          className="fixed inset-0 z-[130] bg-black/90 grid place-items-center p-6"
-          onClick={() => setViewing(null)}
-        >
-          <button
-            className="absolute top-4 right-4 text-white p-3"
-            onClick={() => setViewing(null)}
-          >
-            Close preview
-          </button>
-          <img
-            src={variantUrl(viewing, "original")}
-            alt={viewing.alt_text || viewing.title || "Photo preview"}
-            className="max-w-full max-h-[85vh] object-contain"
-          />
+        <div role="dialog" aria-modal="true" aria-label="Photo preview" className="fixed inset-0 z-[130] bg-black/90 grid place-items-center p-6"
+          onClick={() => setViewing(null)} onKeyDown={(e) => { if (e.key === "Escape") setViewing(null); }}>
+          <button type="button" autoFocus className="absolute top-4 right-4 text-white p-3" onClick={() => setViewing(null)}>Close preview</button>
+          <img src={variantUrl(viewing, "original")} alt={viewing.alt_text || viewing.title || "Photo preview"} className="max-w-full max-h-[85vh] object-contain" />
         </div>
       )}
       {editing && (
@@ -382,12 +313,61 @@ function AdminImages() {
           }}
           onReplaced={(image: any) => {
             setEditing(image);
-            qc.invalidateQueries({ queryKey: ["images"] });
-            qc.invalidateQueries({ queryKey: ["photo"] });
-            qc.invalidateQueries({ queryKey: ["taxonomy"] });
+            refresh();
           }}
         />
       )}
+    </div>
+  );
+}
+
+/** Drag (or use the arrows) to set the order photos appear in one category. */
+function ArrangeOrder({ photos, onDone }: { photos: any[]; onDone: () => void }) {
+  const [list, setList] = useState(photos);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  function move(from: number, to: number) {
+    if (to < 0 || to >= list.length || from === to) return;
+    const next = [...list];
+    next.splice(to, 0, ...next.splice(from, 1));
+    setList(next);
+  }
+
+  async function save() {
+    setSaving(true);
+    const changed = list.map((photo, i) => ({ photo, i })).filter(({ photo, i }) => photo.display_order !== i);
+    for (const part of chunks(changed, 10)) {
+      const results = await Promise.all(part.map(({ photo, i }) => supabase.from("images").update({ display_order: i }).eq("id", photo.id)));
+      const failed = results.find((result) => result.error);
+      if (failed) {
+        setSaving(false);
+        return toast.error(`Order was not fully saved: ${failed.error!.message}`);
+      }
+    }
+    toast.success("New order saved");
+    onDone();
+  }
+
+  return (
+    <div>
+      <div className="ma-bulk">
+        <strong>Drag photos into the order visitors should see</strong>
+        <button type="button" className="studio-secondary ml-auto" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save order"}</button>
+      </div>
+      <ol className="ma-grid">
+        {list.map((photo, i) => (
+          <li key={photo.id} className="ma-tile" draggable onDragStart={() => setDragging(i)} onDragOver={(e) => e.preventDefault()}
+            onDrop={() => { if (dragging !== null) move(dragging, i); setDragging(null); }}>
+            <img className="ma-thumb" src={variantUrl(photo, "thumbnail")} alt={photo.alt_text || photo.title || ""} loading="lazy" />
+            <div className="ma-actions justify-center p-2">
+              <button type="button" className="studio-icon" aria-label={`Move photo ${i + 1} earlier`} disabled={i === 0} onClick={() => move(i, i - 1)}><ArrowLeft className="size-3.5" /></button>
+              <span className="self-center text-xs tabular-nums">{i + 1}</span>
+              <button type="button" className="studio-icon" aria-label={`Move photo ${i + 1} later`} disabled={i === list.length - 1} onClick={() => move(i, i + 1)}><ArrowRight className="size-3.5" /></button>
+            </div>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -630,11 +610,11 @@ function BulkAssign({ categories, onApply }: { categories: any[]; onApply: (patc
           setCat(e.target.value);
           setSub("");
         }}
-        className="text-xs bg-onyx border border-cream/30 px-2 py-1.5 text-cream"
+        className="studio-field text-[#272923]"
       >
         <option value="">Move to category…</option>
         {categories.map((c) => (
-          <option key={c.id} value={c.id} className="text-onyx">
+          <option key={c.id} value={c.id}>
             {c.name}
           </option>
         ))}
@@ -647,11 +627,11 @@ function BulkAssign({ categories, onApply }: { categories: any[]; onApply: (patc
         value={sub}
         onChange={(e) => setSub(e.target.value)}
         disabled={!cat}
-        className="text-xs bg-onyx border border-cream/30 px-2 py-1.5 text-cream disabled:opacity-40"
+        className="studio-field text-[#272923]"
       >
         <option value="">Subcategory…</option>
         {subs.map((s: any) => (
-          <option key={s.id} value={s.id} className="text-onyx">
+          <option key={s.id} value={s.id}>
             {s.name}
           </option>
         ))}
@@ -659,7 +639,8 @@ function BulkAssign({ categories, onApply }: { categories: any[]; onApply: (patc
       <button
         onClick={() => cat && onApply({ category_id: cat, subcategory_id: sub || null })}
         disabled={!cat}
-        className="text-xs px-3 py-1.5 border border-cream/30 hover:bg-cream hover:text-onyx disabled:opacity-40"
+        type="button"
+        className="studio-secondary"
       >
         Apply
       </button>

@@ -1,6 +1,6 @@
 import { assertOrigin, buildUpiUri, clean, failure, json, readLimitedJson, signTracking, UPI_CONFIG, validTracking, verifyTurnstile } from "../_lib/security.js";
 import { uuid } from "../_lib/event-catalogue.js";
-import { availableSlots, bookingDb, bookingGrant, sessionPrice, sessionsReady } from "../_lib/session-booking.js";
+import { availableSlots, bookingDb, bookingGrant, loadSessionCatalogue, sessionPrice, sessionsReady } from "../_lib/session-booking.js";
 
 export async function onRequestPost({request,env}) {
   if (!sessionsReady(env)) return failure("Online requests are unavailable. Please contact the studio.",503);
@@ -9,7 +9,10 @@ export async function onRequestPost({request,env}) {
     const raw = await readLimitedJson(request,4096);
     const id = uuid(raw.requestId);
     const gown = raw.gown === true;
-    const {item,total} = sessionPrice(raw.packageId,gown);
+    const {item,total} = sessionPrice(raw.packageId,gown,await loadSessionCatalogue(env));
+    // shownTotal is only compared, never charged.
+    if (raw.shownTotal !== undefined && raw.shownTotal !== total)
+      return failure("The price for this package has changed. Refresh the page and try again.",409);
     const name = clean(raw.name,120);
     const phone = clean(raw.phone,25).replace(/[\s()+-]/g,"");
     const themes = clean(raw.themes,300);

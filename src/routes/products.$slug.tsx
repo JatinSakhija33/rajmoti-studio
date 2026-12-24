@@ -24,9 +24,11 @@ import { SiteFooter } from "@/components/site-footer";
 import { FrameMockup, WallScalePreview, type FrameFinish } from "@/components/frame-mockup";
 import { GiftCart } from "@/features/catalogue/GiftCart";
 import { attachCartPhotos } from "@/features/catalogue/gift-design";
-import { giftSample } from "@/features/catalogue/GiftDiscovery";
+import { productPhoto, mergeCatalogue } from "@/features/catalogue/catalogue-merge";
+import { ProductPhoto } from "@/features/catalogue/ProductPhoto";
+import { catalogueProductsQuery } from "@/features/catalogue/catalogue-products";
 import { giftPrice, minimumGiftPrice } from "@/features/catalogue/gift-pricing";
-import { seedProducts, useProducts, useQuote, type Product, type QuoteLine } from "@/features/catalogue/store";
+import { seedProducts, useCatalogue, useQuote, type Product, type QuoteLine } from "@/features/catalogue/store";
 import { breadcrumbJsonLd, SITE_URL, absUrl } from "@/lib/seo";
 import { whatsappLink } from "@/lib/site";
 import {
@@ -82,10 +84,7 @@ function devotionalOffers(pricing: DevotionalPricingRow[], slug: string) {
 }
 
 function giftImage(product: Product) {
-  const source = product.image || "";
-  if (source.includes("gift-still-life")) return "/editorial/gift-still-life.webp";
-  if (source.startsWith("/products/")) return source;
-  return giftSample(product.category, product.id);
+  return productPhoto(product) ?? "/editorial/gift-still-life.webp";
 }
 
 function devotionalHeadJsonLd(product: DevotionalProduct, slug: string, pricing = DEVOTIONAL_PRICING_MATRIX) {
@@ -150,10 +149,12 @@ export const Route = createFileRoute("/products/$slug")({
     finish: typeof search.finish === "string" && search.finish ? search.finish : undefined,
     size: typeof search.size === "string" && search.size ? search.size : undefined,
   }),
-  loader: ({ params }) => {
+  loader: async ({ params, context }) => {
     const devotional = DEVOTIONAL_PRODUCTS.find((product) => product.id === params.slug);
     if (devotional) return { kind: "devotional" as const, devotional };
-    const gift = seedProducts.find((product) => product.id === params.slug);
+    // Published edits and owner-added products; the built-in catalogue if storage is unreachable.
+    const published = await context?.queryClient.ensureQueryData(catalogueProductsQuery).catch(() => null);
+    const gift = mergeCatalogue(seedProducts, published).find((product) => product.id === params.slug);
     if (gift) return { kind: "gift" as const, gift };
     throw notFound();
   },
@@ -187,6 +188,7 @@ export const Route = createFileRoute("/products/$slug")({
       };
     }
     const gift = loaderData.gift;
+    if (gift.visible === false) return { meta: [{ title: "Product not available | Rajmoti Studio" }, { name: "robots", content: "noindex" }] };
     const canonical = absUrl(`/products/${params.slug}`);
     const productJsonLd = giftHeadJsonLd(gift, params.slug);
     const breadcrumbs = breadcrumbJsonLd([
@@ -222,6 +224,9 @@ function DynamicProductPage() {
   const search = Route.useSearch();
   const [quote, setQuote] = useQuote();
   const [cartOpen, setCartOpen] = useState(false);
+  const catalogue = useCatalogue();
+  const hidden = data.kind === "gift" &&
+    (catalogue.find((item) => item.id === data.gift.id) ?? data.gift).visible === false;
 
   function addToCartAndCheckout(line: QuoteLine) {
     setQuote([...quote, line]);
@@ -249,7 +254,12 @@ function DynamicProductPage() {
           </button>
         </div>
 
-        {data.kind === "devotional" ? (
+        {data.kind === "gift" && hidden ? (
+          <div className="ed-empty">
+            <h1>This product is not available right now.</h1>
+            <Link to="/products" className="ed-button">See all products</Link>
+          </div>
+        ) : data.kind === "devotional" ? (
           <DevotionalPdp
             product={data.devotional}
             initialDeity={search.deity}
@@ -1204,8 +1214,7 @@ function GiftPdp({
   seedProduct: Product;
   onBuyNow: (line: QuoteLine) => void;
 }) {
-  const [products] = useProducts();
-  const product = products.find((item) => item.id === seedProduct.id) || seedProduct;
+  const product = useCatalogue().find((item) => item.id === seedProduct.id) || seedProduct;
   const [variantId, setVariantId] = useState(product.variants[0]?.id || "");
   const variant = product.variants.find((item) => item.id === variantId) || product.variants[0];
   const price = variant ? giftPrice(product, variant) : null;
@@ -1215,19 +1224,10 @@ function GiftPdp({
   const [script, setScript] = useState<ScriptCode>("gujarati");
   const [nameText, setNameText] = useState("");
   const [messageText, setMessageText] = useState("");
-  const [activeImage, setActiveImage] = useState(0);
   const [cartBusy, setCartBusy] = useState(false);
   const copy = GIFT_SCRIPT_COPY[script];
 
-  const images = useMemo(() => {
-    const list = [giftImage(product), giftSample(product.category, product.id)];
-    if (product.category === "gods-collection") list.push("/deities/shrinathji.jpg");
-    if (product.category === "drinkware") list.push("/products/mug-sample-couple.jpg");
-    if (["frames", "wooden", "acrylic", "canvas", "prints"].includes(product.category)) {
-      list.push("/products/frame-sample-wedding.jpg", "/products/frame-sample-family.jpg");
-    }
-    return [...new Set(list.filter(Boolean))];
-  }, [product]);
+  const photo = productPhoto(product);
 
   useEffect(() => {
     if (!photoFile) {
@@ -1267,7 +1267,7 @@ function GiftPdp({
         slug: product.id,
         title: product.name,
         description: product.description,
-        images: [images[0]],
+        images: [giftImage(product)],
         sku: product.id,
         category: product.type,
         offers: product.variants
@@ -1280,7 +1280,7 @@ function GiftPdp({
             url: `/products/${product.id}?variant=${item.id}`,
           })),
       }),
-    [product, images],
+    [product],
   );
   useLiveProductJsonLd(liveJsonLd);
 
@@ -1332,50 +1332,31 @@ function GiftPdp({
               </span>
             </div>
             <div className="w-full max-w-md pt-8">
-              <img
-                src={photoPreviewUrl || images[activeImage] || images[0]}
-                alt={photoFile ? "Your uploaded photo preview" : `${product.name} — sample personalised by Rajmoti Studio`}
-                width={900}
-                height={675}
-                className="mx-auto aspect-[4/3] w-full rounded-2xl object-contain"
-                draggable={false}
-                onContextMenu={(event) => event.preventDefault()}
-              />
+              {photoPreviewUrl || photo ? (
+                <img
+                  src={photoPreviewUrl || photo || ""}
+                  alt={photoPreviewUrl ? "Your uploaded photo preview" : product.name}
+                  width={900}
+                  height={675}
+                  className="mx-auto aspect-[4/3] w-full rounded-2xl object-contain"
+                  draggable={false}
+                />
+              ) : (
+                <div className="mx-auto aspect-[4/3] w-full overflow-hidden rounded-2xl">
+                  <ProductPhoto product={product} />
+                </div>
+              )}
               <p className="mt-3 text-center text-[11px] text-[#7a756c]">
                 {photoPreviewUrl
                   ? "Your uploaded photo — our designer shares a proof before printing."
-                  : "Sample artwork for this gift family. Upload your photo and we share a design proof before printing."}
+                  : "Upload your photo and we share a design proof before printing."}
               </p>
+              {photoPreviewUrl && (
+                <button type="button" className="ed-text-button mx-auto" onClick={() => setPhotoFile(null)}>
+                  Remove photo
+                </button>
+              )}
             </div>
-          </div>
-          <div className="pdp-gallery__thumbs" role="group" aria-label="Gift artwork views">
-            {images.map((image, index) => (
-              <button
-                key={image}
-                type="button"
-                className="pdp-thumb"
-                aria-pressed={!photoPreviewUrl && activeImage === index}
-                onClick={() => {
-                  setActiveImage(index);
-                  setPhotoFile(null);
-                }}
-              >
-                <img
-                  src={image}
-                  alt=""
-                  className="h-12 w-16 rounded object-cover"
-                  draggable={false}
-                  onContextMenu={(event) => event.preventDefault()}
-                />
-                {index === 0 ? "Product view" : `Sample ${index + 1}`}
-              </button>
-            ))}
-            {photoPreviewUrl && (
-              <button type="button" className="pdp-thumb" aria-pressed onClick={() => setPhotoFile(null)}>
-                <img src={photoPreviewUrl} alt="" className="h-12 w-16 rounded object-cover" />
-                Your photo
-              </button>
-            )}
           </div>
         </div>
 

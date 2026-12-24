@@ -1,17 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   CalendarHeart,
   Camera,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Image as ImageIcon,
   MapPin,
   MessageCircle,
-  Shield,
-  Sparkles,
   Search,
   X,
 } from "lucide-react";
@@ -24,7 +19,9 @@ import {
   type ShowcaseTab,
 } from "@/lib/portfolio-showcase-data";
 import { whatsappLink } from "@/lib/site";
+import { Lightbox } from "@/components/lightbox";
 import "@/features/editorial/storefront.css";
+import "@/features/editorial/portfolio-refresh.css";
 
 const TABS: { id: ShowcaseTab; label: string; short: string }[] = [
   { id: "weddings", label: "Weddings & Pre-Weddings", short: "Weddings" },
@@ -47,7 +44,6 @@ const EMPTY_STATES: Record<
     waMessage: string;
     cta: string;
     secondaryTo?: "/portfolios/wedding";
-    facts: { value: string; label: string }[];
   }
 > = {
   weddings: {
@@ -62,10 +58,6 @@ const EMPTY_STATES: Record<
     waMessage: "Hello Rajmoti Studio, I'm planning a wedding / pre-wedding shoot and would like to see recent wedding stories and check availability.",
     cta: "Request our wedding portfolio on WhatsApp",
     secondaryTo: "/portfolios/wedding",
-    facts: [
-      { value: "1", label: "Studio, in Jetpur" },
-      { value: "100%", label: "Private family galleries on request" },
-    ],
   },
   modelling: {
     kicker: "Modelling & Commercial · Jetpur Studio",
@@ -78,156 +70,8 @@ const EMPTY_STATES: Record<
     ],
     waMessage: "Hello Rajmoti Studio, I have a modelling or commercial shoot brief for the Jetpur studio and would like to discuss dates and rates.",
     cta: "Share your commercial brief on WhatsApp",
-    facts: [
-      { value: "Jetpur", label: "Studio shoots and on-location briefs" },
-      { value: "B2B", label: "GST invoices for commercial shoots" },
-      { value: "24h", label: "Typical response with availability" },
-    ],
   },
 };
-
-function setBodyScrollLock(locked: boolean) {
-  if (typeof document === "undefined") return;
-  document.body.style.overflow = locked ? "hidden" : "";
-}
-
-function ShowcaseLightbox({
-  photos,
-  index,
-  onIndexChange,
-  onClose,
-}: {
-  photos: ShowcasePhoto[];
-  index: number;
-  onIndexChange: (index: number) => void;
-  onClose: () => void;
-}) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const touchStart = useRef<number | null>(null);
-  const photo = photos[index];
-
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    setBodyScrollLock(true);
-    closeRef.current?.focus();
-    return () => {
-      setBodyScrollLock(false);
-      previous?.focus?.();
-    };
-  }, []);
-
-  const move = useCallback(
-    (delta: number) => {
-      onIndexChange(Math.min(photos.length - 1, Math.max(0, index + delta)));
-    },
-    [index, onIndexChange, photos.length],
-  );
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        move(1);
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        move(-1);
-      } else if (event.key === "Tab") {
-        // Keep keyboard focus inside the dialog.
-        const panel = closeRef.current?.closest<HTMLElement>("[role='dialog']");
-        if (!panel) return;
-        const focusables = [...panel.querySelectorAll<HTMLElement>("button, a[href]")].filter(
-          (el) => !el.hasAttribute("disabled"),
-        );
-        if (!focusables.length) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [move, onClose]);
-
-  if (!photo) return null;
-  return (
-    <div
-      className="ps-lightbox"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${photo.storyTitle} — image ${index + 1} of ${photos.length}`}
-      onClick={onClose}
-    >
-      <div className="ps-lightbox__panel" onClick={(event) => event.stopPropagation()}>
-        <div className="ps-lightbox__stage" onContextMenu={(event) => event.preventDefault()}
-          onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null; }}
-          onTouchEnd={(event) => { const start = touchStart.current; touchStart.current = null; const end = event.changedTouches[0]?.clientX; if (start !== null && end !== undefined && Math.abs(end - start) > 55) move(end < start ? 1 : -1); }}>
-          <img
-            key={photo.id}
-            src={photo.src}
-            alt={photo.alt}
-            draggable={false}
-            onContextMenu={(event) => event.preventDefault()}
-          />
-          <button
-            ref={closeRef}
-            type="button"
-            className="ps-lightbox__close"
-            onClick={onClose}
-            aria-label="Close photo viewer"
-          >
-            <X size={20} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="ps-lightbox__nav ps-lightbox__nav--prev"
-            onClick={() => move(-1)}
-            disabled={index === 0}
-            aria-label="Previous photograph"
-          >
-            <ChevronLeft size={22} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="ps-lightbox__nav ps-lightbox__nav--next"
-            onClick={() => move(1)}
-            disabled={index === photos.length - 1}
-            aria-label="Next photograph"
-          >
-            <ChevronRight size={22} aria-hidden />
-          </button>
-        </div>
-        <div className="ps-lightbox__bar">
-          <div>
-            <p className="ps-lightbox__counter" aria-live="polite">
-              {String(index + 1).padStart(2, "0")} / {String(photos.length).padStart(2, "0")} · USE ← → KEYS
-            </p>
-            <p className="ps-lightbox__title">{photo.title}</p>
-            <p className="ps-lightbox__story">{photo.storyTitle}</p>
-          </div>
-          <a
-            className="ps-lightbox__cta"
-            href={whatsappLink(
-              `Hello Rajmoti Studio, I loved "${photo.storyTitle}" (${photo.title}) in your portfolio and would like to book a similar shoot.`,
-            )}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <MessageCircle size={15} aria-hidden /> Book a Similar Shoot on WhatsApp
-          </a>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function StoryGallery({
   story,
@@ -267,32 +111,17 @@ function StoryGallery({
         </div>
       </header>
       <div className="ps-grid">
-        {shown.map((photo, index) => {
-          const tall = index % 7 === 0 || index % 7 === 4;
-          const wide = !tall && index % 7 === 3;
-          return (
-            <button
-              key={photo.id}
-              type="button"
-              className={`ps-shot ${tall ? "ps-shot--tall" : ""} ${wide ? "ps-shot--wide" : ""}`}
-              onClick={() => onOpen(story.photos, index)}
-              onContextMenu={(event) => event.preventDefault()}
-              aria-label={`Open photograph ${index + 1} of ${story.photos.length}: ${photo.title}`}
-            >
-              <img
-                src={photo.thumb}
-                alt={photo.alt}
-                loading="lazy"
-                decoding="async"
-                draggable={false}
-                onContextMenu={(event) => event.preventDefault()}
-              />
-              <span className="ps-shot__hint" aria-hidden="true">
-                View
-              </span>
-            </button>
-          );
-        })}
+        {shown.map((photo, index) => (
+          <button
+            key={photo.id}
+            type="button"
+            className="ps-shot"
+            onClick={() => onOpen(story.photos, index)}
+            aria-label={`Open photograph ${index + 1} of ${story.photos.length}: ${photo.title}`}
+          >
+            <img src={photo.thumb} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" />
+          </button>
+        ))}
       </div>
       {story.photos.length > 8 && <button type="button" className="portfolio-show-more" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>{expanded ? "Show fewer photographs" : `Show all ${story.photos.length} photographs`} <ArrowRight size={16} aria-hidden="true" /></button>}
     </article>
@@ -338,20 +167,15 @@ function RestorationSlider() {
           onPointerMove={onPointerMove}
           onPointerUp={stopDragging}
           onPointerCancel={stopDragging}
-          onContextMenu={(event) => event.preventDefault()}
         >
           <img
             src={AFTER_SRC}
             alt="Restored and retouched memorial portrait ready for framing"
-            draggable={false}
-            onContextMenu={(event) => event.preventDefault()}
           />
           <img
             src={BEFORE_SRC}
             alt="Aged, faded and scratched original family photograph before restoration"
             className="rs-stage__before"
-            draggable={false}
-            onContextMenu={(event) => event.preventDefault()}
           />
           <span className="rs-stage__label rs-stage__label--before">BEFORE · AGED</span>
           <span className="rs-stage__label rs-stage__label--after">AFTER · RESTORED</span>
@@ -451,7 +275,7 @@ export function PortfolioShowcase() {
   }
 
   return (
-    <section className="container-page pb-12 portfolio-stories" aria-label="Portfolio stories and categories">
+    <section className="portfolio-stories" aria-label="Portfolio stories and categories">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-onyx/10 pb-4">
         <div role="tablist" aria-label="Photography categories" className="ps-tabs">
           {TABS.map((tab, index) => (
@@ -472,15 +296,10 @@ export function PortfolioShowcase() {
             >
               <span className="hidden lg:inline">{tab.label}</span>
               <span className="lg:hidden">{tab.short}</span>
-              <span className="ps-tab__count" aria-hidden="true">
-                {counts[tab.id] || "New"}
-              </span>
+              {counts[tab.id] > 1 && <span className="ps-tab__count" aria-hidden="true">{counts[tab.id]}</span>}
             </button>
           ))}
         </div>
-        <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Shield size={13} aria-hidden /> Protected studio previews · right-click disabled
-        </p>
       </div>
 
       {allStories.length > 0 && <div className="portfolio-story-controls"><label className="portfolio-search"><Search size={17} aria-hidden="true" /><input aria-label="Search portfolio stories" placeholder="Search themes, occasions or styles" value={search} onChange={event => setSearch(event.target.value)} />{search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={16} /></button>}</label><p aria-live="polite">{stories.length} {stories.length === 1 ? "story" : "stories"}</p></div>}
@@ -504,10 +323,6 @@ export function PortfolioShowcase() {
                   Real sessions, told frame by frame.
                 </h2>
               </div>
-              <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-                Every story below is a real Rajmoti Studio session. Tap any photograph to open the
-                viewer — use ← → keys to move through the story, or book a similar shoot on WhatsApp.
-              </p>
             </div>
             <nav className="portfolio-story-links" aria-label="Jump to a story">{stories.map(story => <a key={story.id} href={`#${story.id}`}>{story.title}</a>)}</nav>
             {stories.map((story) => (
@@ -518,22 +333,6 @@ export function PortfolioShowcase() {
                 onOpen={openLightbox}
               />
             ))}
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-onyx/10 bg-[#faf7f1] p-4">
-              <p className="flex items-center gap-2 text-xs text-stone-700">
-                <Sparkles size={14} aria-hidden /> Planning a session in Jetpur or nearby? Tell
-                us the occasion and we&apos;ll suggest the right set, styling and collection.
-              </p>
-              <a
-                href={whatsappLink(
-                  `Hello Rajmoti Studio, I'd like to book a ${activeTabMeta.label} session. Please share packages and available dates.`,
-                )}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#203e2c] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#183022]"
-              >
-                <MessageCircle size={14} aria-hidden /> Book a Similar Shoot on WhatsApp
-              </a>
-            </div>
           </div>
         ) : allStories.length ? (
           <div className="portfolio-no-results"><h3>No matching stories</h3><p>Try a different theme or clear the search.</p><button type="button" className="ed-button outline" onClick={() => setSearch("")}>Clear search</button></div>
@@ -543,10 +342,13 @@ export function PortfolioShowcase() {
       </div>
 
       {lightbox && (
-        <ShowcaseLightbox
-          photos={lightbox.photos}
-          index={lightbox.index}
-          onIndexChange={(index) => setLightbox((current) => (current ? { ...current, index } : current))}
+        <Lightbox
+          images={lightbox.photos.map((photo) => ({
+            src: photo.src, width: photo.width, height: photo.height,
+            title: photo.title, alt: photo.alt, caption: photo.storyTitle, shortId: photo.id,
+          }))}
+          startIndex={lightbox.index}
+          enquiryContext={activeTabMeta.label}
           onClose={() => setLightbox(null)}
         />
       )}
@@ -592,17 +394,8 @@ function EmptyTabState({ tab }: { tab: "weddings" | "modelling" }) {
             </Link>
           )}
         </div>
-        <div className="ps-empty__facts">
-          {content.facts.map((fact) => (
-            <div key={fact.label} className="ps-empty__fact">
-              <strong>{fact.value}</strong>
-              <span>{fact.label}</span>
-            </div>
-          ))}
-        </div>
         <p className="mt-4 flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <MapPin size={12} aria-hidden /> Studio: Jetpur, Gujarat
-          <ImageIcon size={12} aria-hidden className="ml-2" /> No stock photos — only real studio work
         </p>
       </div>
     </div>

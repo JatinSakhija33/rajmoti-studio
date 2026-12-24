@@ -5,10 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Eye,
   EyeOff,
-  GripVertical,
   Plus,
   RotateCcw,
   Star,
@@ -17,8 +18,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { optimizeSiteImage } from "@/lib/images";
 import { publishedCategory } from "@/lib/hybrid-portfolio";
 import { adminCategoriesQuery, adminSubcategoriesQuery, taxonomyCountsQuery } from "@/lib/queries";
+import "@/components/admin/media-admin.css";
 
 export const Route = createFileRoute("/admin/categories")({
   component: AdminCategories,
@@ -52,8 +55,8 @@ function AdminCategories() {
     qc.invalidateQueries({ queryKey: ["category"] });
   }
 
-  async function addCategory() {
-    const name = prompt("Category name?");
+  async function addCategory(formElement: HTMLFormElement) {
+    const name = String(new FormData(formElement).get("name") ?? "").trim();
     if (!name) return;
     const { error } = await supabase.from("categories").insert({
       name,
@@ -61,6 +64,7 @@ function AdminCategories() {
       display_order: categories.length,
     });
     if (error) return toast.error(error.message);
+    formElement.reset();
     toast.success("Category created");
     refresh();
   }
@@ -100,106 +104,62 @@ function AdminCategories() {
   }
 
   return (
-    <div data-owner-uploads="enabled">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="ma-page" data-owner-uploads="enabled">
+      <header className="ma-head">
         <div>
-          <p className="eyebrow text-gold mb-2">Categories</p>
-          <h1 className="font-display text-4xl">Organize the portfolio</h1>
-          <p className="text-sm text-muted-foreground mt-2">
-            Manage gallery groups, portfolio covers and subcategories.
-          </p>
+          <h1>Portfolio <em>categories</em></h1>
+          <p>Each card is a section of the portfolio. Drag the cards to reorder them, and open one to change its name, cover and subcategories.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setShowArchived((v) => !v)}
-            className="eyebrow text-muted-foreground hover:text-gold"
-          >
-            {showArchived ? "← Back to active" : "View archived"}
-          </button>
-          <button
-            onClick={addCategory}
-            className="bg-onyx text-cream px-4 py-2 text-xs uppercase tracking-widest font-semibold hover:bg-gold flex items-center gap-2"
-          >
-            <Plus className="size-4" aria-hidden /> New category
-          </button>
-        </div>
+        <button type="button" className="studio-secondary" aria-pressed={showArchived} onClick={() => setShowArchived((v) => !v)}>
+          {showArchived ? "Back to active" : "View archived"}
+        </button>
       </header>
 
-      {isError && <p role="alert" className="mb-4 text-sm text-destructive">Categories couldn’t load. <button className="underline" onClick={() => void refetch()}>Try again</button></p>}
+      <form className="ma-toolbar" onSubmit={(e) => { e.preventDefault(); void addCategory(e.currentTarget); }}>
+        <input className="studio-field" name="name" required aria-label="New category name" placeholder="New category name, for example Maternity" />
+        <button type="submit" className="studio-primary"><Plus className="size-4" aria-hidden /> Add category</button>
+      </form>
+
+      {isError && <p role="alert" className="ma-notice mb-4">Categories couldn’t load. <button className="underline" onClick={() => void refetch()}>Try again</button></p>}
       {isPending && <p role="status" className="mb-4 text-sm">Loading categories…</p>}
-      <ul className="space-y-3">
+      <ul className="ma-grid-wide">
         {visible.map((c: Row, idx: number) => {
           const subs = subcategories.filter((s: Row) => s.category_id === c.id && !s.archived_at);
           const published = publishedCategory(c.slug);
           const photos = counts?.byCategory[published?.id ?? c.id] ?? 0;
           const cover = c.cover_image_url || published?.cover_image_url;
           return (
-            <li
-              key={c.id}
-              draggable
-              onDragStart={() => setDragId(c.id)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => onDropOn(c.id)}
-              className={`rounded-xl bg-white border ${dragId === c.id ? "border-gold" : "border-onyx/10"} flex flex-wrap items-center gap-3 p-4`}
-            >
-              <GripVertical className="size-4 text-onyx/30 cursor-grab shrink-0" aria-hidden />
-              <div className="flex flex-col shrink-0">
-                <button aria-label={`Move ${c.name} up`} onClick={() => move(c.id, -1)} disabled={idx === 0} className="p-0.5 disabled:opacity-25 hover:text-gold">
-                  <ArrowUp className="size-3.5" />
-                </button>
-                <button aria-label={`Move ${c.name} down`} onClick={() => move(c.id, 1)} disabled={idx === visible.length - 1} className="p-0.5 disabled:opacity-25 hover:text-gold">
-                  <ArrowDown className="size-3.5" />
-                </button>
+            <li key={c.id} className="ma-tile" data-selected={dragId === c.id} draggable
+              onDragStart={() => setDragId(c.id)} onDragOver={(e) => e.preventDefault()} onDrop={() => onDropOn(c.id)}>
+              {cover
+                ? <img className="ma-cover" src={cover} alt={`${c.name} cover`} loading="lazy" />
+                : <div className="ma-cover grid place-items-center text-sm text-muted-foreground">No cover yet</div>}
+              <div className="ma-tile-body">
+                <p className="ma-title text-lg">{c.name} {c.featured && <Star className="inline size-3.5" fill="currentColor" aria-label="Featured" />}</p>
+                <p className="text-muted-foreground">{photos} photo{photos === 1 ? "" : "s"} · {subs.length} subcategor{subs.length === 1 ? "y" : "ies"}</p>
+                <div className="ma-actions items-center">
+                  <span className="ma-badge mr-auto" data-tone={c.hidden ? "muted" : undefined}>{c.archived_at ? "Archived" : c.hidden ? "Hidden" : "Published"}</span>
+                  {c.archived_at ? (
+                    <button type="button" className="studio-secondary" onClick={async () => {
+                      const { error } = await supabase.from("categories").update({ archived_at: null }).eq("id", c.id);
+                      if (error) return toast.error(error.message);
+                      toast.success("Restored");
+                      refresh();
+                    }}><RotateCcw className="size-3.5" aria-hidden /> Restore</button>
+                  ) : <>
+                    <button type="button" className="studio-icon" aria-label={`Move ${c.name} earlier`} disabled={idx === 0} onClick={() => move(c.id, -1)}><ArrowLeft className="size-3.5" /></button>
+                    <button type="button" className="studio-icon" aria-label={`Move ${c.name} later`} disabled={idx === visible.length - 1} onClick={() => move(c.id, 1)}><ArrowRight className="size-3.5" /></button>
+                    <button type="button" className="studio-primary" onClick={() => setEditingId(c.id)}>Edit</button>
+                  </>}
+                </div>
               </div>
-              {cover ? (
-                <img src={cover} alt="" width={56} height={56} className="size-14 object-cover shrink-0" />
-              ) : (
-                <div aria-hidden className="size-14 bg-cream border border-onyx/10 shrink-0" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-xl truncate">
-                  {c.name}
-                  {c.featured && <Star className="inline size-3.5 ml-2 text-gold" aria-label="Featured" />}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {subs.length} subcategor{subs.length === 1 ? "y" : "ies"} · {photos} public photo{photos === 1 ? "" : "s"} · /{c.slug}
-                </p>
-                <p className="text-xs mt-1 inline-flex items-center gap-1.5">
-                  <span className={`size-1.5 rounded-full ${c.hidden ? "bg-muted-foreground" : "bg-gold"}`} aria-hidden />
-                  {c.archived_at ? "Archived" : c.hidden ? "Hidden" : "Published"}
-                </p>
-              </div>
-              {c.archived_at ? (
-                <button
-                  onClick={async () => {
-                    await supabase.from("categories").update({ archived_at: null }).eq("id", c.id);
-                    toast.success("Restored");
-                    refresh();
-                  }}
-                  className="eyebrow text-gold hover:underline inline-flex items-center gap-1"
-                >
-                  <RotateCcw className="size-3.5" aria-hidden /> Restore
-                </button>
-              ) : (
-                <button
-                  onClick={() => setEditingId(c.id)}
-                  className="eyebrow border border-onyx/15 px-4 py-2 hover:border-gold hover:text-gold"
-                >
-                  Edit
-                </button>
-              )}
             </li>
           );
         })}
       </ul>
 
-      {visible.length === 0 && (
-        <div className="text-center py-24 border border-dashed border-onyx/20 text-muted-foreground">
-          <p className="font-display text-2xl italic mb-2">
-            {showArchived ? "Nothing archived." : "No categories yet."}
-          </p>
-          {!showArchived && <p className="text-sm">Create your first portfolio category above.</p>}
-        </div>
+      {!isPending && visible.length === 0 && (
+        <div className="ma-empty"><p className="ma-title text-2xl">{showArchived ? "Nothing archived." : "No categories yet."}</p></div>
       )}
 
       {editing && (
@@ -366,9 +326,10 @@ function CategoryEditor({
           <Field label="Cover image URL">
             <input value={form.cover_image_url} onChange={(e) => set("cover_image_url", e.target.value)} placeholder="https://…" className="field-input" />
           </Field>
+          <CoverUpload onUploaded={(url) => set("cover_image_url", url)} />
           <GalleryPhotoPicker onSelect={(url) => set("cover_image_url", url)} />
           {form.cover_image_url && (
-            <img src={form.cover_image_url} alt="" className="w-full aspect-[3/1] object-contain border border-onyx/10" />
+            <img src={form.cover_image_url} alt="" className="w-full max-h-72 rounded-xl object-contain border border-onyx/10" />
           )}
 
           <Field label="Display name">
@@ -579,6 +540,7 @@ function SubcategoryForm({ sub, photos, onDone }: { sub: Row; photos: number; on
       <Field label="Slug"><input value={form.slug} onChange={(e) => set("slug", e.target.value)} className="field-input" /></Field>
       <Field label="Description"><textarea value={form.description} onChange={(e) => set("description", e.target.value)} rows={2} className="field-input" /></Field>
       <Field label="Cover image URL"><input value={form.cover_image_url} onChange={(e) => set("cover_image_url", e.target.value)} className="field-input" /></Field>
+      <CoverUpload onUploaded={(url) => set("cover_image_url", url)} />
       <GalleryPhotoPicker onSelect={(url) => set("cover_image_url", url)} />
       <Field label="SEO title"><input value={form.seo_title} onChange={(e) => set("seo_title", e.target.value)} className="field-input" /></Field>
       <Field label="SEO description"><textarea value={form.seo_description} onChange={(e) => set("seo_description", e.target.value)} rows={2} className="field-input" /></Field>
@@ -594,6 +556,30 @@ function SubcategoryForm({ sub, photos, onDone }: { sub: Row; photos: number; on
         <button onClick={archive} className="eyebrow text-muted-foreground hover:text-destructive">Archive</button>
       </div>
     </div>
+  );
+}
+
+/** Uploads a new cover straight from the computer; the editor's Save button keeps it. */
+function CoverUpload({ onUploaded }: { onUploaded: (url: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <label className="studio-secondary cursor-pointer">
+      {busy ? "Uploading…" : "Upload a new cover"}
+      <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={async (e) => {
+        const file = e.currentTarget.files?.[0];
+        e.currentTarget.value = "";
+        if (!file) return;
+        setBusy(true);
+        try {
+          onUploaded(await optimizeSiteImage(file));
+          toast.success("Cover uploaded. Press save to keep it.");
+        } catch (error) {
+          toast.error((error as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }} />
+    </label>
   );
 }
 

@@ -8,6 +8,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { removeStoragePaths } from "@/lib/images";
 
 export type ReelRow = Database["public"]["Tables"]["reels"]["Row"];
 
@@ -16,9 +17,8 @@ export type Reel = ReelRow & {
   packages?: { name: string; slug: string; price: number | null; currency: string } | null;
 };
 
+/** Older reels live in this Supabase bucket; new uploads go to Cloudflare R2. */
 export const REEL_BUCKET = "reels";
-/** Matches the gallery pipeline: long-lived signed links, never raw paths. */
-export const REEL_URL_TTL = 60 * 60 * 24 * 365 * 10;
 
 const REEL_FIELDS =
   "id,short_id,title,description,video_url,poster_url,aspect_ratio,category_id,package_id,location,featured,published,display_order,created_at";
@@ -127,27 +127,72 @@ export function publicReelTitle(reel: { title?: string | null; categories?: { na
 /* Storage (admin only)                                                        */
 /* -------------------------------------------------------------------------- */
 
-export function reelVideoPath(reelId: string, ext: string) {
-  return `${reelId}/web.${ext}`;
+export const MAX_REEL_BYTES = 50 * 1024 * 1024;
+
+/** Removes the files behind reel links, whether they are in R2 or the older Supabase buckets. */
+export async function removeReelFiles(urls: (string | null | undefined)[]) {
+  const gallery: string[] = [];
+  const reels: string[] = [];
+  for (const url of urls) {
+    if (!url) continue;
+    if (url.startsWith("/media/")) gallery.push(`r2://${url.slice(7)}`);
+    else {
+      const match = /\/storage\/v1\/object\/(?:sign|public)\/(gallery|reels)\/([^?]+)/.exec(url);
+      if (match) (match[1] === "reels" ? reels : gallery).push(decodeURIComponent(match[2]!));
+    }
+  }
+  await removeStoragePaths(gallery);
+  if (reels.length) {
+    const { error } = await supabase.storage.from(REEL_BUCKET).remove(reels);
+    if (error) throw error;
+  }
 }
 
-/**
- * Uploads an already web-optimised video (H.264 MP4 / WebM). Heavy transcoding
- * is intentionally left outside the app — the Worker runtime cannot do it and
- * browser-side video encoding is not acceptable for visitors.
- */
-export async function uploadReelVideo(reelId: string, file: File, preview = false) {
-  const ext = file.name.toLowerCase().endsWith(".webm") ? "webm" : "mp4";
-  const path = preview
-    ? `${reelId}/preview-${crypto.randomUUID()}.${ext}`
-    : reelVideoPath(reelId, ext);
-  const { error } = await supabase.storage
-    .from(REEL_BUCKET)
-    .upload(path, file, { upsert: true, cacheControl: "31536000", contentType: file.type || "video/mp4" });
-  if (error) throw new Error(error.message);
-  const { data, error: signErr } = await supabase.storage
-    .from(REEL_BUCKET)
-    .createSignedUrl(path, REEL_URL_TTL);
-  if (signErr || !data?.signedUrl) throw new Error(signErr?.message ?? "Could not create a link for this video");
-  return { path, url: data.signedUrl };
+/** Explains why a video may play badly for visitors. Empty when it looks fine. */
+export async function videoWarnings(file: File): Promise<string[]> {
+  const warnings: string[] = [];
+  if (file.size > 15 * 1024 * 1024)
+    warnings.push(`Large file (${Math.round(file.size / 1048576)} MB): it will start slowly on phones. Export at 1080p, about 8 Mbps.`);
+  if (file.type === "video/mp4") {
+    // The codec name sits in the MP4 header, which is at the start or the end of the file.
+    const edge = 4 * 1024 * 1024;
+    const text = new TextDecoder("latin1").decode(await file.slice(0, edge).arrayBuffer()) +
+      new TextDecoder("latin1").decode(await file.slice(Math.max(edge, file.size - edge)).arrayBuffer());
+    if (!/avc[13]/.test(text))
+      warnings.push("This does not look like H.264 video, so some phones will not play it. Export as MP4 (H.264).");
+  }
+  return warnings;
+}
+
+/** Grabs a still frame from a video for its poster. Rejects if this browser cannot decode it. */
+export async function capturePoster(file: Blob): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  const once = (name: string) =>
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Could not read a frame from this video")), 15000);
+      video.addEventListener(name, () => { clearTimeout(timer); resolve(); }, { once: true });
+      video.addEventListener("error", () => { clearTimeout(timer); reject(new Error("This browser cannot play the video")); }, { once: true });
+    });
+  try {
+    const loaded = once("loadeddata");
+    video.src = url;
+    await loaded;
+    const seeked = once("seeked");
+    video.currentTime = Math.min(1, (video.duration || 0) / 2) || 0.01;
+    await seeked;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")?.drawImage(video, 0, 0);
+    const frame = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    if (!frame) throw new Error("Could not read a frame from this video");
+    return frame;
+  } finally {
+    video.removeAttribute("src");
+    URL.revokeObjectURL(url);
+  }
 }

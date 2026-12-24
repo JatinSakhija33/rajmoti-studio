@@ -21,6 +21,7 @@ import searchPages from "@/lib/search-pages.json";
 import { localBusinessJsonLd, searchPageHead } from "@/lib/seo";
 import { useStyles, useQuote, useProducts } from "@/features/catalogue/store";
 import { giftPrice } from "@/features/catalogue/gift-pricing";
+import "@/features/editorial/portfolio-refresh.css";
 export const Route = createFileRoute("/contact")({
   validateSearch: (s: Record<string, unknown>) => ({
     package: typeof s.package === "string" ? s.package : undefined,
@@ -185,7 +186,7 @@ function Contact() {
   return (
     <div className="editorial">
       <SiteNav />
-      <main className="ed-wrap enquiry-page">
+      <main className="ed-wrap enquiry-page pg-page pg-contact">
         {sent ? (
           <section className="enquiry-success">
             <CheckCircle2 size={42} />
@@ -213,7 +214,7 @@ function Contact() {
           </section>
         ) : (
           <>
-            <div className="enquiry-heading">
+            <div className="enquiry-heading pg-intro">
               <p className="ed-kicker">{t.kicker}</p>
               <h1>{t.title}</h1>
               <p className="ed-copy">{t.intro}</p>
@@ -229,7 +230,7 @@ function Contact() {
 
             {/* Single Verified Jetpur Studio Card */}
             <section
-              className="mb-12 border border-[#1C1917]/12 bg-[#F2ECE1]/70 p-6 sm:p-8"
+              className="pg-card pg-studio-card"
               aria-label="Jetpur Studio Details"
             >
               <div className="grid gap-6 md:grid-cols-3 md:items-center">
@@ -270,9 +271,6 @@ function Contact() {
                   </a>
                 </div>
               </div>
-              <p className="mt-4 border-t border-[#1C1917]/10 pt-3 text-xs text-[#736D62]">
-                Send us a message in English or ગુજરાતી · Direct studio line: +91 94290 70317
-              </p>
             </section>
             <div className="enquiry-layout">
               <form lang={gu ? "gu" : "en"} className="enquiry-form" onSubmit={submit}>
@@ -498,7 +496,7 @@ function Contact() {
             </div>
           </>
         )}
-        <section className="mt-16 border-t border-onyx/10 pt-10">
+        <section className="photo-package-section">
           <h2 className="mb-3 font-display text-3xl">
             {gu ? "સ્ટુડિયોની મુલાકાત લો" : "Visit the studio"}
           </h2>

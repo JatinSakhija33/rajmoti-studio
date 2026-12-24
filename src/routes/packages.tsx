@@ -9,7 +9,7 @@ import { SessionBooking, type BookingLink, type SessionPackage } from "@/feature
 import { canonicalFor } from "@/lib/seo";
 import { formatPrice } from "@/lib/site";
 import portfolio from "@/lib/published-portfolio.json";
-import catalogue from "@/lib/session-packages.json";
+import { useSessionCatalogue } from "@/lib/session-catalogue";
 import "@/features/sessions/session-packages.css";
 
 export const Route = createFileRoute("/packages")({
@@ -45,12 +45,14 @@ function SessionPhoto({ id, eager = false }: { id: string; eager?: boolean }) {
   const photo = photos.get(id);
   if (!photo) return null;
   const {medium,thumbnail} = photo.variants;
-  return <img src={medium.url} srcSet={`${thumbnail.url} ${thumbnail.width}w, ${medium.url} ${medium.width}w`}
+  // The card shape follows the photo, so nothing is letterboxed or cropped hard.
+  return <img className={medium.width > medium.height ? "is-wide" : "is-tall"} src={medium.url} srcSet={`${thumbnail.url} ${thumbnail.width}w, ${medium.url} ${medium.width}w`}
     sizes="(max-width: 650px) 88vw, 420px" width={medium.width} height={medium.height}
     alt={photo.alt} loading={eager ? "eager" : "lazy"} decoding="async" />;
 }
 
 function Packages() {
+  const catalogue = useSessionCatalogue();
   const {id,token}: {id?:string;token?:string} = Route.useSearch();
   const navigate = useNavigate({from:"/packages"});
   const [selection,setSelection] = useState<SessionPackage>();
@@ -74,7 +76,7 @@ function Packages() {
             </nav>
           </div>
           <div className="packages-theme-row">
-            {themes.map(([id,label]) => <figure key={id}><SessionPhoto id={id} eager /><figcaption>{label}</figcaption></figure>)}
+            {themes.map(([id,label]) => { const size = photos.get(id)?.variants.medium; return <figure key={id} style={{flexGrow: size ? size.width / size.height : 1}}><SessionPhoto id={id} eager /><figcaption>{label}</figcaption></figure>; })}
           </div>
         </header>
 
@@ -99,11 +101,11 @@ function Packages() {
               {catalogue.filter((item) => item.category === section.id).map((item) => {
                 const gown = !!gowns[item.id];
                 const album = item.album === "mahir" || item.album === "jeeva" ? item.album : undefined;
-                return <article key={item.id} className="photo-package">
+                return <article key={item.id} className={"photo-package" + ((photos.get(item.photo ?? "")?.variants.medium.width ?? 2) < (photos.get(item.photo ?? "")?.variants.medium.height ?? 1) ? "" : " is-wide")}>
                   {item.id === "baby-outdoor" ? <AlbumImage album="mahir" sheet={1} /> : item.photo && <SessionPhoto id={item.photo} />}
                   <div className="photo-package-body">
                     <h3>{item.name}</h3>
-                    <p className="package-description">{packageDescriptions[item.id]}</p>
+                    <p className="package-description">{item.description ?? packageDescriptions[item.id]}</p>
                     <div className="package-price-line"><strong className="collection-price">{formatPrice(item.price)}</strong><span>base package</span></div>
                     <p className="package-inclusion-label">What’s included</p>
                     <ul className="package-inclusions">{item.features.map((feature) => <li key={feature}><Check size={15} aria-hidden="true" /> <span>{feature}</span></li>)}</ul>
@@ -129,7 +131,7 @@ function Packages() {
               <div className="photo-package-body"><h3>Family portraits</h3><p>Studio and outdoor portraits for families of all sizes.</p>
                 <Link className="ed-button outline" to="/contact" search={{session:"Family"}}>Ask about family portraits</Link></div>
             </article>
-            <article className="photo-package"><img src="/products/frame-sample-wedding.jpg" alt="Rajmoti Studio wedding photography sample" loading="lazy" />
+            <article className="photo-package is-wide"><div className="package-text-card" aria-hidden="true"><span>Haldi · Mandap · Pheras</span><em>Your wedding, your story.</em></div>
               <div className="photo-package-body"><h3>Weddings</h3><p>Tell us your dates, venue and the events you want covered for a custom quote.</p>
                 <Link className="ed-button outline" to="/contact" search={{session:"Wedding"}}>Ask about wedding coverage</Link></div>
             </article>

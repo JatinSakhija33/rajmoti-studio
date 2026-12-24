@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Camera } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { recentPortfolioUploadsQuery } from "@/lib/queries";
+import { useState } from "react";
+import { categoriesQuery, recentPortfolioUploadsQuery } from "@/lib/queries";
 import { publicImageTitle, variantUrl, variantSrcSet } from "@/lib/images";
-import taxonomy from "@/lib/published-portfolio-taxonomy.json";
 import "@/features/editorial/portfolio-refresh.css";
 import { PortfolioShowcase } from "@/components/portfolio-showcase";
 import { absUrl, breadcrumbJsonLd } from "@/lib/seo";
@@ -39,47 +39,60 @@ export const Route = createFileRoute("/portfolios/")({
   component: PortfoliosIndex,
 });
 
+/** Justified row: each card grows with its photo's shape, so nothing is cropped or letterboxed. */
+function Cover({ category }: { category: { slug: string; name: string; cover_image_url?: string | null } }) {
+  const [ratio, setRatio] = useState(1.5);
+  const cover = category.cover_image_url?.startsWith("/demo/") ? null : category.cover_image_url;
+  const measure = (img: HTMLImageElement | null) => {
+    if (img?.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight);
+  };
+  return (
+    <Link to="/portfolios/$category" params={{ category: category.slug }} className={`portfolio-cover${cover ? "" : " is-text"}`} style={{ flex: `${ratio} 1 calc(var(--cover-h) * ${ratio})` }}>
+      {cover && <img ref={measure} onLoad={(e) => measure(e.currentTarget)} src={cover} alt={`${category.name} photography by Rajmoti Studio`} style={{ aspectRatio: ratio }} decoding="async" />}
+      <span>{category.name}<ArrowRight size={15} aria-hidden="true" /></span>
+    </Link>
+  );
+}
+
 function PortfoliosIndex() {
   const { data: recent = [] } = useQuery(recentPortfolioUploadsQuery);
+  const { data: categories = [] } = useQuery(categoriesQuery);
   return (
-    <div className="editorial bg-[#FAF7F2] text-[#1C1917]">
-      <header className="ed-wrap portfolio-intro">
-        <div className="portfolio-intro-copy"><p className="ed-kicker">Portfolios · Jetpur Studio</p>
-        <h1 className="max-w-3xl">
-          Stories photographed <em>without hurry.</em>
-        </h1>
-        <p className="ed-copy">
-          Real sessions from our Jetpur studio and across Gujarat—grouped as calm stories so you can
-          feel the pace and warmth of a full shoot.
-        </p><div className="portfolio-intro-actions"><a href="#portfolio-stories" className="ed-button">Explore stories <ArrowRight size={16} /></a><Link to="/packages" className="ed-button outline">Explore session prices</Link></div></div>
-        <div className="portfolio-intro-photos">{taxonomy.map(category => <Link key={category.slug} to="/portfolios/$category" params={{category:category.slug}} className="portfolio-cover"><img src={category.cover} alt={`${category.name} photography by Rajmoti Studio`} className="size-full object-contain" loading="eager" decoding="async" /><span>{category.name}<ArrowRight size={15} aria-hidden="true" /></span></Link>)}</div>
+    <>
+      <header className="pg-intro is-split">
+        <div>
+          <p className="ed-kicker">Portfolios · Jetpur Studio</p>
+          <h1>Stories photographed <em>without hurry.</em></h1>
+          <p className="ed-copy">
+            Real sessions from our Jetpur studio and across Gujarat—grouped as calm stories so you can
+            feel the pace and warmth of a full shoot.
+          </p>
+          <div className="pg-actions">
+            <a href="#portfolio-stories" className="ed-button">Explore stories <ArrowRight size={16} /></a>
+            <Link to="/packages" className="ed-button outline">Explore session prices</Link>
+          </div>
+        </div>
+        <div className="portfolio-intro-photos">
+          {categories.map((category) => <Cover key={category.slug} category={category} />)}
+        </div>
       </header>
 
-      {recent.length > 0 && <section className="ed-wrap portfolio-recent" aria-labelledby="recent-portfolio-title">
-        <div className="portfolio-recent-heading"><div><p className="ed-kicker">From the studio</p><h2 id="recent-portfolio-title">Recently added</h2></div><span><Camera size={16} aria-hidden="true" /> New portfolio photographs</span></div>
+      {recent.length > 0 && <section className="photo-package-section" aria-labelledby="recent-portfolio-title">
+        <div className="packages-section-heading"><div><p className="ed-kicker">From the studio</p><h2 id="recent-portfolio-title">Recently added</h2></div></div>
         <div className="portfolio-recent-grid">{recent.filter(photo => photo.short_id).map(photo => <Link key={photo.id} to="/photo/$shortId" params={{shortId:photo.short_id}} className="portfolio-recent-photo">
-          <img src={variantUrl(photo, "medium")} srcSet={variantSrcSet(photo)} sizes="(max-width:640px) 45vw, (max-width:1000px) 30vw, 22vw" alt={photo.alt_text || publicImageTitle(photo.title) || "Rajmoti Studio photograph"} loading="lazy" decoding="async" />
+          <img src={variantUrl(photo, "medium")} srcSet={variantSrcSet(photo)} sizes="(max-width:640px) 45vw, (max-width:1000px) 30vw, 22vw" alt={photo.alt_text || publicImageTitle(photo.title) || "Rajmoti Studio photograph"} width={photo.width ?? 3} height={photo.height ?? 2} loading="lazy" decoding="async" />
           <span>{publicImageTitle(photo.title) || "View photograph"} <ArrowRight size={14} /></span>
         </Link>)}</div>
       </section>}
-      <div id="portfolio-stories"><PortfolioShowcase /></div>
+      <div id="portfolio-stories" className="photo-package-section"><PortfolioShowcase /></div>
 
-      <section className="border-t border-[#1C1917]/10 bg-[#F2ECE1]/70 py-16 lg:py-20">
-        <div className="ed-wrap flex flex-wrap items-center justify-between gap-6">
-          <div className="space-y-2">
-            <p className="ed-kicker">Transparent Pricing</p>
-            <h2 className="font-display text-3xl text-[#1C1917]">
-              Ready to see what each session includes?
-            </h2>
-            <p className="text-sm text-[#4B463E]">
-              Compare package prices, studio and outdoor options, edited photographs and included albums.
-            </p>
-          </div>
-          <Link to="/packages" className="ed-button">
-            View Session Packages <ArrowRight size={16} />
-          </Link>
+      <section className="photo-package-section pg-band">
+        <div>
+          <h2>Ready to see what each session includes?</h2>
+          <p>Compare package prices, studio and outdoor options, edited photographs and included albums.</p>
         </div>
+        <Link to="/packages" className="ed-button outline">View Session Packages <ArrowRight size={16} /></Link>
       </section>
-    </div>
+    </>
   );
 }

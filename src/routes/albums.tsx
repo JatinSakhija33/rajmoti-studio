@@ -4,6 +4,8 @@ import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { AlbumImage, AlbumReader, albums, type AlbumId } from "@/features/albums/AlbumReader";
 
+import "@/features/editorial/portfolio-refresh.css";
+
 export const Route = createFileRoute("/albums")({
   validateSearch: (search): { album?: AlbumId } => ({
     album: search.album === "mahir" || search.album === "jeeva" ? search.album : undefined,
@@ -18,7 +20,7 @@ function AlbumsPage() {
   return (
     <div className="editorial">
       <SiteNav />
-      <main className="ed-wrap album-main">
+      <main className="ed-wrap album-main pg-page pg-albums">
         {album ? (
           <>
             <Link to="/albums" search={{}} className="ed-text-button">
@@ -30,7 +32,13 @@ function AlbumsPage() {
           </>
         ) : (
           <>
-            <h1>Photo albums</h1>
+            <header className="pg-intro">
+              <div>
+                <p className="ed-kicker">Printed memories</p>
+                <h1>Photo <em>albums.</em></h1>
+                <p className="ed-copy">Turn the pages of sample albums designed by the studio.</p>
+              </div>
+            </header>
             <div className="album-shelf">
               {(["mahir", "jeeva"] as const).map((id) => (
                 <Link className="album-card" key={id} to="/albums" search={{ album: id }}>

@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { HardDrive, ImageIcon, TrendingUp, AlertTriangle, ExternalLink, Sparkles, Loader2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
-import { formatBytes, isOptimized, variantUrl } from "@/lib/images";
+import { formatBytes, isOptimized, MEDIA_SETUP, mediaStatus, variantUrl } from "@/lib/images";
+import "@/components/admin/media-admin.css";
 import { CLOUD_GALLERY_COUNT, CLOUD_VARIANTS_COUNT } from "@/lib/hybrid-portfolio";
 import {
   emptyReport,
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/admin/storage")({
 });
 
 const FREE_TIER_BYTES = 1024 * 1024 * 1024; // 1 GB indicative free quota
+const R2_FREE_BYTES = 10 * 1024 * 1024 * 1024;
 
 function AdminStorage() {
   const qc = useQueryClient();
@@ -74,18 +76,20 @@ function AdminStorage() {
   }
 
   return (
-    <div className="max-w-5xl">
-      <header className="mb-8">
-        <p className="eyebrow text-gold mb-2">Storage</p>
-        <h1 className="font-display text-4xl">Studio storage overview</h1>
-        <Link to="/admin/settings" search={{ tab: "connections" }} className="studio-secondary mt-3">Check connections</Link>
-        <p className="text-sm text-muted-foreground mt-2">Cloudflare Pages keeps the published portfolio. Supabase holds studio records; optional R2 stores new private workflow files. The figures below include only Supabase image metadata.</p>
+    <div className="ma-page">
+      <header className="ma-head">
+        <div>
+          <h1>Studio <em>storage</em></h1>
+          <p>New photos and videos are kept in Cloudflare R2. Older uploads stay in Supabase and keep working.</p>
+        </div>
+        <Link to="/admin/settings" search={{ tab: "connections" }} className="studio-secondary">Check connections</Link>
       </header>
+      <MediaUsage />
 
-      <section className="border border-onyx/10 bg-white p-5 mb-6 space-y-2 text-sm">
-        <h2 className="font-display text-xl">Cloudflare published portfolio</h2>
+      <section className="ma-card space-y-2 text-sm">
+        <h2 className="">Cloudflare published portfolio</h2>
         <p><strong>{CLOUD_GALLERY_COUNT} approved photographs</strong> and {CLOUD_VARIANTS_COUNT} web variants already live on Cloudflare Pages.</p>
-        <p className="text-xs text-muted-foreground">No copy into Supabase Storage is needed. New private R2 job photos are excluded from the Supabase totals shown below.</p>
+        <p className="text-xs text-muted-foreground">These ship with the website itself. The Supabase totals below do not include R2 files.</p>
         <p className="text-xs text-amber-900">These files remain public until they are removed from the deployed website. Hiding a database row cannot unpublish an existing Cloudflare asset.</p>
       </section>
 
@@ -101,9 +105,9 @@ function AdminStorage() {
         />
       </div>
 
-      <section className="bg-white border border-onyx/10 p-6 mb-8">
+      <section className="ma-card">
         <div className="flex items-center justify-between mb-2">
-          <h2 className="font-display text-xl">Supabase gallery metadata (estimate)</h2>
+          <h2 className="">Supabase gallery metadata (estimate)</h2>
           <span className={`text-xs ${warn ? "text-destructive" : "text-muted-foreground"}`}>{formatBytes(summary.totalBytes)} of {formatBytes(FREE_TIER_BYTES)} indicative</span>
         </div>
         <div className="h-2 bg-onyx/10 overflow-hidden">
@@ -114,13 +118,13 @@ function AdminStorage() {
         </p>
       </section>
 
-      <section className="bg-white border border-onyx/10 p-6 mb-8">
+      <section className="ma-card">
         <div className="flex items-start justify-between gap-6 mb-4">
           <div>
-            <h2 className="font-display text-xl mb-1">Optimize the library</h2>
+            <h2 className=" mb-1">Optimize the library</h2>
             <p className="text-sm text-muted-foreground max-w-xl">
               Older photographs are stored at full camera size. Optimizing converts each one into four web-ready sizes,
-              keeps the largest derivative at 2560px, and retains the source original unchanged.
+              stores the copies in Cloudflare R2 (largest 2560px), and retains the source original unchanged.
             </p>
           </div>
           <button
@@ -175,8 +179,8 @@ function AdminStorage() {
         )}
       </section>
 
-      <section className="bg-white border border-onyx/10 p-6">
-        <h2 className="font-display text-xl mb-4">Largest photographs</h2>
+      <section className="ma-card">
+        <h2 className=" mb-4">Largest photographs</h2>
         {largest.length === 0 ? (
           <p className="text-sm text-muted-foreground italic">Nothing uploaded yet.</p>
         ) : (
@@ -203,6 +207,26 @@ function AdminStorage() {
   );
 }
 
+function MediaUsage() {
+  const { data, error, isLoading } = useQuery({ queryKey: ["media-status", "usage"], queryFn: () => mediaStatus(true), retry: false });
+  const bytes = data?.bytes ?? 0;
+  const pct = Math.min(100, (bytes / R2_FREE_BYTES) * 100);
+  return (
+    <section className="ma-card">
+      <h2>Photos and videos (Cloudflare R2)</h2>
+      {isLoading ? <p role="status">Checking storage…</p>
+        : error ? <p role="alert" className="ma-notice">Storage usage is unavailable: {error.message}</p>
+        : !data?.bound ? <p role="alert" className="ma-notice">{MEDIA_SETUP}</p>
+        : <>
+          <p className="mb-2 text-sm"><strong>{formatBytes(bytes)}</strong> of 10 GB free · {data.files} files{data.partial ? " (more not counted)" : ""}</p>
+          <div className="ma-meter" role="meter" aria-label="R2 storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+            <div data-warn={pct > 80} style={{ width: `${pct}%` }} />
+          </div>
+        </>}
+    </section>
+  );
+}
+
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="border border-onyx/10 p-4">
@@ -214,7 +238,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
 
 function Stat({ icon: Icon, label, value, tone }: { icon: any; label: string; value: string; tone?: "warn" | "ok" }) {
   return (
-    <div className="bg-white border border-onyx/10 p-6">
+    <div className="ma-card">
       <div className="flex items-center justify-between mb-6 text-muted-foreground">
         <p className="eyebrow">{label}</p>
         <Icon className={`size-4 ${tone === "warn" ? "text-destructive" : ""}`} />

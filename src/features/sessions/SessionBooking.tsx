@@ -3,9 +3,9 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { TurnstileCheck } from "@/features/catalogue/TurnstileCheck";
 import { UpiQrCode } from "@/components/UpiQrCode";
 import { formatPrice, whatsappLink } from "@/lib/site";
-import prices from "@/lib/session-packages.json";
+import type { SessionPackage } from "@/lib/session-catalogue";
 
-export type SessionPackage = (typeof prices)[number];
+export type { SessionPackage };
 export type BookingLink = { id: string; token: string };
 type Slot = { id: string; label: string };
 type BookingStatus = {
@@ -77,7 +77,7 @@ function BookingForm({ item, gown, onReceipt }: {
     try {
       const response = await fetch("/api/session-bookings",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({requestId:requestId.current,packageId:item.id,gown,date,slot,token,themes,
+        body:JSON.stringify({requestId:requestId.current,packageId:item.id,gown,shownTotal:total,date,slot,token,themes,
           name:fields.get("name"),phone:fields.get("phone"),payment:fields.get("payment")}),
       });
       const data = await response.json();

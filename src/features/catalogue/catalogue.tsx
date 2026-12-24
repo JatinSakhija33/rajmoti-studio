@@ -1,24 +1,35 @@
-import { GiftCustomizer } from "./GiftCustomizer";
-import { GiftDiscovery, giftSample } from "./GiftDiscovery";
-import { TempleFramesSection } from "./TempleFramesSection";
-import { giftPrice, minimumGiftPrice } from "./gift-pricing";
-import { rememberCartPhotos, type GiftDraft } from "./gift-design";
-import { GiftCart } from "./GiftCart";
-import { useMemo, useState, useRef } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  ArrowUpRight,
+  GiftCustomizer,
+} from "./GiftCustomizer";
+import {
+  giftPrice,
+} from "./gift-pricing";
+import {
+  rememberCartPhotos,
+  type GiftDraft,
+} from "./gift-design";
+import {
+  GiftCart,
+} from "./GiftCart";
+import {
+  GIFT_FAMILIES,
+} from "./families";
+import {
+  ProductPhoto,
+} from "./ProductPhoto";
+import "@/features/editorial/storefront.css";
+import searchPages from "@/lib/search-pages.json";
+import {
+  useState,
+  useRef,
+} from "react";
+import {
+  Link,
+  useNavigate,
+} from "@tanstack/react-router";
+import {
   ArrowRight,
-  Search,
-  SlidersHorizontal,
-  X,
-  Check,
   Plus,
-  Minus,
-  Layers,
-  Heart,
-  Package,
-  Scale,
   ShoppingBag,
 } from "lucide-react";
 import {
@@ -28,9 +39,12 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import searchPages from "@/lib/search-pages.json";
-import { SiteNav } from "@/components/site-nav";
-import { SiteFooter } from "@/components/site-footer";
+import {
+  SiteNav,
+} from "@/components/site-nav";
+import {
+  SiteFooter,
+} from "@/components/site-footer";
 import {
   categories,
   useProducts,
@@ -38,107 +52,20 @@ import {
   type Product,
   type QuoteLine,
 } from "./store";
-import { toast } from "sonner";
+import {
+  toast,
+} from "sonner";
 
-const initial = {
-  category: "",
-  material: "",
-  shape: "",
-  size: "",
-  printing: "",
-  capacity: "",
-  usage: "",
-  personalisation: "",
-  occasion: "",
-  recipient: "",
-  availability: "",
-};
-type Filters = typeof initial;
-function normal(s: string) {
-  return s
-    .toLowerCase()
-    .replace(/[×x]/g, "x")
-    .replace(/\s+/g, "")
-    .replace(/inches|inch/g, "in");
-}
 export function Catalogue({ productId, preferredVariantId }: { productId?: string; preferredVariantId?: string }) {
   const [products] = useProducts();
   const [quote, setQuote] = useQuote();
   const navigate = useNavigate();
-  const [q, setQ] = useState("");
-  const [filters, setFilters] = useState<Filters>(initial);
-  const [budget, setBudget] = useState<number | null>(null);
-  const [sort, setSort] = useState("featured");
-  const [showFilters, setShowFilters] = useState(false);
-  const [shown, setShown] = useState(12);
-  const [compare, setCompare] = useState<string[]>([]);
-  const [comparing, setComparing] = useState(false);
   const [showQuote, setShowQuote] = useState(false);
   const activeProduct = products.find((p) => p.id === productId);
   const lastProduct = useRef<Product | undefined>(undefined);
   if (activeProduct) lastProduct.current = activeProduct;
   const product = productId ? activeProduct : lastProduct.current;
-  const matching = useMemo(
-    () =>
-      products
-        .filter((p) => {
-          const term = normal(q);
-          const hay = normal(
-            [
-              p.name,
-              p.id,
-              p.material,
-              p.shape,
-              p.type,
-              categories.find((c) => c.id === p.category)?.name,
-              p.printing,
-              ...p.variants.flatMap((v) => [v.size, v.metric || "", v.thickness, v.id]),
-            ].join(" "),
-          );
-          return (
-            (!q || hay.includes(term)) &&
-            (budget == null || (minimumGiftPrice(p) != null && minimumGiftPrice(p)! <= budget)) &&
-            (!filters.category || p.category === filters.category || (filters.category === "magazines" && p.category === "albums")) &&
-            (!filters.material || p.material === filters.material) &&
-            (!filters.shape || p.shape === filters.shape) &&
-            (!filters.size || p.variants.some((v) => v.size === filters.size)) &&
-            (!filters.printing || p.printing === filters.printing) &&
-            (!filters.capacity || p.photoCapacity === filters.capacity) &&
-            (!filters.usage || p.usage === filters.usage) &&
-            (!filters.personalisation || p.personalisation.includes(filters.personalisation)) &&
-            (!filters.occasion || p.occasions.includes(filters.occasion)) &&
-            (!filters.recipient || p.recipients.includes(filters.recipient)) &&
-            (!filters.availability || p.availability === filters.availability)
-          );
-        })
-        .sort((a, b) =>
-          sort === "az"
-            ? a.name.localeCompare(b.name)
-            : sort === "variants"
-              ? b.variants.length - a.variants.length
-              : 0,
-        ),
-    [products, q, filters, sort, budget],
-  );
-  const update = (key: keyof Filters, value: string) => {
-    setFilters((f) => ({ ...f, [key]: value }));
-    setShown(12);
-  };
-  const open = (id?: string) => {
-    const variant = products.find((p) => p.id === id)?.variants
-      .find((v) => v.size === filters.size)?.id;
-    return navigate({ to: "/gifts", search: { product: id, variant }, resetScroll: false });
-  };
-  function toggleCompare(id: string) {
-    setCompare((list) => {
-      if (list.includes(id)) return list.filter((x) => x !== id);
-      if (list.length === 3) {
-        toast.info("Compare up to three products at a time.");
-        return list;
-      }
-      return [...list, id];
-    });
-  }
+  const open = (id?: string) => navigate({ to: "/gifts", search: { product: id, variant: undefined }, resetScroll: false });
   function add(line: QuoteLine) {
     const existing = quote.findIndex(
       (x) =>
@@ -161,330 +88,56 @@ export function Catalogue({ productId, preferredVariantId }: { productId?: strin
     toast.success(line.quoteOnly ? "Product added to your quote shortlist." : "Your gift design was saved to the cart.");
     open(undefined);
   }
-  const active = Object.entries(filters).filter(([, v]) => v);
-  const reset = () => {
-    setFilters(initial);
-    setQ("");
-    setBudget(null);
-    setShown(12);
-  };
   return (
-    <div className="editorial gift-store">
+    <div className="editorial gift-store shop">
       <SiteNav />
-      <main>
-        <section className="gift-intro ed-wrap">
-          <div>
-            <p className="ed-kicker">The Rajmoti gift collection</p>
-            <h1>
-              Personalised photo gifts
-              <br />
-              <em>in Jetpur.</em>
-            </h1>
-            <p className="ed-copy">
-              Turn a favourite photograph into a custom mug, wooden frame, acrylic print or keychain.
-              Ask Rajmoti Studio for a quote, or try a design with your own photo.
-            </p>
-            <a className="ed-button" href="#directory">
-              Explore the directory <ArrowRight size={16} />
-            </a>
-
+      <main className="ed-wrap ed-section space-y-10">
+        <header className="shop-hero">
+          <p className="ed-kicker">Rajmoti Studio · Jetpur</p>
+          <h1>
+            Personalised photo gifts <em>in Jetpur.</em>
+          </h1>
+          <p className="ed-copy">
+            Turn a favourite photograph into a mug, frame, cushion or lamp. Choose a gift below to
+            see sizes and order, or preview your own photo on popular designs.
+          </p>
+          <div className="shop-hero__actions">
+            <Link to="/products" search={{ tab: "personalized-gifts" }} className="ed-button">
+              Browse all gifts <ArrowRight size={16} aria-hidden />
+            </Link>
+            <button type="button" className="ed-button outline" onClick={() => setShowQuote(true)}>
+              <ShoppingBag size={16} aria-hidden /> Your cart <span className="count-pill">{quote.length}</span>
+            </button>
           </div>
-          <figure className="gift-intro-image">
-            <img
-              src="/editorial/gift-still-life.webp"
-              width="1536"
-              height="1024"
-              alt="Illustrative photo frame, acrylic block, album and gift packaging"
-            />
-            <figcaption>
-              Illustrative concept photography · actual products to be confirmed
-            </figcaption>
-          </figure>
-        </section>
-        <div className="ed-wrap">
-          <div className="ed-notice">
-            <Layers size={18} />
-            <p>
-              <strong>Make it personal.</strong> Upload a photograph to explore your design. Sample
-              artwork illustrates the possibilities; materials and preparation times need studio
-              confirmation. Items without a confirmed price are available by quotation.
-            </p>
-          </div>
-        </div>
-        <section className="ed-wrap ed-section">
-          <h2>Explore popular personalised gifts</h2>
-          <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
-            <li>
-              <a href="#temple-frames" className="ed-text-button">
-                Carved Mandir &amp; Memorial Temple Frames (18×24) <ArrowRight size={15} />
-              </a>
-            </li>
-            {searchPages.products.map((item) => <li key={item.slug}>
-              <Link to="/gifts/$productSlug" params={{ productSlug: item.slug }} className="ed-text-button">{item.heading} <ArrowRight size={15} /></Link>
-            </li>)}
-          </ul>
-        </section>
-        <TempleFramesSection
-          onBuyNow={(line) => {
-            add(line);
-            setShowQuote(true);
-          }}
-        />
-        <GiftDiscovery onCategory={value => { update("category", value); document.getElementById("directory")?.scrollIntoView({ behavior: "smooth" }); }} onOccasion={value => update("occasion", value)} onRecipient={value => update("recipient", value)} onBudget={value => { setBudget(value); setShown(12); }} onProduct={id => open(id)} />
-        <section id="directory" className="ed-wrap directory-section">
-          <div className="ed-section-heading">
-            <div>
-              <p className="ed-kicker">A thoughtful choice, down to the detail</p>
-              <h2>Find your keepsake.</h2>
-            </div>
-            <div className="ed-actions">
-              <button className="ed-button outline" onClick={() => setShowQuote(true)}>
-                Your cart <span className="count-pill">{quote.length}</span>
-              </button>
-            </div>
-          </div>
-          <div className="catalogue-layout">
-            <aside className="category-sidebar">
-              <h3>Browse by family</h3>
-              <button
-                className={!filters.category ? "active" : ""}
-                onClick={() => update("category", "")}
-              >
-                All products <span>{products.length}</span>
-              </button>
-              {categories.map((c, i) => (
-                <button
-                  key={c.id}
-                  className={filters.category === c.id ? "active" : ""}
-                  onClick={() => update("category", c.id)}
-                >
-                  <span className="category-index">{String(i + 1).padStart(2, "0")}</span>
-                  <span>{c.name}</span>
-                  <span>{products.filter((p) => p.category === c.id || (c.id === "magazines" && p.category === "albums")).length}</span>
-                </button>
-              ))}
-            </aside>
-            <div className="catalogue-results">
-              <div className="catalogue-toolbar">
-                <label className="ed-search">
-                  <Search size={18} />
-                  <input
-                    aria-label="Search product directory"
-                    placeholder="Search products, codes, materials or sizes…"
-                    value={q}
-                    onChange={(e) => {
-                      setQ(e.target.value);
-                      setShown(12);
-                    }}
-                  />
-                  {q && (
-                    <button aria-label="Clear search" onClick={() => setQ("")}>
-                      <X size={16} />
-                    </button>
-                  )}
-                </label>
-                <button
-                  className="ed-button outline"
-                  aria-expanded={showFilters}
-                  onClick={() => setShowFilters((v) => !v)}
-                >
-                  <SlidersHorizontal size={17} /> Filters{" "}
-                  {active.length > 0 && `(${active.length})`}
-                </button>
-              </div>
-              <div className="mobile-category">
-                <label>
-                  Product family
-                  <select
-                    value={filters.category}
-                    onChange={(e) => update("category", e.target.value)}
-                  >
-                    <option value="">All product families</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              {showFilters && (
-                <div className="filter-panel">
-                  {(
-                    [
-                      ["material", "Material", products.map((p) => p.material)],
-                      ["shape", "Shape", products.map((p) => p.shape)],
-                      [
-                        "size",
-                        "Size / capacity",
-                        products.flatMap((p) => p.variants.map((v) => v.size)),
-                      ],
-                      ["printing", "Printing method", products.map((p) => p.printing)],
-                      ["capacity", "Photo capacity", products.map((p) => p.photoCapacity)],
-                      ["usage", "Usage", products.map((p) => p.usage)],
-                      [
-                        "personalisation",
-                        "Personalisation",
-                        products.flatMap((p) => p.personalisation),
-                      ],
-                      ["occasion", "Occasion", products.flatMap((p) => p.occasions)],
-                      ["recipient", "Recipient", products.flatMap((p) => p.recipients)],
-                      ["availability", "Availability", products.map((p) => p.availability)],
-                    ] as [keyof Filters, string, string[]][]
-                  ).map(([key, label, options]) => (
-                    <label key={key}>
-                      {label}
-                      <select aria-label={label} value={filters[key]} onChange={(e) => update(key, e.target.value)}>
-                        <option value="">All</option>
-                        {[...new Set(options)].sort().map((o) => (
-                          <option key={o}>{o}</option>
-                        ))}
-                      </select>
-                    </label>
-                  ))}
-                  <button className="ed-text-button" onClick={reset}>
-                    Reset all filters
-                  </button>
-                </div>
-              )}
-              {active.length > 0 && (
-                <div className="filter-chips">
-                  {active.map(([k, v]) => (
-                    <button key={k} onClick={() => update(k as keyof Filters, "")}>
-                      {k === "category" ? categories.find((c) => c.id === v)?.name : v}
-                      <X size={12} />
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="results-meta">
-                <span aria-live="polite">
-                  {matching.length} product{matching.length !== 1 ? "s" : ""} ·{" "}
-                  {matching.reduce((n, p) => n + p.variants.length, 0)} proposed variants
+        </header>
+        <section aria-labelledby="gifts-popular">
+          <div className="shop-head"><h2 id="gifts-popular">Popular personalised gifts</h2></div>
+          <div className="shop-grid">
+            {searchPages.products.filter((item) => products.some((p) => p.id === item.sku)).map((item) => (
+              <Link key={item.slug} to="/gifts/$productSlug" params={{ productSlug: item.slug }} className="shop-card">
+                <span className="shop-card__media">
+                  <ProductPhoto product={products.find((p) => p.id === item.sku)!} />
                 </span>
-                <label>
-                  Sort{" "}
-                  <select
-                    aria-label="Sort products"
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value)}
-                  >
-                    <option value="featured">Directory order</option>
-                    <option value="az">Name A–Z</option>
-                    <option value="variants">Most size options</option>
-                  </select>
-                </label>
-              </div>
-              {matching.length === 0 ? (
-                <div className="ed-empty">
-                  <Search size={28} />
-                  <h3>No matching keepsakes yet.</h3>
-                  <p>Try a broader size, material or product family.</p>
-                  <button className="ed-button outline" onClick={reset}>
-                    Clear search & filters
-                  </button>
-                </div>
-              ) : (
-                <div className="product-grid">
-                  {matching.slice(0, shown).map((p) => {
-                    const illustratedProduct = p.imageKind === "Illustrative product image" ? p.image : undefined;
-                    const image = illustratedProduct || (!p.id.startsWith("SHP-") ? giftSample(p.category, p.id) : "");
-                    return <article className="product-card" key={p.id}>
-                      <button
-                        className={"compare-toggle " + (compare.includes(p.id) ? "selected" : "")}
-                        onClick={() => toggleCompare(p.id)}
-                        aria-label={`Compare ${p.name}`}
-                        aria-pressed={compare.includes(p.id)}
-                      >
-                        {compare.includes(p.id) ? <Check size={15} /> : <Plus size={15} />}
-                      </button>
-                      <button className="product-card-main" onClick={() => open(p.id)}>
-                        {image && (
-                          <div className={"gift-product-photograph gift-family-" + p.category}>
-                            <img src={image} alt="" loading="lazy" />
-                            <small>{illustratedProduct ? "Illustrative product image" : "Sample artwork"}</small>
-                          </div>
-                        )}
-                        <div className="product-card-copy">
-                          <p className="ed-kicker">
-                            {p.material} · {p.shape}
-                          </p>
-                          <h3>{p.name}</h3>
-                          <p className="product-size-list">
-                            {p.variants
-                              .slice(0, 3)
-                              .map((v) => v.size)
-                              .join(" / ")}
-                            {p.variants.length > 3 ? ` +${p.variants.length - 3} more` : ""}
-                          </p>
-                          <div className="product-card-bottom">
-                            <span>{minimumGiftPrice(p) == null ? "Price on request" : `From ₹${minimumGiftPrice(p)}`}</span>
-                            <ArrowUpRight size={18} />
-                          </div>
-                        </div>
-                      </button>
-                    </article>;
-                  })}
-                </div>
-              )}
-              {shown < matching.length && (
-                <div className="load-more">
-                  <button className="ed-button outline" onClick={() => setShown((n) => n + 12)}>
-                    Show more products <Plus size={16} />
-                  </button>
-                  <span>
-                    Showing {Math.min(shown, matching.length)} of {matching.length}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-        <section className="ed-wrap ed-material-section">
-          <p className="ed-kicker">Details make the difference</p>
-          <h2>Choose how your memory feels.</h2>
-          <div className="material-grid">
-            {[
-              {
-                name: "Acrylic",
-                body: "Explore clear surfaces, depth and polished edges. Confirm the thickness and mounting before production.",
-              },
-              {
-                name: "Wood",
-                body: "Warm grain and a tactile finish. Ask to see a sample of the proposed frame or engraved surface.",
-              },
-              {
-                name: "Paper & linen",
-                body: "Compare paper finish, binding and cover texture in person before choosing your album.",
-              },
-            ].map((m) => (
-              <article key={m.name}>
-                <h3>{m.name}</h3>
-                <p>{m.body}</p>
-              </article>
+                <span className="shop-card__body"><strong>{item.heading}</strong></span>
+              </Link>
             ))}
           </div>
-          <p className="ed-footnote">
-            Material and finish details are confirmed by the studio before an order.
-          </p>
+        </section>
+        <section aria-labelledby="gifts-groups">
+          <div className="shop-head"><h2 id="gifts-groups">Browse by kind</h2></div>
+          <div className="flex flex-wrap gap-2">
+            {GIFT_FAMILIES.map((family) => (
+              <Link key={family.id} to="/products" search={{ tab: "personalized-gifts" }} hash={family.id} className="ed-button outline">
+                {family.title}
+              </Link>
+            ))}
+            <Link to="/products" search={{ tab: "carved-temple-18x24" }} className="ed-button outline">
+              Carved temple frames
+            </Link>
+          </div>
         </section>
       </main>
       <SiteFooter />
-      {compare.length > 0 && (
-        <div className="compare-bar">
-          <span>
-            <Scale size={18} /> {compare.length} of 3 selected
-          </span>
-          <button onClick={() => setCompare([])}>Clear</button>
-          <button
-            className="ed-button"
-            disabled={compare.length < 2}
-            onClick={() => setComparing(true)}
-          >
-            Compare variants <ArrowRight size={16} />
-          </button>
-        </div>
-      )}
       <Dialog open={!!productId} onOpenChange={(v) => !v && open(undefined)}>
         <DialogContent className="ed-modal product-modal gift-product-modal">
           <DialogHeader>
@@ -498,18 +151,6 @@ export function Catalogue({ productId, preferredVariantId }: { productId?: strin
           ) : (
             <p>This product code is not in the directory. Close this panel to continue browsing.</p>
           )}
-        </DialogContent>
-      </Dialog>
-      <Dialog open={comparing} onOpenChange={setComparing}>
-        <DialogContent className="ed-modal compare-modal">
-          <DialogHeader>
-            <DialogTitle>Compare the details.</DialogTitle>
-            <DialogDescription>
-              Select a variant in each column. Every specification is proposed, not confirmed
-              inventory.
-            </DialogDescription>
-          </DialogHeader>
-          <Compare products={products.filter((p) => compare.includes(p.id))} size={filters.size} />
         </DialogContent>
       </Dialog>
       {quote.length > 0 && <div className="gift-cart-pill"><button className="ed-button" onClick={() => setShowQuote(true)}><ShoppingBag size={17}/>Your cart <span>{quote.length}</span></button></div>}
@@ -683,76 +324,5 @@ function ProductDetail({
         </table>
       </details>
     </>
-  );
-}
-function Compare({ products, size }: { products: Product[]; size: string }) {
-  const [selected, setSelected] = useState<Record<string, string>>({});
-  const variantFor = (p: Product) =>
-    p.variants.find((v) => v.id === selected[p.id]) ??
-    p.variants.find((v) => v.size === size) ??
-    p.variants[0];
-  const rows = [
-    "Material",
-    "Shape",
-    "Size",
-    "Thickness",
-    "Finish",
-    "Printing",
-    "Photo capacity",
-    "Personalisation",
-    "Packaging",
-    "Availability",
-    "Price",
-  ];
-  return (
-    <div className="comparison-scroll">
-      <table className="comparison-table">
-        <thead>
-          <tr>
-            <th>Detail</th>
-            {products.map((p) => (
-              <th key={p.id}>
-                {p.name}
-                <select
-                  aria-label={`Variant for ${p.name}`}
-                  value={variantFor(p).id}
-                  onChange={(e) => setSelected({ ...selected, [p.id]: e.target.value })}
-                >
-                  {p.variants.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.size} · {v.finish}
-                    </option>
-                  ))}
-                </select>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((key) => (
-            <tr key={key}>
-              <th>{key}</th>
-              {products.map((p) => {
-                const v = variantFor(p);
-                const data: Record<string, string> = {
-                  Material: p.material,
-                  Shape: p.shape,
-                  Size: v.size,
-                  Thickness: v.thickness,
-                  Finish: v.finish,
-                  Printing: p.printing,
-                  "Photo capacity": p.photoCapacity,
-                  Personalisation: p.personalisation.join(", "),
-                  Packaging: p.packaging.join(", "),
-                  Availability: p.availability,
-                  Price: giftPrice(p, v) == null ? "Price on request" : "₹" + giftPrice(p, v)?.toLocaleString("en-IN"),
-                };
-                return <td key={p.id}>{data[key]}</td>;
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }

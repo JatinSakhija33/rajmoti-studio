@@ -1,4 +1,5 @@
 import { catalogueStore, readCataloguePrices, validatePriceChanges, writeCataloguePrices } from "../_lib/catalogue-prices.js";
+import { readCatalogue } from "../_lib/catalogue-products.js";
 import { assertOrigin, failure, json, requireOwner } from "../_lib/security.js";
 
 export async function onRequestGet({ env }) {
@@ -39,11 +40,12 @@ export async function onRequestPost({ env, request }) {
       }
       body += decoder.decode(value, { stream: true });
     }
+    let products;
     const input = JSON.parse(body + decoder.decode());
-    if (!validatePriceChanges(input?.productId, input?.prices)) {
+    if (!validatePriceChanges(input?.productId, input?.prices, products = await readCatalogue(store))) {
       return failure("Use a valid rupee amount or leave the price on request for each variant", 400);
     }
-    const saved = await writeCataloguePrices(store, input.revision, input.prices);
+    const saved = await writeCataloguePrices(store, input.revision, input.prices, products);
     if (!saved) return failure("Prices changed in another session. Reload prices before publishing.", 409);
     return json({ configured: true, ...saved });
   } catch (error) {

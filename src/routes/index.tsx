@@ -5,40 +5,34 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight, MapPin, Star, Truck } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { PhotographyChapters } from "@/components/photography-chapters";
 import { StudioMap } from "@/components/studio-map";
 import { HomePhotoCarousel } from "@/components/home-photo-carousel";
-import { HomePathGateway } from "@/components/home-path-gateway";
+import { HomeChapters } from "@/components/home-chapters";
+import { HomeReelsTeaser } from "@/components/home-reels";
 import { HomeBestSellers } from "@/components/home-best-sellers";
-import { HomePortfolioMasonry } from "@/components/home-portfolio-masonry";
-import { HomeGoogleReviews } from "@/components/home-google-reviews";
-import { HomeQuickInquiryBar } from "@/components/home-quick-bar";
-import { HomeTrending } from "@/components/home-trending";
 import { HomePriceGuide } from "@/components/home-price-guide";
+import { HomeGoogleReviews } from "@/components/home-google-reviews";
 import { HomeFaq } from "@/components/home-faq";
-import { HomeGalleryMarquee } from "@/components/home-gallery-marquee";
+import { useHomeContent } from "@/components/home-content";
 import { InstagramFeed, type InstagramCms } from "@/components/instagram-feed";
 import { WhatsAppGlyph } from "@/components/whatsapp-glyph";
 import "@/features/editorial/home-gallery.css";
 import "@/features/editorial/storefront.css";
 import "@/features/editorial/home-warm.css";
 import { useReveal } from "@/lib/use-reveal";
-import { faqJsonLd } from "@/lib/home-answers";
 import { directionsLink, SITE, waMessage, whatsappLink } from "@/lib/site";
 import { searchPageHead, localBusinessJsonLd } from "@/lib/seo";
 import searchPages from "@/lib/search-pages.json";
 export const Route = createFileRoute("/")({
   head: () => ({
     ...searchPageHead(searchPages.home),
-    scripts: [
-      { type: "application/ld+json", children: JSON.stringify(localBusinessJsonLd()) },
-      { type: "application/ld+json", children: JSON.stringify(faqJsonLd()) },
-    ],
+    scripts: [{ type: "application/ld+json", children: JSON.stringify(localBusinessJsonLd()) }],
   }),
   component: Home,
 });
 function Home() {
   const { data: content = {} } = useQuery(siteContentQuery);
+  const copy = useHomeContent();
   const contact = (content.contact ?? {}) as { address?: string; hours?: string };
   const address = contact.address?.trim() || SITE.location;
   const instagram = (content.instagram ?? {}) as InstagramCms;
@@ -75,7 +69,7 @@ function Home() {
   const bookingLink = whatsappLink(waMessage.booking());
 
   return (
-    <div ref={root} className="editorial home-warm home-with-quickbar">
+    <div ref={root} className="editorial home-warm">
       <SiteNav />
       <main>
         <HomePhotoCarousel content={content.hero}>
@@ -111,76 +105,48 @@ function Home() {
 
         <ul className="ed-wrap warm-trust" aria-label="Why families choose Rajmoti Studio">
           <li>
-            <Star size={15} aria-hidden fill="currentColor" /> 4.8 Google rating
+            <Star size={15} aria-hidden fill="currentColor" /> {copy.trust.rating}
           </li>
           <li>
-            <MapPin size={15} aria-hidden /> Studio in Jetpur, shoots across Saurashtra
+            <MapPin size={15} aria-hidden /> {copy.trust.location}
           </li>
           <li>
-            <Truck size={15} aria-hidden /> Gifts shipped across India
+            <Truck size={15} aria-hidden /> {copy.trust.shipping}
           </li>
         </ul>
 
-        <HomePathGateway />
-        <HomeTrending />
+        <HomeChapters />
+        <HomeReelsTeaser />
         <HomeBestSellers />
-        <HomePortfolioMasonry />
         <HomePriceGuide />
-        <HomeGoogleReviews />
-        <PhotographyChapters showCollectionsLink />
 
         <section className="ed-wrap ed-section" aria-labelledby="experience-heading">
           <div className="ed-section-heading" data-reveal>
             <div>
               <h2 id="experience-heading">
-                From first message to your <em>favourite</em> frame
+                {copy.steps.heading} <em>{copy.steps.heading_italic}</em> {copy.steps.heading_end}
               </h2>
             </div>
-            <p className="ed-copy narrow">
-              Booking takes a few WhatsApp messages. The fun part happens at the studio.
-            </p>
+            <p className="ed-copy narrow">{copy.steps.text}</p>
           </div>
           <div className="experience-grid" data-reveal-stagger>
-            {[
-              {
-                n: "01",
-                title: "Say hello on WhatsApp",
-                text: "Share the occasion, your date and the look you love. Send reference photos if you have them.",
-              },
-              {
-                n: "02",
-                title: "Pick your themes",
-                text: "Choose sets, props, outfits and add-ons like a cinematic reel or a designer gown.",
-              },
-              {
-                n: "03",
-                title: "Shoot day",
-                text: "Bright sets, playful direction and plenty of breaks for little ones.",
-              },
-              {
-                n: "04",
-                title: "Edits, prints & gifts",
-                text: "Pick your favourites, then turn them into albums, magazines, frames or gifts.",
-              },
-            ].map((s) => (
-              <article key={s.n}>
-                <span>{s.n}</span>
-                <h3>{s.title}</h3>
-                <p>{s.text}</p>
+            {copy.steps.items.map((step, index) => (
+              <article key={index}>
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
               </article>
             ))}
           </div>
         </section>
 
+        <HomeGoogleReviews />
         <HomeFaq />
+        <InstagramFeed cms={instagramCms} />
 
         <section className="ed-wrap ed-section closing-invite" data-reveal>
-          <h2>
-            Ready for your <em>shoot</em>?
-          </h2>
-          <p className="ed-copy">
-            Tell us the date and the occasion. We'll send slots, themes and prices on WhatsApp.
-          </p>
+          <h2>{copy.visit.heading}</h2>
+          <p className="ed-copy">{copy.visit.text}</p>
           <div className="ed-actions">
             <a
               className="ed-button warm-btn warm-btn--wa"
@@ -188,31 +154,28 @@ function Home() {
               target="_blank"
               rel="noreferrer"
             >
-              <WhatsAppGlyph size={17} /> Book on WhatsApp
+              <WhatsAppGlyph size={17} /> {copy.visit.book_button}
             </a>
             <Link to="/packages" className="ed-button warm-btn warm-btn--ivory">
-              View packages
+              {copy.visit.packages_button}
             </Link>
           </div>
         </section>
-        <HomeGalleryMarquee />
-        <InstagramFeed cms={instagramCms} />
         <section className="ed-wrap pb-16 sm:pb-24">
           <div className="flex flex-wrap items-end justify-between gap-4 border-t border-onyx/10 pt-10">
             <div>
-              <h2>Visit our Jetpur studio</h2>
+              <h2>{copy.visit.map_heading}</h2>
               <p className="ed-copy mt-3">{address}</p>
               {contact.hours?.trim() && <p className="mt-2 text-sm">{contact.hours}</p>}
             </div>
             <a className="ed-text-button" href={directionsLink(`${SITE.name}, ${address}`)}>
-              Get directions <ArrowUpRight size={16} aria-hidden="true" />
+              {copy.visit.directions_label} <ArrowUpRight size={16} aria-hidden="true" />
             </a>
           </div>
           <StudioMap />
         </section>
       </main>
       <SiteFooter />
-      <HomeQuickInquiryBar />
     </div>
   );
 }

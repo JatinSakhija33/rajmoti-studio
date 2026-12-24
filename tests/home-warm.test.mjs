@@ -6,14 +6,13 @@ const read = (path) => readFileSync(process.cwd() + "/" + path, "utf8");
 
 const homeFiles = [
   "src/routes/index.tsx",
-  "src/components/home-path-gateway.tsx",
-  "src/components/home-portfolio-masonry.tsx",
   "src/components/home-best-sellers.tsx",
-  "src/components/home-trending.tsx",
+  "src/components/home-chapters.tsx",
+  "src/components/home-reels.tsx",
+  "src/components/home-content.ts",
   "src/components/home-price-guide.tsx",
   "src/components/home-google-reviews.tsx",
   "src/components/home-faq.tsx",
-  "src/components/photography-chapters.tsx",
   "src/components/site-footer.tsx",
   "src/lib/home-answers.ts",
   "src/lib/homepage-gallery.ts",
@@ -50,8 +49,9 @@ test("every FAQ answer is a 40–60 word direct answer and ships as FAQPage JSON
       .filter(Boolean).length;
     assert.ok(words >= 40 && words <= 60, `${words} words: ${answer.slice(0, 50)}`);
   }
-  assert.match(read("src/routes/index.tsx"), /JSON\.stringify\(faqJsonLd\(\)\)/);
-  assert.match(source, /"@type": "FAQPage"/);
+  const faq = read("src/components/home-faq.tsx");
+  assert.match(faq, /"@type": "FAQPage"/);
+  assert.match(faq, /mainEntity: faq\.items/, "JSON-LD and visible FAQ share one list");
 });
 
 test("price guide is a real HTML table driven by the approved session-packages.json rates", () => {

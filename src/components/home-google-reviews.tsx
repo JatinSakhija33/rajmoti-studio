@@ -2,10 +2,8 @@ import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Star } from "lucide-react";
 import { testimonialsQuery } from "@/lib/queries";
+import { useHomeContent } from "./home-content";
 
-const GOOGLE_REVIEWS_URL =
-  "https://www.google.com/maps/search/?api=1&query=Rajmoti+Studio+Jetpur+Google+reviews";
-const RATING = 4.8;
 /**
  * The testimonials table currently holds entries that cannot be traced to
  * Google (checked 2026-12-17). Cards stay hidden until the owner confirms
@@ -17,12 +15,14 @@ const SHOW_REVIEW_CARDS = false;
  * Google rating badge plus review cards. Card text comes only from the
  * `testimonials` table (Admin → featured reviews), copied from real Google
  * reviews by the studio. No quote is written here. With no featured reviews
- * the section still shows the published 4.8 rating and a link to Google.
+ * the section still shows the published rating and a link to Google.
  */
 export function HomeGoogleReviews() {
   const { data: rows = [] } = useQuery({ ...testimonialsQuery, enabled: SHOW_REVIEW_CARDS });
   const reviews = SHOW_REVIEW_CARDS ? rows : [];
   const track = useRef<HTMLUListElement>(null);
+  const copy = useHomeContent().reviews;
+  const rating = Math.max(0, Math.min(5, Number(copy.rating) || 0));
 
   const scrollBy = (direction: 1 | -1) => {
     const list = track.current;
@@ -36,30 +36,28 @@ export function HomeGoogleReviews() {
       <div className="warm-reviews__head">
         <div className="warm-head" data-reveal>
           <h2 id="reviews-heading">
-            What do Jetpur families say about <em>us</em>?
+            {copy.heading} <em>{copy.heading_italic}</em>?
           </h2>
           <p className="warm-answer">
-            Rajmoti Studio holds a 4.8 out of 5 star rating on Google from parents, couples and gift
-            buyers who booked shoots and ordered gifts at our Jetpur studio. Tap the rating to read
-            every review on Google Maps, or leave your own after your session or order.
+            {copy.text}
           </p>
         </div>
         <a
           className="warm-rating"
-          href={GOOGLE_REVIEWS_URL}
+          href={copy.url}
           target="_blank"
           rel="noreferrer"
           data-reveal
-          aria-label="Rated 4.8 out of 5 on Google. Read all reviews on Google Maps"
+          aria-label={`Rated ${copy.rating} out of 5 on Google. Read all reviews on Google Maps`}
         >
-          <span className="warm-rating__number">{RATING.toFixed(1)}</span>
+          <span className="warm-rating__number">{rating.toFixed(1)}</span>
           <span className="warm-rating__stars" aria-hidden="true">
             {[0, 1, 2, 3, 4].map((index) => (
               <span
                 key={index}
                 className="warm-star"
                 style={{
-                  ["--fill" as string]: `${Math.max(0, Math.min(1, RATING - index)) * 100}%`,
+                  ["--fill" as string]: `${Math.max(0, Math.min(1, rating - index)) * 100}%`,
                 }}
               >
                 <Star size={22} />
@@ -102,11 +100,11 @@ export function HomeGoogleReviews() {
       <div className="ed-actions warm-reviews__links">
         <a
           className="ed-button warm-btn warm-btn--ivory"
-          href={GOOGLE_REVIEWS_URL}
+          href={copy.url}
           target="_blank"
           rel="noreferrer"
         >
-          Read all reviews on Google
+          {copy.button}
         </a>
       </div>
     </section>

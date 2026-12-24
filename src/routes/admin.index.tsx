@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, CalendarDays, Check, Clock, Gift, Images, IndianRupee, Mail, MessageCircle, Plus } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, Clock, Gift, Images, IndianRupee, Mail, MessageCircle, Plus, Upload, Tag, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import type { ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -100,6 +100,20 @@ function Overview() {
         <Link to="/admin/workflow" search={{ create: "job" }} className="studio-primary"><Plus className="size-4" /> New walk-in</Link>
       </header>
 
+      <div className="studio-tiles">
+        <Tile to="/admin/calendar" icon={<CalendarDays className="size-5" />} label="Sessions today" query={sessions} value={sessions.data?.length} />
+        <Tile to="/admin/bookings" icon={<IndianRupee className="size-5" />} label="Still to collect" query={payments} value={money(outstanding)} />
+        <Tile to="/admin/inquiries" icon={<Mail className="size-5" />} label="New enquiries" query={enquiries} value={enquiries.data && (enquiries.data.length === 5 ? "5+" : enquiries.data.length)} />
+        <Tile to="/admin/workflow" icon={<ClipboardList className="size-5" />} label="Jobs needing you" query={jobs} value={openJobs} />
+      </div>
+
+      <nav aria-label="Quick actions" className="studio-actions">
+        <Link to="/admin/images" hash="photo-upload" className="studio-secondary"><Upload className="size-4" /> Add photos</Link>
+        <Link to="/admin/bookings" search={{ create: "booking" }} className="studio-secondary"><CalendarDays className="size-4" /> New booking</Link>
+        <Link to="/admin/packages" className="studio-secondary"><Tag className="size-4" /> Change prices</Link>
+        <a href="/" target="_blank" rel="noreferrer" className="studio-secondary"><ArrowUpRight className="size-4" /> View website</a>
+      </nav>
+
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(17rem,1fr)]">
         <div className="grid gap-4">
           <section className="studio-panel">
@@ -193,9 +207,8 @@ function Overview() {
             </Feed>
           </section>
 
-          <section className="studio-panel">
+          {!!recentEvents.data?.length && <section className="studio-panel">
             <PanelTitle title="Event activity" icon={<Images className="size-4" />} link={<Link to="/admin/events" className="studio-secondary">Event galleries</Link>} />
-            <Feed loading={recentEvents.isPending} error={recentEvents.isError} retry={recentEvents.refetch} empty={!recentEvents.data?.length} message="No active event galleries yet.">
               <ul className="divide-y divide-onyx/10">
                 {recentEvents.data?.map((ev) => (
                   <li key={ev.id} className="flex justify-between gap-2 py-2 text-sm">
@@ -204,8 +217,7 @@ function Overview() {
                   </li>
                 ))}
               </ul>
-            </Feed>
-          </section>
+          </section>}
 
           <section className="studio-panel">
             <PanelTitle title="Gift orders" icon={<Gift className="size-4" />} link={<Link to="/admin/gift-orders" className="studio-secondary">Orders</Link>} />
@@ -226,6 +238,17 @@ function Overview() {
   );
 }
 
+function Tile({ to, icon, label, value, query }: {
+  to: "/admin/calendar" | "/admin/bookings" | "/admin/inquiries" | "/admin/workflow";
+  icon: ReactNode; label: string; value: ReactNode; query: { isPending: boolean; isError: boolean };
+}) {
+  return <Link to={to} className="studio-tile">
+    {icon}
+    <strong>{query.isError ? "!" : query.isPending ? "…" : value}</strong>
+    <span>{query.isError ? label + " couldn’t load" : label}</span>
+  </Link>;
+}
+
 function PanelTitle({ title, icon, link }: { title: string; icon?: ReactNode; link: ReactNode }) {
   return <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
     <h2 className="flex items-center gap-2 text-lg font-semibold">{icon}{title}</h2>
@@ -238,6 +261,6 @@ function Feed({ loading, error, retry, empty, message, children }: {
 }) {
   if (loading) return <p className="py-3 text-sm text-muted-foreground" role="status">Loading…</p>;
   if (error) return <p className="py-3 text-sm text-destructive" role="alert">Couldn’t load this section. <button type="button" className="underline" onClick={retry}>Try again</button></p>;
-  if (empty) return <p className="py-3 text-sm text-muted-foreground">{message}</p>;
+  if (empty) return <p className="studio-empty !py-4">{message}</p>;
   return <>{children}</>;
 }

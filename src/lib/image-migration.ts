@@ -92,7 +92,7 @@ export async function migrateOne(row: MigratableImage): Promise<JournalEntry> {
   if (!row.storage_path) throw new Error("no stored file");
 
   const original = await downloadOriginal(row);
-  const result = await optimizeAndUpload(original, row.category_id, row.id);
+  const result = await optimizeAndUpload(original);
 
   const { error: updErr } = await supabase
     .from("images")

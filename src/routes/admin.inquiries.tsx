@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { CalendarPlus, MessageCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { studioConnected } from "@/lib/backend-mode";
 import { inquiriesQuery } from "@/lib/queries";
 import { customerWhatsAppLink } from "@/lib/customer-directory";
 import { SERVICES } from "@/lib/booking-questions";
@@ -107,11 +108,11 @@ function AdminInquiries() {
   return (
     <div>
       <header className="mb-8">
-        <p className="eyebrow text-gold mb-2">Inquiries</p>
-        <h1 className="font-display text-4xl">Studio inbox</h1>
+        <p className="eyebrow text-gold mb-2">Website messages</p>
+        <h1 className="font-display text-4xl">Enquiries</h1>
       </header>
 
-      <DemoEnquiryInbox />
+      {!studioConnected && <DemoEnquiryInbox />}
       <div className="flex flex-wrap gap-3 mb-6">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="border border-onyx/15 px-3 py-2 text-sm bg-cream flex-1 min-w-60" />
         <select value={type} onChange={(e) => setType(e.target.value as any)} className="border border-onyx/15 px-3 py-2 text-sm bg-cream">
@@ -128,13 +129,14 @@ function AdminInquiries() {
       {isError && <p role="alert" className="mb-3 text-sm text-destructive">Enquiries couldn’t load. <button className="underline" onClick={() => void refetch()}>Try again</button></p>}
       {isPending && <p role="status" className="mb-3 text-sm text-muted-foreground">Loading enquiries…</p>}
       <div className="space-y-2">
+        {/* phone: name row wraps above the action buttons */}
         {filtered.map((i: any) => {
           const svc = SERVICES.find((s) => s.key === i.service_type);
           const whatsapp = customerWhatsAppLink(i.phone || i.whatsapp,
             `Hello ${i.family_name || i.name || "there"}, this is Rajmoti Studio following up on your enquiry.`);
           return (
-            <div key={i.id} className="bg-white border border-onyx/10 p-4 flex items-center gap-4 hover:border-gold transition-colors">
-              <button onClick={() => setOpenId(i.id)} className="flex-1 min-w-0 text-left">
+            <div key={i.id} className="bg-white border border-onyx/10 p-4 flex flex-wrap items-center justify-end gap-2 hover:border-gold transition-colors">
+              <button onClick={() => setOpenId(i.id)} className="flex-1 min-w-full text-left sm:min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="font-medium">{i.family_name || i.name}</p>
                   {i.child_name && <span className="text-xs text-muted-foreground">· {i.child_name}</span>}
@@ -151,7 +153,7 @@ function AdminInquiries() {
               </button>
               {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer" aria-label="Open WhatsApp draft" className="studio-icon"><MessageCircle className="size-4" /></a>}
               <button disabled={converting.has(i.id)} onClick={() => void convertToBooking(i)} aria-label={i.status === "booked" ? "Open linked booking" : "Create booking"} className="studio-icon"><CalendarPlus className="size-4" /></button>
-              <button onClick={() => del(i.id)} className="text-destructive"><Trash2 className="size-4" /></button>
+              <button onClick={() => del(i.id)} aria-label="Delete enquiry" className="studio-icon !text-destructive"><Trash2 className="size-4" /></button>
 
             </div>
           );
@@ -160,7 +162,7 @@ function AdminInquiries() {
 
       {!isError && !isPending && filtered.length === 0 && (
         <div className="text-center py-24 text-muted-foreground border border-dashed border-onyx/20">
-          <p className="font-display text-2xl italic">No inquiries match.</p>
+          <p className="font-display text-2xl italic">No enquiries here yet.</p>
         </div>
       )}
 

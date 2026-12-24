@@ -5,7 +5,11 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { packagesQuery, adminCategoriesQuery } from "@/lib/queries";
 import { formatPrice } from "@/lib/site";
-import liveCatalogue from "@/lib/session-packages.json";
+import { useState } from "react";
+import { sessionCatalogueQuery, type SessionPackage } from "@/lib/session-catalogue";
+import { saveSetting } from "@/lib/studio-settings";
+import { backendKey, backendUrl, backendConfigured, liveBackend } from "@/lib/backend-mode";
+import { SESSION_SETTING_KEY } from "../../shared/session-catalogue.js";
 
 export const Route = createFileRoute("/admin/packages")({
   component: AdminPackages,
@@ -53,21 +57,24 @@ function AdminPackages() {
 
   return (
     <div>
-      <header className="mb-8 flex items-end justify-between">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow text-gold mb-2">Packages</p>
-          <h1 className="font-display text-4xl">Collections</h1>
+          <h1 className="font-display text-4xl">Session packages</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Change prices and inclusions, then press Save.</p>
         </div>
-        <button onClick={addPackage} className="bg-onyx text-cream px-4 py-2 text-xs uppercase tracking-widest font-semibold hover:bg-gold flex items-center gap-2">
-          <Plus className="size-4" /> Package
-        </button>
+        <Link to="/packages" target="_blank" className="studio-secondary">View packages page</Link>
       </header>
 
-      <section className="studio-panel mb-6">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-semibold">Public booking catalogue</h2><p className="mt-1 text-sm text-muted-foreground">These are the current website booking rates, shared with the booking server. The separate database collections below do not change these rates.</p></div><Link to="/packages" className="studio-secondary">View public packages</Link></div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{liveCatalogue.map(item => <article key={item.id} className="rounded-xl border border-onyx/10 bg-[#fbfaf6] p-4"><h3 className="text-sm font-semibold">{item.name}</h3><strong className="mt-2 block text-xl text-[#344b3d]">{formatPrice(item.price)}</strong>{item.gownPrice && <p className="text-xs text-muted-foreground">Gown charges extra · +{formatPrice(item.gownPrice)}</p>}<ul className="mt-3 space-y-1 text-xs text-muted-foreground">{item.features.map(feature => <li key={feature}>· {feature}</li>)}</ul></article>)}</div>
-      </section>
-      <h2 className="mb-3 text-xl font-semibold">Database collections</h2>
+      <PublishedPackages />
+
+      <div className="mb-3 mt-8 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold">Portfolio page packages</h2>
+          <p className="text-sm text-muted-foreground">Shown under the matching category on portfolio pages. Each field saves when you leave it.</p>
+        </div>
+        <button onClick={addPackage} className="studio-secondary"><Plus className="size-4" /> Add package</button>
+      </div>
+      {!packages.length && <p className="studio-empty">No portfolio page packages yet.</p>}
       <div className="space-y-4">
         {packages.map((p: any) => (
           <div key={p.id} className="bg-white border border-onyx/10 p-6">
@@ -114,5 +121,80 @@ function AdminPackages() {
         ))}
       </div>
     </div>
+  );
+}
+
+function PublishedPackages() {
+  const { data, isPending } = useQuery(sessionCatalogueQuery);
+  if (isPending || !data) return <p role="status" className="studio-empty">Loading your packages…</p>;
+  return <PublishedForm initial={data} />;
+}
+
+function PublishedForm({ initial }: { initial: SessionPackage[] }) {
+  const qc = useQueryClient();
+  const [draft, setDraft] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const change = (id: string, patch: Partial<SessionPackage>) =>
+    setDraft((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const value = draft.map(({ id, name, price, gownPrice, features, description }) => ({
+        id, name: name.trim(), price, gownPrice, description,
+        features: features.map((f) => f.trim()).filter(Boolean),
+      }));
+      await saveSetting(SESSION_SETTING_KEY, value);
+      await qc.invalidateQueries({ queryKey: sessionCatalogueQuery.queryKey });
+      setSaved(draft);
+      toast.success("Packages saved");
+      // Visitors are not signed in: confirm the database lets them read what was just saved.
+      if (liveBackend && backendConfigured) {
+        const response = await fetch(backendUrl + "/rest/v1/settings?select=key&key=eq." + SESSION_SETTING_KEY, { headers: { apikey: backendKey } });
+        setHidden(response.ok && !(await response.json()).length);
+      }
+    } catch (error) {
+      toast.error(error && typeof error === "object" && "message" in error ? String(error.message) : "Could not save. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save}>
+      {hidden && <p role="alert" className="studio-notice">Saved, but visitors cannot see these changes yet. Ask your developer to apply the “public session packages” database update.</p>}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {draft.map((item) => (
+          <fieldset key={item.id} className="studio-panel grid min-w-0 content-start gap-3">
+            <legend className="sr-only">{item.name}</legend>
+            <label className="studio-label">Package name
+              <input required maxLength={80} className="studio-field" value={item.name} onChange={(e) => change(item.id, { name: e.target.value })} />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="studio-label">Price (₹)
+                <input required type="number" inputMode="numeric" min={1} max={1000000} step={1} className="studio-field" value={item.price || ""} onChange={(e) => change(item.id, { price: Number(e.target.value) })} />
+              </label>
+              {item.gownPrice !== undefined && <label className="studio-label">Gown extra (₹)
+                <input required type="number" inputMode="numeric" min={1} max={1000000} step={1} className="studio-field" value={item.gownPrice || ""} onChange={(e) => change(item.id, { gownPrice: Number(e.target.value) })} />
+              </label>}
+            </div>
+            <label className="studio-label">Short description <span>(leave empty to keep the current one)</span>
+              <input maxLength={300} className="studio-field" value={item.description ?? ""} onChange={(e) => change(item.id, { description: e.target.value })} />
+            </label>
+            <label className="studio-label">What’s included <span>(one per line)</span>
+              <textarea required rows={Math.max(3, item.features.length + 1)} className="studio-field" value={item.features.join("\n")} onChange={(e) => change(item.id, { features: e.target.value.split("\n").slice(0, 12) })} />
+            </label>
+          </fieldset>
+        ))}
+      </div>
+      <div className="studio-savebar">
+        <span className="text-sm text-muted-foreground" role="status">{dirty ? "Unsaved changes" : "All changes saved"}</span>
+        <button type="submit" className="studio-primary" disabled={!dirty || saving}>{saving ? "Saving…" : "Save packages"}</button>
+      </div>
+    </form>
   );
 }

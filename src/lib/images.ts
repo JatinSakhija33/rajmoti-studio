@@ -6,15 +6,13 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 
-export const BUCKET = "gallery";
+export const BUCKET = "gallery"; // older Supabase photos; new uploads go to R2
 export function validatePhoto(file: Blob) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
     throw new Error("Choose a JPG, PNG or WebP photo.");
   if (!file.size || file.size > 25 * 1024 * 1024)
     throw new Error("Choose a photo between 1 byte and 25 MB.");
 }
-export const SIGNED_URL_TTL = 60 * 60 * 24 * 365 * 10; // 10 years
-
 export type VariantKey = "thumbnail" | "medium" | "large" | "original";
 
 export const VARIANT_WIDTHS: Record<VariantKey, number> = {
@@ -218,83 +216,72 @@ export async function processImage(source: Blob): Promise<ProcessedImage> {
 /* Storage                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export function variantPath(categoryId: string, imageId: string, key: VariantKey): string {
-  return `${categoryId}/${imageId}/${key}.webp`;
+export const MEDIA_SETUP =
+  "Photo and video storage is not set up yet. In Cloudflare open Workers & Pages → this project → Settings → Bindings, add an R2 bucket with the variable name MEDIA, then redeploy. Nothing was lost.";
+
+async function mediaRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const { data } = await supabase.auth.getSession();
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${data.session?.access_token ?? ""}`);
+  const response = await fetch(url, { ...init, headers });
+  const body = await response.json().catch(() => null);
+  if (body?.setup) throw Object.assign(new Error(MEDIA_SETUP), { setup: true });
+  if (!response.ok || !body) throw new Error(body?.error ?? `Media upload failed (${response.status})`);
+  return body as T;
 }
 
-async function signPath(path: string): Promise<string> {
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
-  if (error || !data?.signedUrl)
-    throw new Error(error?.message ?? "Could not create link for the uploaded photo");
-  return data.signedUrl;
+export type MediaStatus = { bound: boolean; bytes?: number; files?: number; partial?: boolean };
+export const mediaStatus = (usage = false) =>
+  mediaRequest<MediaStatus>(usage ? "/api/media?usage=1" : "/api/media");
+
+/** Stores one WebP or video in Cloudflare R2 and returns its permanent same-site link. */
+export async function uploadMedia(file: Blob): Promise<{ path: string; url: string }> {
+  const { key } = await mediaRequest<{ key: string }>("/api/media", {
+    method: "POST",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+  return { path: `r2://${key}`, url: `/media/${key}` };
 }
 
-/** Uploads every encoded variant and verifies each object exists afterwards. */
-export async function uploadVariants(
-  categoryId: string,
-  imageId: string,
-  processed: ProcessedImage,
-): Promise<ImageVariants> {
+/** Uploads every encoded variant; removes the ones already written if any fails. */
+export async function uploadVariants(processed: ProcessedImage): Promise<ImageVariants> {
+  const results = await Promise.allSettled(processed.variants.map((v) => uploadMedia(v.blob)));
   const stored: ImageVariants = {};
-
-  const uploadedPaths: string[] = [];
-  try {
-    for (const v of processed.variants) {
-      const path = variantPath(categoryId, imageId, v.key);
-      const { error } = await supabase.storage
-        .from(BUCKET)
-        .upload(path, v.blob, {
-          cacheControl: "31536000",
-          upsert: false,
-          contentType: "image/webp",
-        });
-      if (error) throw new Error(`${v.key}: ${error.message}`);
-      uploadedPaths.push(path);
-      stored[v.key] = {
-        path,
-        url: await signPath(path),
-        width: v.width,
-        height: v.height,
-        bytes: v.blob.size,
-      };
-    }
-
-    await verifyVariants(categoryId, imageId, stored);
-    return stored;
-  } catch (error) {
-    await removeStoragePaths(uploadedPaths).catch(() => {});
-    throw error;
+  results.forEach((result, i) => {
+    const v = processed.variants[i]!;
+    if (result.status === "fulfilled")
+      stored[v.key] = { ...result.value, width: v.width, height: v.height, bytes: v.blob.size };
+  });
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed) {
+    await removeStoragePaths(Object.values(stored).map((v) => v.path)).catch(() => {});
+    throw failed.reason;
   }
+  return stored;
 }
 
-/** Confirms each variant object is really present in storage. */
-export async function verifyVariants(
-  categoryId: string,
-  imageId: string,
-  stored: ImageVariants,
-): Promise<void> {
-  const { data, error } = await supabase.storage
-    .from(BUCKET)
-    .list(`${categoryId}/${imageId}`, { limit: 20 });
-  if (error) throw new Error(`verification failed: ${error.message}`);
-  const names = new Set((data ?? []).map((o) => o.name));
-  for (const key of VARIANT_ORDER) {
-    if (stored[key] && !names.has(`${key}.webp`))
-      throw new Error(`verification failed: ${key}.webp missing`);
-  }
-}
-
+/** Deletes R2 objects (r2://) and older Supabase gallery objects. */
 export async function removeStoragePaths(paths: string[]): Promise<void> {
-  if (paths.length === 0) return;
-  const { error } = await supabase.storage.from(BUCKET).remove(paths);
-  if (error) throw error;
+  const unique = [...new Set(paths.filter(Boolean))];
+  const keys = unique.filter((path) => path.startsWith("r2://")).map((path) => path.slice(5));
+  const legacy = unique.filter((path) => !path.startsWith("r2://"));
+  for (let i = 0; i < keys.length; i += 500) {
+    await mediaRequest("/api/media", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keys: keys.slice(i, i + 500) }),
+    });
+  }
+  for (let i = 0; i < legacy.length; i += 500) {
+    const { error } = await supabase.storage.from(BUCKET).remove(legacy.slice(i, i + 500));
+    if (error) throw error;
+  }
 }
 
 /** Full pipeline for a newly chosen file. Returns row-ready metadata. */
 export async function optimizeAndUpload(
   file: Blob,
-  categoryId: string,
-  imageId: string,
 ): Promise<{
   variants: ImageVariants;
   width: number;
@@ -306,7 +293,7 @@ export async function optimizeAndUpload(
   thumbnail_url: string;
 }> {
   const processed = await processImage(file);
-  const variants = await uploadVariants(categoryId, `${imageId}/${crypto.randomUUID()}`, processed);
+  const variants = await uploadVariants(processed);
   const original = variants.original;
   const thumb = variants.thumbnail;
   if (!original || !thumb) throw new Error("Optimization did not produce the required sizes");
@@ -379,23 +366,12 @@ export function formatBytes(n: number): string {
  */
 export async function optimizeSiteImage(
   file: Blob,
-  folder: string,
   size: "original" | "medium" = "original",
 ): Promise<string> {
   const processed = await processImage(file);
   const variant = processed.variants.find((item) => item.key === size);
   if (!variant) throw new Error("Could not create the optimized image");
-  const path = `${folder}/${crypto.randomUUID()}/${size}.webp`;
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, variant.blob, { cacheControl: "31536000", upsert: false, contentType: "image/webp" });
-  if (error) throw new Error(error.message);
-  try {
-    return await signPath(path);
-  } catch (error) {
-    await removeStoragePaths([path]).catch(() => {});
-    throw error;
-  }
+  return (await uploadMedia(variant.blob)).url;
 }
 
 /* -------------------------------------------------------------------------- */

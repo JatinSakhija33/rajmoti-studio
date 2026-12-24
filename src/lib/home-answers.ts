@@ -1,38 +1,25 @@
-import catalogue from "@/lib/session-packages.json";
+import base from "@/lib/session-packages.json";
 import { formatPrice } from "@/lib/site";
-
-type SessionPackage = {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  features: string[];
-  gownPrice?: number;
-};
-
-/** Approved Jetpur rates. session-packages.json is the single source, shared with /packages and the booking API. */
-const PACKAGES = catalogue as SessionPackage[];
-const pkg = (id: string) => {
-  const found = PACKAGES.find((item) => item.id === id);
-  if (!found) throw new Error("Missing session package: " + id);
-  return found;
-};
-const rs = (id: string) => formatPrice(pkg(id).price);
-const gown = PACKAGES.find((item) => item.gownPrice)?.gownPrice ?? 0;
-const BABY_ONE = rs("baby-one-theme");
-const BABY_THREE = rs("baby-three-themes");
-const BABY_OUTDOOR = rs("baby-outdoor");
-const NEWBORN_YEAR = rs("newborn-first-year");
-const MAT_STUDIO = rs("maternity-studio");
-const MAT_OUTDOOR = rs("maternity-outdoor");
-const GOWN = formatPrice(gown);
+import type { SessionPackage } from "@/lib/session-catalogue";
 
 /**
  * Question-and-answer copy for the homepage. The same text feeds the visible
  * FAQ and the FAQPage JSON-LD, so search engines and AI answer engines quote
- * exactly what visitors read. Prices come from session-packages.json.
+ * exactly what visitors read. Prices come from the session
+ * catalogue: the owner's published edits over session-packages.json.
  */
-export const HOME_FAQ: { q: string; a: string }[] = [
+export function homeFaq(catalogue: SessionPackage[] = base): { q: string; a: string }[] {
+  // Admin edits cannot remove a package, so every shipped id is present.
+  const item = (id: string) => catalogue.find((entry) => entry.id === id)!;
+  const rs = (id: string) => formatPrice(item(id).price);
+  const BABY_ONE = rs("baby-one-theme");
+  const BABY_THREE = rs("baby-three-themes");
+  const BABY_OUTDOOR = rs("baby-outdoor");
+  const NEWBORN_YEAR = rs("newborn-first-year");
+  const MAT_STUDIO = rs("maternity-studio");
+  const MAT_OUTDOOR = rs("maternity-outdoor");
+  const GOWN = formatPrice(catalogue.find((entry) => entry.gownPrice)?.gownPrice ?? 0);
+  return [
   {
     q: "Which is the best modern photo studio in Jetpur?",
     a: "Rajmoti Studio is a modern photo studio in Jetpur, Gujarat, rated 4.8 stars on Google. It offers creative newborn and maternity themes, family and wedding photography, cinematic reels and editorial photo magazines, plus a gifting lab for acrylic, LED and temple frames, magic mugs and keychains shipped across India.",
@@ -58,17 +45,6 @@ export const HOME_FAQ: { q: string; a: string }[] = [
     a: "Pick a package on the Session Packages page and tap Book to choose your themes, preferred date and time. You can also send a WhatsApp message to +91 94290 70317 with the type of shoot and your preferred date. The studio confirms your slot before any payment.",
   },
 ];
-
-export function faqJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: HOME_FAQ.map((item) => ({
-      "@type": "Question",
-      name: item.q,
-      acceptedAnswer: { "@type": "Answer", text: item.a },
-    })),
-  };
 }
 
 export type PriceRow = { item: string; includes: string; price: string; group: string };
@@ -78,8 +54,10 @@ const GROUPS: Record<string, string> = { baby: "Baby photography", maternity: "M
 const short = (name: string) =>
   /^(Baby|Maternity) · /.test(name) ? name.replace(/^\w+ · /, "") : name.replace(" · ", " ");
 
-export const HOME_PRICES: PriceRow[] = [
-  ...PACKAGES.map((item) => ({
+export function homePrices(catalogue: SessionPackage[] = base): PriceRow[] {
+  const gown = catalogue.find((entry) => entry.gownPrice)?.gownPrice ?? 0;
+  return [
+  ...catalogue.map((item) => ({
     group: GROUPS[item.category] ?? item.category,
     item: short(item.name),
     includes: item.features.join(", "),
@@ -102,3 +80,4 @@ export const HOME_PRICES: PriceRow[] = [
     price: "On WhatsApp",
   },
 ];
+}

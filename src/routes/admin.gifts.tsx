@@ -65,18 +65,18 @@ function GiftInbox() {
 
   return (
     <div>
-      <div className="flex flex-wrap gap-4 items-end justify-between mb-8"><div><p className="eyebrow text-gold mb-3">Orders & personalisation</p><h1 className="text-4xl">Gift inbox</h1><p className="text-sm text-muted-foreground mt-2">Private requests and uploaded customer photographs.</p></div><button onClick={() => void refresh()} className="flex items-center gap-2 px-4 py-2 border border-onyx/20 text-xs" disabled={busy}><RefreshCw className="size-4" /> Refresh</button></div>
+      <div className="flex flex-wrap gap-4 items-end justify-between mb-8"><div><p className="eyebrow text-gold mb-3">Orders & personalisation</p><h1 className="font-display text-4xl">Gift requests</h1><p className="text-sm text-muted-foreground mt-2">Private requests and uploaded customer photographs.</p></div><button onClick={() => void refresh()} className="studio-secondary" disabled={busy}><RefreshCw className="size-4" /> Refresh</button></div>
       {error && <p role="alert" className="border border-red-200 bg-red-50 p-4 text-sm mb-5">{error}</p>}
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(290px,0.9fr)] gap-5">
         <div className="bg-white border border-onyx/10 divide-y divide-onyx/10">
-          {orders.length === 0 && <div className="p-12 text-center text-muted-foreground text-sm"><Gift className="size-10 mx-auto mb-4" />{busy ? "Loading gift requests…" : "No gift requests found. New requests will appear here after the database and upload endpoint are deployed."}</div>}
+          {orders.length === 0 && <div className="p-12 text-center text-muted-foreground text-sm"><Gift className="size-10 mx-auto mb-4" />{busy ? "Loading gift requests…" : "No gift requests yet. When a customer sends one from the website, it appears here."}</div>}
           {orders.map((order) => <button type="button" key={order.id} onClick={() => setSelected(order)} className={`w-full p-5 text-left flex items-center gap-4 hover:bg-[#f9f6ef] transition-colors ${selected?.id === order.id ? "bg-[#f7f1e7] border-l-2 border-gold" : ""}`}>
             <div className="size-11 bg-[#f1e8d6] grid place-items-center"><Gift className="size-5 text-[#9c7c45]" /></div>
             <div className="min-w-0 flex-1"><div className="flex items-center gap-3"><strong className="text-sm truncate">{order.customer_name}</strong><span className="text-[10px] border px-2 py-0.5 uppercase">{order.status.replace(/_/g, " ")}</span></div><p className="text-xs text-muted-foreground truncate mt-1">{order.product_name} · {order.requested_size} · {order.photo_paths?.length || 0} photos</p><p className="text-[10px] text-muted-foreground mt-2">{new Date(order.created_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}</p></div>
             <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
           </button>)}
         </div>
-        <aside className="bg-white border border-onyx/10 p-6 min-h-80">
+        <aside className={`bg-white border border-onyx/10 p-6 min-h-80 ${selected ? "" : "hidden lg:block"}`}>
           {!selected ? <div className="h-full grid place-items-center text-sm text-muted-foreground text-center"><span>Select a request to view details and its uploaded photographs.</span></div> : <div>
             <p className="eyebrow text-gold mb-2">Gift request</p><h2 className="text-2xl mb-5">{selected.customer_name}</h2>
             <dl className="grid grid-cols-[95px_1fr] gap-y-3 text-sm mb-6"><dt className="text-muted-foreground">Phone</dt><dd>{selected.phone}</dd><dt className="text-muted-foreground">Email</dt><dd className="break-all">{selected.email || "—"}</dd><dt className="text-muted-foreground">Product</dt><dd>{selected.product_name}</dd><dt className="text-muted-foreground">Size</dt><dd>{selected.requested_size}</dd><dt className="text-muted-foreground">Instructions</dt><dd className="whitespace-pre-wrap">{selected.customer_message || "Not supplied"}</dd></dl>

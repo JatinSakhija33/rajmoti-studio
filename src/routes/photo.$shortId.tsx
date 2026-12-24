@@ -1,6 +1,9 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { MessageCircle } from "lucide-react";
+import { SiteNav } from "@/components/site-nav";
+import { SiteFooter } from "@/components/site-footer";
+import "@/features/editorial/portfolio-refresh.css";
 import { photoByShortIdQuery } from "@/lib/queries";
 import { publicImageTitle, variantUrl } from "@/lib/images";
 import { waMessage, whatsappLink } from "@/lib/site";
@@ -39,42 +42,32 @@ function PhotoPage() {
   });
 
   return (
-    <div className="container-page py-16 md:py-24">
-      <nav className="eyebrow text-muted-foreground mb-8">
-        <Link to="/portfolios" className="hover:text-gold">Portfolios</Link>
-        {category && <span> / {category}</span>}
-      </nav>
-
-      <div className="grid gap-10 md:grid-cols-[1.4fr_1fr] items-start">
-        <img
-          src={variantUrl(photo as any, "large")}
-          alt={publicImageTitle(photo.alt_text) || title || category || "Photograph by Rajmoti Studio"}
-          width={photo.width ?? undefined}
-          height={photo.height ?? undefined}
-          className="w-full bg-onyx/5"
-        />
-        <div>
-          {title && <h1 className="font-display text-3xl italic mb-3">{title}</h1>}
-          {!title && <h1 className="font-display text-3xl italic mb-3">{category ?? "Photograph"}</h1>}
-          {photo.description && <p className="text-sm text-muted-foreground mb-6">{photo.description}</p>}
-          <p className="eyebrow text-muted-foreground mb-8">
-            {[category, subcategory, (photo as any).theme].filter(Boolean).join(" · ")}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Link to="/book" className="px-5 py-2.5 bg-onyx text-cream eyebrow hover:bg-gold hover:text-onyx transition-colors">
-              Book a session
-            </Link>
-            <a
-              href={whatsappLink(message)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-5 py-2.5 border border-onyx/20 eyebrow inline-flex items-center gap-2 hover:border-gold hover:text-gold transition-colors"
-            >
-              <MessageCircle className="size-4" aria-hidden /> Enquire on WhatsApp
+    <div className="editorial">
+      <SiteNav />
+      <main className="ed-wrap pg-page">
+        <nav aria-label="Breadcrumb" className="pg-crumbs">
+          <Link to="/portfolios">Portfolios</Link>
+          {category && <span> / {category}</span>}
+        </nav>
+        <div className="pg-photo">
+          <img
+            src={variantUrl(photo as any, "large")}
+            alt={publicImageTitle(photo.alt_text) || title || category || "Photograph by Rajmoti Studio"}
+            width={photo.width ?? undefined}
+            height={photo.height ?? undefined}
+          />
+          <div className="pg-card">
+            <h1>{title || category || "Photograph"}</h1>
+            {photo.description && <p>{photo.description}</p>}
+            <p className="ed-kicker">{[category, subcategory, (photo as any).theme].filter(Boolean).join(" · ")}</p>
+            <Link to="/contact" className="ed-button">Book a session</Link>
+            <a href={whatsappLink(message)} target="_blank" rel="noopener noreferrer" className="ed-button outline">
+              <MessageCircle size={16} aria-hidden /> Enquire on WhatsApp
             </a>
           </div>
         </div>
-      </div>
+      </main>
+      <SiteFooter />
     </div>
   );
 }

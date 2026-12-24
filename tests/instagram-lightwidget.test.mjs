@@ -5,10 +5,10 @@ import { readFileSync } from "node:fs";
 const home = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 const feed = readFileSync(new URL("../src/components/instagram-feed.tsx", import.meta.url), "utf8");
 
-test("official LightWidget is mounted after the approved home gallery", () => {
+test("official LightWidget is mounted after the home FAQ", () => {
   assert.match(home, /ec17a148a96054eeb4481229ac3c734c/);
   assert.match(home, /<InstagramFeed cms=\{instagramCms\} \/>/);
-  assert.ok(home.indexOf("<HomeGalleryMarquee />") < home.indexOf("<InstagramFeed cms={instagramCms} />"));
+  assert.ok(home.indexOf("<HomeFaq />") < home.indexOf("<InstagramFeed cms={instagramCms} />"));
 });
 test("admin content overrides the default feed and can hide it", () => {
   assert.match(home, /\.\.\.instagram/);

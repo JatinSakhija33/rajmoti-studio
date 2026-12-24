@@ -8,6 +8,8 @@ import { siteContentQuery } from "@/lib/queries";
 import { absUrl, breadcrumbJsonLd } from "@/lib/seo";
 import { directionsLink, SITE, telLink, whatsappLink } from "@/lib/site";
 
+import "@/features/editorial/portfolio-refresh.css";
+
 const TITLE = "Our Studio in Jetpur | Rajmoti Studio";
 const DESC =
   "Step inside Rajmoti Studio in Jetpur, Gujarat. Creative newborn and maternity sessions, family portraits, and archival photo restoration.";
@@ -64,13 +66,13 @@ function About() {
     about.image?.trim() || "/portfolio/family/49629b88e397352b10dd-large-49629b88e397.webp";
 
   return (
-    <div className="editorial bg-[#FAF7F2] text-[#1C1917]">
+    <div className="editorial">
       <SiteNav />
-      <main>
+      <main className="ed-wrap pg-page">
         {/* Heritage Intro */}
-        <section className="ed-wrap pb-20 pt-28 lg:pb-28 lg:pt-36">
-          <div className="grid items-start gap-12 lg:grid-cols-12">
-            <div className="space-y-6 lg:col-span-6">
+        <section className="pg-intro">
+          <div className="grid items-center gap-8 lg:grid-cols-2">
+            <div className="space-y-5">
               <p className="ed-kicker">{eyebrow}</p>
               <h1>{heading}</h1>
               <div className="space-y-5 text-[15px] leading-relaxed text-[#4B463E]">
@@ -90,12 +92,12 @@ function About() {
                 </Link>
               </div>
             </div>
-            <div className="lg:col-span-6">
-              <figure className="bg-[#F2ECE1] p-3 sm:p-4">
+            <div>
+              <figure className="pg-figure">
                 <img
                   src={heroImage}
                   alt="Three generations photographed at Rajmoti Studio in Jetpur"
-                  className="aspect-[4/5] w-full object-cover"
+                  className="h-auto w-full"
                 />
                 <figcaption className="mt-3 text-xs text-[#736D62]">
                   Rajmoti Studio · Jetpur, Gujarat
@@ -106,9 +108,9 @@ function About() {
         </section>
 
         {/* Studio Environment & Care */}
-        <section className="border-y border-[#1C1917]/10 bg-[#F2ECE1]/70 py-20 lg:py-28">
-          <div className="ed-wrap grid gap-12 lg:grid-cols-2">
-            <article className="space-y-4 border-t border-[#B8860B]/40 pt-6">
+        <section className="photo-package-section">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <article className="pg-card">
               <p className="ed-kicker">Newborn &amp; Maternity Studio Comfort</p>
               <h2 className="font-display text-3xl text-[#1C1917]">
                 Designed around a mother and baby&apos;s pace.
@@ -125,7 +127,7 @@ function About() {
               </ul>
             </article>
 
-            <article className="space-y-4 border-t border-[#B8860B]/40 pt-6">
+            <article className="pg-card">
               <p className="ed-kicker">Archival Craftsmanship</p>
               <h2 className="font-display text-3xl text-[#1C1917]">
                 Restoring old prints &amp; framing heirlooms in-house.
@@ -144,7 +146,7 @@ function About() {
         </section>
 
         {/* Visit the Studio in Jetpur */}
-        <section className="ed-wrap py-20 lg:py-28">
+        <section className="photo-package-section">
           <div className="mb-10 grid gap-8 lg:grid-cols-12 lg:items-end">
             <div className="space-y-3 lg:col-span-7">
               <p className="ed-kicker">Visit Us in Jetpur</p>
@@ -164,7 +166,7 @@ function About() {
                 <MessageCircle size={16} aria-hidden /> WhatsApp Studio
               </a>
               <a href={telLink(contact.phone?.trim() || undefined)} className="ed-button outline">
-                <Phone size={15} aria-hidden /> Call +91 94290 70317
+                <Phone size={15} aria-hidden /> Call {contact.phone?.trim() || "+91 94290 70317"}
               </a>
               <a
                 className="ed-text-button"

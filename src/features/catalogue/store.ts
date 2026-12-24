@@ -1,10 +1,13 @@
 import seed from "./seed.json";
 import extras from "./gift-extras.json";
 import { useCataloguePrices } from "./catalogue-prices";
+import { catalogueProductsQuery } from "./catalogue-products";
+import { mergeCatalogue } from "./catalogue-merge";
+import { useQuery } from "@tanstack/react-query";
 import type { GiftDesign } from "./gift-design";
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 type SeedProduct = (typeof seed.products)[number];
-export type Product = Omit<SeedProduct, "variants"> & { variants: (Omit<SeedProduct["variants"][number], "price"> & { price: number | null })[] };
+export type Product = Omit<SeedProduct, "variants"> & { variants: (Omit<SeedProduct["variants"][number], "price"> & { price: number | null })[]; visible?: boolean };
 export type Variant = Product["variants"][number];
 export type QuoteLine = {
   productId: string;
@@ -19,7 +22,6 @@ export type QuoteLine = {
 export type SavedStyle = { id: string; title: string; image: string };
 export const categories = [...seed.categories, ...extras.categories];
 export const keys = {
-  catalogue: "rajmoti:editorial:catalogue:v2",
   quote: "rajmoti:editorial:quote:v2",
   styles: "rajmoti:editorial:styles:v2",
 };
@@ -56,20 +58,23 @@ export function useLocal<T>(key: string, fallback: T): [T, (data: T) => void] {
 }
 export const seedProducts: Product[] = [...seed.products, ...extras.products];
 
-export function useProducts(): [Product[], (products: Product[]) => void] {
-  const [local, setLocal] = useLocal<Product[]>(keys.catalogue, seedProducts);
-  const { data } = useCataloguePrices();
-  const products = new Map(seedProducts.map((product) => [product.id, product]));
-  local.forEach((product) => products.set(product.id, product));
-  const prices = data?.prices;
-  return [[...products.values()].map((product) => prices ? {
+/** Every product, hidden ones included: built-in seed + published edits + published prices. */
+export function useCatalogue(): Product[] {
+  const { data: published } = useQuery(catalogueProductsQuery);
+  const prices = useCataloguePrices().data?.prices;
+  return useMemo(() => mergeCatalogue(seedProducts, published).map((product) => prices ? {
     ...product,
     variants: product.variants.map((variant) => {
       if (!Object.hasOwn(prices, variant.id)) return variant;
       const paise = prices[variant.id];
       return { ...variant, price: paise === null ? null : paise / 100 };
     }),
-  } : product), setLocal];
+  } : product), [published, prices]);
+}
+/** What customers see. */
+export function useProducts(): [Product[]] {
+  const all = useCatalogue();
+  return [useMemo(() => all.filter((product) => product.visible !== false), [all])];
 }
 export function useQuote() {
   return useLocal<QuoteLine[]>(keys.quote, []);

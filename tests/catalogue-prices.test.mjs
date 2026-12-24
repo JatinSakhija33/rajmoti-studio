@@ -70,7 +70,7 @@ test("server checkout pricing agrees with the published catalogue and respects q
   assert.throws(() => cleanOrder(order, { "FRM-001-02": null }), /quotation/);
   const clock = { ...order, quote: [{ ...order.quote[0], productId: "SHP-012", variantId: "SHP-012-01",
     personalisation: "Personalised design" }] };
-  assert.throws(() => cleanOrder(clock), /quotation/);
+  assert.throws(() => cleanOrder(clock), /unavailable/);
   assert.throws(() => cleanOrder({ ...clock, quote: [{ ...clock.quote[0], quoteOnly: true }] },
-    { "SHP-012-01": 40000 }), /quotation/);
+    { "SHP-012-01": 40000 }), /unavailable/);
 });

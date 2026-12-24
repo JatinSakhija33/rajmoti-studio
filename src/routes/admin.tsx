@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Aperture, LayoutDashboard, Images, FolderTree, Package, MailOpen, LogOut, ExternalLink, Settings, FileText, HardDrive, CalendarDays, Sparkles, Users, Film, Gift, ClipboardList, Plus, Search, Menu, CloudUpload, Plug } from "lucide-react";
+import { Aperture, LayoutDashboard, Images, FolderTree, Package, MailOpen, LogOut, ExternalLink, Settings, FileText, HardDrive, CalendarDays, Sparkles, Users, Film, Gift, ClipboardList, Plus, Search, Menu, CloudUpload, Plug, ChevronDown, Inbox } from "lucide-react";
 import { useAuth } from "@/lib/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminReminders } from "@/components/admin/reminder-indicator";
@@ -14,39 +14,42 @@ export const Route = createFileRoute("/admin")({
 });
 
 const NAV = [
-  { label: "Studio", items: [
+  { label: "Today", items: [
     { to: "/admin", label: "Today", icon: LayoutDashboard, keywords: "dashboard overview priorities proof pickup" },
-    { to: "/admin/workflow", label: "Jobs", icon: ClipboardList, keywords: "today production walk in edit memorial print" },
-    { to: "/admin/events", label: "Event galleries", icon: Images, keywords: "events wedding private drive QR customer downloads" },
-    { to: "/admin/ai-studio", label: "AI Studio", icon: Sparkles, keywords: "media intelligence culling quality blur duplicates" },
-    { to: "/admin/calendar", label: "Calendar", icon: CalendarDays, keywords: "schedule agenda date event" },
-    { to: "/admin/bookings", label: "Bookings", icon: CalendarDays, keywords: "confirmed sessions appointment" },
   ] },
-  { label: "Customers", items: [
-    { to: "/admin/contacts", label: "Contacts", icon: Users, keywords: "customers family phone" },
-    { to: "/admin/inquiries", label: "Enquiries", icon: MailOpen, keywords: "inquiries leads inbox WhatsApp" },
-    { to: "/admin/crm", label: "Reminders & offers", icon: Sparkles, keywords: "crm milestone follow up templates" },
+  { label: "Bookings", items: [
+    { to: "/admin/bookings", label: "Bookings", icon: CalendarDays, keywords: "confirmed sessions appointment payments balance" },
+    { to: "/admin/calendar", label: "Calendar", icon: CalendarDays, keywords: "schedule agenda date event" },
+    { to: "/admin/inquiries", label: "Enquiries", icon: MailOpen, keywords: "inquiries leads inbox WhatsApp messages" },
+    { to: "/admin/contacts", label: "Customers", icon: Users, keywords: "contacts customers family phone" },
+    { to: "/admin/booking", label: "Booking setup", icon: Settings, keywords: "availability hours booking cms block day holiday slots" },
   ] },
   { label: "Orders", items: [
-    { to: "/admin/catalogue", label: "Product catalogue", icon: Package, keywords: "products prices variants gifts" },
+    { to: "/admin/gift-orders", label: "Orders & payments", icon: Inbox, keywords: "gift orders payments cash UPI" },
     { to: "/admin/gifts", label: "Gift requests", icon: Gift, keywords: "gift inbox quote" },
-    { to: "/admin/gift-orders", label: "Gift orders & payments", icon: Gift, keywords: "orders payments cash UPI" },
+    { to: "/admin/workflow", label: "Jobs", icon: ClipboardList, keywords: "production walk in edit memorial print" },
   ] },
   { label: "Website", items: [
-    { to: "/admin/images", label: "Media Library", icon: Images, keywords: "gallery photos upload photographs" },
-    { to: "/admin/content", label: "Content", icon: FileText, keywords: "home hero covers pages instagram seo" },
-    { to: "/admin/reels", label: "Cinematic reels", icon: Film, keywords: "video films clips" },
+    { to: "/admin/images", label: "Photos", icon: Images, keywords: "media library gallery upload photographs" },
+    { to: "/admin/reels", label: "Reels", icon: Film, keywords: "cinematic video films clips" },
     { to: "/admin/categories", label: "Categories", icon: FolderTree, keywords: "subcategory baby maternity family wedding" },
+    { to: "/admin/catalogue", label: "Products", icon: Package, keywords: "catalogue products prices variants gifts" },
     { to: "/admin/packages", label: "Session packages", icon: Package, keywords: "collections prices shoot service" },
-    { to: "/admin/booking", label: "Booking CMS", icon: Sparkles, keywords: "availability hours booking setup block day slots" },
+    { to: "/admin/content", label: "Page content", icon: FileText, keywords: "home hero covers pages instagram seo" },
   ] },
-  { label: "Studio settings", items: [
-    { to: "/admin/settings", label: "Settings", icon: Settings, keywords: "communication studio maps links whatsapp messages connections connect supabase drive onedrive" },
+  { label: "Settings", items: [
+    { to: "/admin/settings", label: "Settings", icon: Settings, keywords: "business contact communication studio maps links whatsapp messages connections connect supabase drive onedrive" },
     { to: "/admin/storage", label: "Storage", icon: HardDrive, keywords: "storage quota usage connection" },
+  ] },
+  { label: "More", items: [
+    { to: "/admin/events", label: "Event galleries", icon: Images, keywords: "events wedding private drive QR customer downloads" },
+    { to: "/admin/ai-studio", label: "AI Studio", icon: Sparkles, keywords: "media intelligence culling quality blur duplicates" },
+    { to: "/admin/crm", label: "Reminders & offers", icon: Sparkles, keywords: "crm milestone follow up templates" },
   ] },
 ] as const;
 const SECTIONS = NAV.flatMap((group) => [...group.items]);
-const PHONE_SECTIONS = [NAV[0].items[0], NAV[0].items[1], NAV[1].items[0], NAV[3].items[0]];
+const tab = (to: (typeof SECTIONS)[number]["to"], short: string) => ({ ...SECTIONS.find((item) => item.to === to)!, short });
+const PHONE_SECTIONS = [tab("/admin", "Today"), tab("/admin/bookings", "Bookings"), tab("/admin/gift-orders", "Orders"), tab("/admin/images", "Photos")];
 function isCurrent(pathname: string, to: string) {
   return pathname.replace(/\/$/, "") === to || (to !== "/admin" && pathname.startsWith(to + "/"));
 }
@@ -54,16 +57,25 @@ function isCurrent(pathname: string, to: string) {
 function AdminNavigation({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Studio administration" className="flex-1 space-y-3">
-      {NAV.map(({ label, items }) => (
-        <div key={label} role="group" aria-label={label}>
-          <p className="mb-0.5 px-2 text-[11px] font-semibold text-[#77796e]">{label}</p>
-          {items.map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} aria-current={isCurrent(pathname, to) ? "page" : undefined} className="studio-nav-link">
-              <Icon className="size-[15px] shrink-0" aria-hidden />{label}
-            </Link>
-          ))}
-        </div>
-      ))}
+      {NAV.map(({ label, items }) => {
+        const links = items.map(({ to, label, icon: Icon }) => (
+          <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} aria-current={isCurrent(pathname, to) ? "page" : undefined} className="studio-nav-link">
+            <Icon className="size-[15px] shrink-0" aria-hidden />{label}
+          </Link>
+        ));
+        if (label === "More") return (
+          <details key={label} open={items.some(({ to }) => isCurrent(pathname, to)) || undefined} className="studio-nav-more">
+            <summary className="studio-nav-link"><ChevronDown className="size-[15px]" aria-hidden />More</summary>
+            {links}
+          </details>
+        );
+        return (
+          <div key={label} role="group" aria-label={label}>
+            {label !== "Today" && <p className="mb-0.5 px-2 text-[11px] font-semibold text-[#6a6c61]">{label}</p>}
+            {links}
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -156,9 +168,9 @@ function Workspace() {
         </div>
 
         <nav aria-label="Quick studio navigation" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#e7e3da] bg-[#fffefa] px-1 pt-1 pb-[max(.25rem,env(safe-area-inset-bottom))] md:hidden">
-          {PHONE_SECTIONS.map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} aria-current={isCurrent(pathname, to) ? "page" : undefined} className="studio-nav-link flex-1 flex-col justify-center gap-0.5 px-1.5 text-[10px]">
-              <Icon className="size-[18px]" aria-hidden />{to === "/admin/images" ? "Media" : label}
+          {PHONE_SECTIONS.map(({ to, short, icon: Icon }) => (
+            <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} aria-current={isCurrent(pathname, to) ? "page" : undefined} className="studio-nav-link flex-1 flex-col justify-center gap-0.5 px-1.5 text-[10px]">
+              <Icon className="size-[18px]" aria-hidden />{short}
             </Link>
           ))}
           <button type="button" onClick={() => openMenu("more")} className="studio-nav-link flex-1 flex-col justify-center gap-0.5 px-1.5 text-[10px]"><Menu className="size-[18px]" /> More</button>
@@ -167,7 +179,7 @@ function Workspace() {
 
       <Dialog open={menu !== null} onOpenChange={(open) => { if (!open) setMenu(null); }}>
         <DialogContent className="studio-command max-h-[85dvh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-2xl border-[#e7e3da] bg-[#fffefa]">
-          <DialogTitle>{menu === "new" ? "Create in Rajmoti Studio" : menu === "more" ? "Studio sections" : "Find a section"}</DialogTitle>
+          <DialogTitle>{menu === "new" ? "Create in Rajmoti Studio" : menu === "more" ? "All sections" : "Find a section"}</DialogTitle>
           <DialogDescription>{menu === "new" ? "Choose what you’d like to add." : "Open an admin page."}</DialogDescription>
           {menu === "new" ? <div className="grid gap-2">
             <Link to="/admin/workflow" search={{ create: "job" }} className="studio-nav-link" onClick={() => setMenu(null)}><ClipboardList className="size-4" /> New walk-in job</Link>

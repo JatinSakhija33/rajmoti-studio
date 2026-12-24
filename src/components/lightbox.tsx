@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X, Maximize2, Share2, Download, ZoomIn, ZoomOut } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { ChevronLeft, ChevronRight, X, Maximize2, Share2, ZoomIn, ZoomOut, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { waMessage, whatsappLink } from "@/lib/site";
+import "@/features/editorial/portfolio-refresh.css";
 
-
-
-
-type Img = {
+export type LightboxImage = {
   /** Display source — should be the `large` variant. */
   src: string;
   /** Higher-resolution source loaded only when the visitor zooms in. */
@@ -15,230 +14,166 @@ type Img = {
   height?: number | null;
   dominantColor?: string | null;
   title?: string | null;
+  alt?: string | null;
   caption?: string | null;
   shortId?: string | null;
-  allowDownload?: boolean;
 };
 
 export function Lightbox({
   images,
   startIndex,
   onClose,
-  downloadEnabled = false,
+  total,
+  onNearEnd,
   enquiryContext,
   enquiryCategory,
   enquirySubcategory,
 }: {
-  images: Img[];
+  images: LightboxImage[];
   startIndex: number;
   onClose: () => void;
-  downloadEnabled?: boolean;
+  /** Size of the whole gallery when only part of it has been loaded. */
+  total?: number;
+  /** Called close to the last loaded photo so the next page can be fetched. */
+  onNearEnd?: () => void;
   /** e.g. "Baby Photography" — used to pre-fill the WhatsApp enquiry. */
   enquiryContext?: string;
   /** Category / subcategory names sent along with the photo in the enquiry. */
   enquiryCategory?: string;
   enquirySubcategory?: string;
 }) {
-
   const [i, setI] = useState(startIndex);
-  const [zoom, setZoom] = useState(1);
-  const [ready, setReady] = useState(false);
-  const [displayed, setDisplayed] = useState<string | null>(null);
-
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  // The opener is a plain button, not a Dialog.Trigger, so focus is restored by hand.
+  const opener = useRef(typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null));
 
-  const prev = () => { setZoom(1); setReady(false); setI((v) => (v - 1 + images.length) % images.length); };
-  const next = () => { setZoom(1); setReady(false); setI((v) => (v + 1) % images.length); };
+  const step = (delta: number) => {
+    setZoom(false);
+    setI((v) => (v + delta + images.length) % images.length);
+  };
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "ArrowLeft") prev();
-      if (e.key === "ArrowRight") next();
-    };
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", onKey);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (i >= images.length - 3) onNearEnd?.();
+  }, [i, images.length, onNearEnd]);
 
   // Preload only the immediate neighbours — never the whole gallery.
   useEffect(() => {
-    if (images.length < 2) return;
-    const neighbours = [
-      images[(i + 1) % images.length],
-      images[(i - 1 + images.length) % images.length],
-    ];
-    const loaders = neighbours.map((n) => {
-      const el = new Image();
-      el.decoding = "async";
-      el.src = n.src;
-      return el;
-    });
-    return () => { for (const el of loaders) el.src = ""; };
+    for (const n of [images[i + 1], images[i - 1]]) if (n) new Image().src = n.src;
   }, [i, images]);
 
-  function onTouchStart(e: React.TouchEvent) {
-    const t = e.touches[0];
-    if (t) touchStart.current = { x: t.clientX, y: t.clientY };
-  }
-
-  function onTouchEnd(e: React.TouchEvent) {
-    const start = touchStart.current;
-    const t = e.changedTouches[0];
-    touchStart.current = null;
-    if (!start || !t || zoom > 1) return;
-    const dx = t.clientX - start.x;
-    const dy = t.clientY - start.y;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
-    if (dx < 0) next(); else prev();
-  }
-
-
-
   const img = images[i];
-  const currentSrc = zoom > 1 && img.zoomSrc ? img.zoomSrc : img.src;
-  const canDownload = downloadEnabled && img.allowDownload !== false;
+  if (!img) return null;
+  const photoUrl =
+    typeof window !== "undefined" && img.shortId ? `${window.location.origin}/photo/${img.shortId}` : undefined;
 
   async function share() {
-    const url = typeof window !== "undefined"
-      ? `${window.location.origin}${img.shortId ? `/photo/${img.shortId}` : window.location.pathname}`
-      : "";
+    const url = photoUrl ?? window.location.href;
     try {
-      if (typeof navigator !== "undefined" && (navigator as any).share) {
-        await (navigator as any).share({ title: img.title || "Photograph", url });
-      } else {
+      if (navigator.share) await navigator.share({ title: img?.title || "Photograph", url });
+      else {
         await navigator.clipboard.writeText(url);
         toast.success("Link copied");
       }
-    } catch { /* user cancelled */ }
-  }
-
-  function toggleFullscreen() {
-    const el = containerRef.current;
-    if (!el) return;
-    if (!document.fullscreenElement) el.requestFullscreen?.();
-    else document.exitFullscreen?.();
-  }
-
-  async function download() {
-    if (!canDownload) return;
-    try {
-      const r = await fetch(img.zoomSrc ?? img.src);
-      const blob = await r.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      // Never expose storage filename — use title or short ID
-      const safe = (img.title || img.shortId || "photograph").replace(/[^a-z0-9-_ ]/gi, "").trim() || "photograph";
-      a.download = `${safe}.webp`;
-      a.click();
-      URL.revokeObjectURL(url);
     } catch {
-      toast.error("Could not download");
+      /* visitor cancelled */
     }
   }
 
   return (
-    <div
-      ref={containerRef}
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
-      className="fixed inset-0 z-[100] bg-onyx/95 backdrop-blur-xl flex items-center justify-center animate-fade-in-up"
-    >
-      {/* Top-right actions */}
-      <div className="absolute top-4 right-4 z-10 flex items-center gap-1">
-        <button onClick={() => setZoom((z) => Math.max(1, +(z - 0.25).toFixed(2)))} aria-label="Zoom out" className="text-cream/70 hover:text-cream p-2" title="Zoom out">
-          <ZoomOut className="size-5" />
-        </button>
-        <button onClick={() => setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2)))} aria-label="Zoom in" className="text-cream/70 hover:text-cream p-2" title="Zoom in">
-          <ZoomIn className="size-5" />
-        </button>
-        <button onClick={toggleFullscreen} aria-label="Fullscreen" className="text-cream/70 hover:text-cream p-2" title="Fullscreen">
-          <Maximize2 className="size-5" />
-        </button>
-        <button onClick={share} aria-label="Share" className="text-cream/70 hover:text-cream p-2" title="Share">
-          <Share2 className="size-5" />
-        </button>
-        {canDownload && (
-          <button onClick={download} aria-label="Download" className="text-cream/70 hover:text-cream p-2" title="Download">
-            <Download className="size-5" />
-          </button>
-        )}
-        <button onClick={onClose} aria-label="Close" className="text-cream/70 hover:text-cream p-2" title="Close">
-          <X className="size-6" />
-        </button>
-      </div>
-
-      <button onClick={prev} aria-label="Previous" className="absolute left-3 md:left-8 top-1/2 -translate-y-1/2 text-cream/70 hover:text-cream p-3 z-10">
-        <ChevronLeft className="size-7" />
-      </button>
-      <button onClick={next} aria-label="Next" className="absolute right-3 md:right-8 top-1/2 -translate-y-1/2 text-cream/70 hover:text-cream p-3 z-10">
-        <ChevronRight className="size-7" />
-      </button>
-
-      <div className="max-w-[92vw] max-h-[88dvh] flex flex-col items-center gap-4 overflow-hidden">
-        <div
-          className="relative overflow-auto max-w-full max-h-[80dvh]"
-          style={{ backgroundColor: !ready && !displayed ? (img.dominantColor ?? "transparent") : "transparent" }}
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Content
+          ref={panel}
+          className="pg-viewer"
+          aria-describedby={undefined}
+          onCloseAutoFocus={(e) => { e.preventDefault(); opener.current?.focus(); }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") step(-1);
+            if (e.key === "ArrowRight") step(1);
+          }}
         >
-          {/* Previous frame stays on screen until the next one has loaded — no blank flash. */}
-          {!ready && displayed && (
+          <Dialog.Title className="sr-only">Photo viewer</Dialog.Title>
+          <div className="pg-viewer-bar">
+            <p aria-live="polite">{i + 1} / {Math.max(total ?? 0, images.length)}</p>
+            <div>
+              <button type="button" onClick={() => setZoom(!zoom)} aria-label={zoom ? "Zoom out" : "Zoom in"}>
+                {zoom ? <ZoomOut size={20} /> : <ZoomIn size={20} />}
+              </button>
+              <button
+                type="button"
+                className="pg-viewer-full"
+                onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : panel.current?.requestFullscreen?.())}
+                aria-label="Fullscreen"
+              >
+                <Maximize2 size={20} />
+              </button>
+              <button type="button" onClick={share} aria-label="Share"><Share2 size={20} /></button>
+              <Dialog.Close aria-label="Close photo viewer"><X size={24} /></Dialog.Close>
+            </div>
+          </div>
+
+          <div
+            className={`pg-viewer-stage${zoom ? " is-zoomed" : ""}`}
+            onDoubleClick={() => setZoom(!zoom)}
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              touchStart.current = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null;
+            }}
+            onTouchEnd={(e) => {
+              const start = touchStart.current;
+              const t = e.changedTouches[0];
+              touchStart.current = null;
+              if (!start || !t || zoom) return;
+              const dx = t.clientX - start.x;
+              if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(t.clientY - start.y)) step(dx < 0 ? 1 : -1);
+            }}
+          >
             <img
-              src={displayed}
-              alt=""
-              aria-hidden
-              className="absolute inset-0 size-full object-contain"
+              key={img.src}
+              src={zoom && img.zoomSrc ? img.zoomSrc : img.src}
+              alt={img.alt || img.title || "Rajmoti Studio photograph"}
+              width={img.width ?? undefined}
+              height={img.height ?? undefined}
+              style={{ backgroundColor: img.dominantColor ?? undefined }}
               draggable={false}
             />
-          )}
-          <img
-            key={`${i}-${zoom > 1 ? "zoom" : "base"}`}
-            src={currentSrc}
-            alt={img.title ?? ""}
-            width={img.width ?? undefined}
-            height={img.height ?? undefined}
-            decoding="async"
-            onLoad={() => { setReady(true); setDisplayed(currentSrc); }}
-            className={`relative max-w-full max-h-[80dvh] object-contain transition-[transform,opacity] duration-500 ${ready ? "opacity-100" : "opacity-0"}`}
-            style={{ transform: `scale(${zoom})`, transformOrigin: "center" }}
-            draggable={false}
-          />
-        </div>
-
-        {(img.title || img.caption) && (
-          <div className="text-center text-cream/80 max-w-2xl px-6">
-            {img.title && <p className="font-display text-lg italic">{img.title}</p>}
-            {img.caption && <p className="text-xs mt-1 opacity-70">{img.caption}</p>}
           </div>
-        )}
-        <div className="flex items-center gap-4">
-          <p className="eyebrow text-cream/40">{i + 1} / {images.length}</p>
-          <a
-            href={whatsappLink(
-              waMessage.photoDetailed({
-                category: enquiryCategory ?? enquiryContext,
-                subcategory: enquirySubcategory,
-                title: img.title,
-                photoUrl: typeof window !== "undefined" && img.shortId
-                  ? `${window.location.origin}/photo/${img.shortId}`
-                  : undefined,
-              }),
-            )}
 
-            target="_blank"
-            rel="noreferrer"
-            className="eyebrow text-cream/70 hover:text-gold border-b border-cream/25 hover:border-gold pb-0.5 transition-colors"
-          >
-            Enquire about this photograph →
-          </a>
-        </div>
+          {images.length > 1 && (
+            <>
+              <button type="button" className="pg-viewer-nav prev" onClick={() => step(-1)} aria-label="Previous photograph">
+                <ChevronLeft size={26} />
+              </button>
+              <button type="button" className="pg-viewer-nav next" onClick={() => step(1)} aria-label="Next photograph">
+                <ChevronRight size={26} />
+              </button>
+            </>
+          )}
 
-      </div>
-    </div>
+          <div className="pg-viewer-foot">
+            <div>
+              {img.title && <p className="pg-viewer-title">{img.title}</p>}
+              {img.caption && <p className="pg-viewer-caption">{img.caption}</p>}
+            </div>
+            <a
+              href={whatsappLink(
+                waMessage.photoDetailed({
+                  category: enquiryCategory ?? enquiryContext,
+                  subcategory: enquirySubcategory,
+                  title: img.title,
+                  photoUrl,
+                }),
+              )}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <MessageCircle size={16} aria-hidden /> Enquire about this photograph
+            </a>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

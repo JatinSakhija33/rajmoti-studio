@@ -1,19 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  Award,
-  CheckCircle2,
-  MessageCircle,
-  Search,
-  Sparkles,
-  Truck,
-} from "lucide-react";
+import { ArrowRight, MessageCircle, Search } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { giftSample } from "@/features/catalogue/GiftDiscovery";
-import { giftPrice, minimumGiftPrice } from "@/features/catalogue/gift-pricing";
+import { GIFT_FAMILIES } from "@/features/catalogue/families";
+import { ProductPhoto } from "@/features/catalogue/ProductPhoto";
+import { minimumGiftPrice } from "@/features/catalogue/gift-pricing";
 import { useProducts, type Product } from "@/features/catalogue/store";
 import { absUrl, canonicalFor, templeFrameProductsJsonLd } from "@/lib/seo";
 import { whatsappLink } from "@/lib/site";
@@ -27,6 +20,7 @@ import {
   type DevotionalProduct,
 } from "../../shared/devotional-catalogue";
 import "@/features/editorial/storefront.css";
+import "@/features/catalogue/shop.css";
 
 type TabId =
   | "all"
@@ -68,88 +62,8 @@ const SORT_OPTIONS: { id: SortKey; label: string }[] = [
   { id: "name", label: "Name: A to Z" },
 ];
 
-type GiftFamily = {
-  id: string;
-  title: string;
-  description: string;
-  categories: string[];
-};
-
-/** Every gift category in seed.json + gift-extras.json belongs to exactly one family. */
-const GIFT_FAMILIES: GiftFamily[] = [
-  {
-    id: "mugs-drinkware",
-    title: "Photo Mugs, Bottles & Drinkware",
-    description:
-      "Ceramic, magic colour-changing and inner-colour photo mugs, plus personalised bottles and sippers.",
-    categories: ["drinkware"],
-  },
-  {
-    id: "keychains-magnets",
-    title: "Photo Keychains & Fridge Magnets",
-    description:
-      "Acrylic, wooden and metal keychains — single or double-sided, Spotify/QR, name keychains and photo rakhi — plus fridge magnets.",
-    categories: ["keychains", "magnets"],
-  },
-  {
-    id: "cushions-textiles",
-    title: "Photo Cushions & Textiles",
-    description:
-      "Sequin magic, fur and couple-photo cushions, along with photo blankets, bedsheets and personalised towels.",
-    categories: ["textiles"],
-  },
-  {
-    id: "led-wooden-crystal",
-    title: "LED Photo Lamps, Engraved Wooden Plaques & Crystal",
-    description:
-      "LED photo lamps, 3D acrylic lamps, magic mirrors, engraved wooden plaques & clocks, name boards and 3D crystal keepsakes.",
-    categories: ["led", "wooden", "crystal"],
-  },
-  {
-    id: "collages-frames-wall",
-    title: "Photo Collages, Frames, Acrylic & Wall Decor",
-    description:
-      "Multi-photo collage frames, hexagon acrylic collages, photo wall clocks, glass & floating frames, canvas prints and enlargements.",
-    categories: ["frames", "acrylic", "canvas", "prints"],
-  },
-  {
-    id: "albums-stationery",
-    title: "Photo Albums, Diaries & Desk Calendars",
-    description:
-      "Lay-flat albums, photobooks, couple magazines, photo diaries, notebooks, bookmarks and personalised desk calendars.",
-    categories: ["albums", "stationery"],
-  },
-  {
-    id: "tech-wearables",
-    title: "Photo Tech, Bags & Wearables",
-    description:
-      "Personalised phone covers, mousepads, car photo accessories, photo T-shirts, caps, tote bags and wallets.",
-    categories: ["tech", "wearables"],
-  },
-  {
-    id: "puzzles-surprise",
-    title: "Photo Puzzles, Hampers & Surprise Gifts",
-    description:
-      "Photo jigsaw puzzles, personalised playing cards, explosion boxes, scrapbooks, keepsake boxes and pop-up cards.",
-    categories: ["games", "surprise"],
-  },
-  {
-    id: "corporate-return",
-    title: "Corporate & Return Gifts",
-    description:
-      "Logo mugs, employee welcome gifts, branded hampers, name plates, personalised badges/pins, custom logo bottles and desk calendars.",
-    categories: ["corporate"],
-  },
-];
-
 function isGiftProduct(product: Product) {
   return product.id !== "DEVOTIONAL-FRAMES" && product.category !== "gods-collection";
-}
-
-function giftImage(product: Product) {
-  const source = product.image || "";
-  if (source.startsWith("/products/") || source.startsWith("/editorial/")) return source;
-  return giftSample(product.category, product.id);
 }
 
 function shortDeityName(name: string) {
@@ -252,6 +166,7 @@ function ProductsHub() {
   const sort: SortKey = search.sort ?? "featured";
   const urlQuery = search.q ?? "";
   const [query, setQuery] = useState(urlQuery);
+  const [open, setOpen] = useState<string[]>([]);
 
   function updateSearch(patch: Partial<HubSearch>) {
     navigate({
@@ -354,6 +269,8 @@ function ProductsHub() {
   const showDeityStrip = (tab === "all" || tab === "devotional-god-sant") && !normalizedQuery;
   const showGiftsSection = (tab === "all" || tab === "personalized-gifts") && giftFamilies.length > 0;
   const showEmpty = !showDevotionalSection && !showGiftsSection;
+  // A search or the gifts tab is narrow enough to show more; "All" stays short.
+  const preview = 4;
 
   const totalGiftCount = giftFamilies.reduce((sum, family) => sum + family.products.length, 0);
   const totalDevotionalCount = devotionalCards.length;
@@ -368,64 +285,41 @@ function ProductsHub() {
   }
 
   return (
-    <div className="editorial gift-store">
+    <div className="editorial gift-store shop">
       <SiteNav />
       <main className="ed-wrap ed-section space-y-10">
-        <header className="hub-hero">
-          <div>
-            <p className="ed-kicker">
-              Made in Jetpur · Pan-India shipping
-            </p>
-            <h1 className="mt-2 font-display text-4xl leading-[1.08] text-[#203e2c] sm:text-5xl">
-              Devotional frames, memorial tributes &amp; <em>personalized photo gifts.</em>
-            </h1>
-            <p className="ed-copy mt-4 max-w-2xl">
-              Every frame and keepsake is handcrafted in Jetpur. Choose a size and finish on any
-              product page to see live pricing (starting at ₹399), a wall-scale preview, and instant
-              online checkout or WhatsApp ordering with your photo.
-            </p>
-            <div className="hub-hero__chips">
-              <span className="hub-chip">
-                <Award size={14} aria-hidden /> Handcrafted by Rajmoti Studio, Jetpur
-              </span>
-              <span className="hub-chip">
-                <Sparkles size={14} aria-hidden /> Unbreakable glassless acrylic options
-              </span>
-              <span className="hub-chip">
-                <Truck size={14} aria-hidden /> Bubble-box shipping across India
-              </span>
-            </div>
-          </div>
-          <div className="hub-hero__stats" aria-label="Store highlights">
-            <div className="hub-hero__stat">
-              <strong>{deities.length}+</strong>
-              <span>Deities available for custom frames</span>
-            </div>
-            <div className="hub-hero__stat">
-              <strong>₹399</strong>
-              <span>Starting price · 8×12 Simple Frame</span>
-            </div>
-            <div className="hub-hero__stat">
-              <strong>{giftProducts.length}</strong>
-              <span>Personalised gift options across 18 categories</span>
-            </div>
+        <header className="shop-hero">
+          <p className="ed-kicker">The studio shop · Jetpur</p>
+          <h1>
+            Frames &amp; gifts, <em>made with your photo.</em>
+          </h1>
+          <p className="ed-copy">
+            Devotional and memorial frames, mugs, cushions, lamps and more. Open a product to choose
+            a size and order online or on WhatsApp.
+          </p>
+          <div className="shop-hero__actions">
+            <button type="button" className="ed-button" onClick={() => selectTab("devotional-god-sant")}>
+              God &amp; Sant frames
+            </button>
+            <button type="button" className="ed-button outline" onClick={() => selectTab("personalized-gifts")}>
+              Photo gifts
+            </button>
           </div>
         </header>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="hub-toolbar">
-            <div role="tablist" aria-label="Product subcategories" className="ps-tabs">
+            <div role="group" aria-label="Product categories" className="ps-tabs shop-scroll">
               {SUBCATEGORY_TABS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  role="tab"
+                  aria-pressed={tab === item.id}
                   aria-selected={tab === item.id}
                   onClick={() => selectTab(item.id)}
                   className="ps-tab"
                 >
-                  <span className="hidden lg:inline">{item.label}</span>
-                  <span className="lg:hidden">{item.short}</span>
+                  {item.short}
                 </button>
               ))}
             </div>
@@ -437,7 +331,7 @@ function ProductsHub() {
                   type="search"
                   value={query}
                   onChange={(event) => onSearchChange(event.target.value)}
-                  placeholder="Search Dwarkadhish, Memorial, Mug, Clock, Bottle…"
+                  placeholder="Search mug, memorial, cushion…"
                 />
               </label>
               <label className="sr-only" htmlFor="hub-sort">
@@ -462,58 +356,33 @@ function ProductsHub() {
             </div>
           </div>
           {(normalizedQuery || tab !== "all" || sort !== "featured") && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#6d685f]">
-              <span>
-                Showing{" "}
-                <strong className="text-[#203e2c]">
-                  {totalDevotionalCount + totalGiftCount} {totalDevotionalCount + totalGiftCount === 1 ? "result" : "results"}
-                </strong>
-                {normalizedQuery ? (
-                  <>
-                    {" "}
-                    for “<strong className="text-[#203e2c]">{urlQuery}</strong>”
-                  </>
-                ) : null}
-              </span>
-              {(normalizedQuery || tab !== "all" || sort !== "featured") && (
-                <button
-                  type="button"
-                  className="ed-text-button text-xs"
-                  onClick={() => {
-                    setQuery("");
-                    updateSearch({ q: undefined, tab: undefined, sort: undefined });
-                  }}
-                >
-                  Reset filters
-                </button>
-              )}
-            </div>
+            <p className="text-xs text-[#6d685f]" role="status">
+              {totalDevotionalCount + totalGiftCount}{" "}
+              {totalDevotionalCount + totalGiftCount === 1 ? "result" : "results"}
+              {normalizedQuery ? ` for “${urlQuery}”` : ""}{" "}
+              <button
+                type="button"
+                className="ed-text-button text-xs"
+                onClick={() => {
+                  setQuery("");
+                  updateSearch({ q: undefined, tab: undefined, sort: undefined });
+                }}
+              >
+                Reset filters
+              </button>
+            </p>
           )}
         </div>
 
         {showDeityStrip && (
-          <section className="hub-deity" aria-labelledby="hub-deity-heading">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="ed-kicker">Shop by deity · from ₹399</p>
-                <h2 id="hub-deity-heading" className="mt-1 font-display text-2xl text-[#203e2c] sm:text-3xl">
-                  17+ deities, one unified custom frame page.
-                </h2>
-                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#6d685f]">
-                  Pick your ishta devata to open the custom frame builder with that deity selected —
-                  then choose size, Simple / Glassless Acrylic / Carved Temple finish and nameplate
-                  language.
-                </p>
-              </div>
-              <Link
-                to="/products/$slug"
-                params={{ slug: builderSlug }}
-                className="ed-text-button text-xs"
-              >
-                Open custom god frame builder <ArrowRight size={14} aria-hidden />
+          <section aria-labelledby="hub-deity-heading">
+            <div className="shop-head">
+              <h2 id="hub-deity-heading">Shop by deity</h2>
+              <Link to="/products/$slug" params={{ slug: builderSlug }} className="ed-text-button text-xs">
+                Build your frame <ArrowRight size={14} aria-hidden />
               </Link>
             </div>
-            <div className="hub-deity__grid">
+            <div className="shop-deities">
               {deities.map((deity) => (
                 <Link
                   key={deity.id}
@@ -521,24 +390,16 @@ function ProductsHub() {
                   params={{ slug: builderSlug }}
                   search={{ deity: deity.id }}
                   className="hub-deity__card"
-                  aria-label={`Order ${deity.name} photo frame starting at ₹399`}
+                  aria-label={`${deity.name} photo frame`}
                 >
                   <span className="hub-deity__thumb">
                     {deity.image_url ? (
-                      <img
-                        src={deity.image_url}
-                        alt={`${deity.name} devotional portrait`}
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                      />
+                      <img src={deity.image_url} alt="" loading="lazy" decoding="async" />
                     ) : (
                       <span aria-hidden="true">{deityMonogram(deity.name)}</span>
                     )}
                   </span>
                   <span className="hub-deity__name">{shortDeityName(deity.name)}</span>
-                  <span className="hub-deity__sub">{deity.subtitle}</span>
-                  <span className="hub-deity__cta">From ₹399 →</span>
                 </Link>
               ))}
             </div>
@@ -546,167 +407,88 @@ function ProductsHub() {
         )}
 
         {showDevotionalSection && (
-          <section className="space-y-4" aria-labelledby="hub-devotional-heading">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p className="ed-kicker">
-                  {tab === "all" ? "Devotional · Memorial · Temple" : "Selected frame category"}
-                </p>
-                <h2 id="hub-devotional-heading" className="mt-1 font-display text-2xl text-[#203e2c] sm:text-3xl">
-                  Devotional God, Memorial &amp; Carved Temple Frames
-                </h2>
-                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#6d685f]">
-                  One product page per frame with every size and finish on the same page — live
-                  price, finish-specific preview, wall-scale comparison and a full specification sheet.
-                </p>
-              </div>
+          <section aria-labelledby="hub-devotional-heading">
+            <div className="shop-head">
+              <h2 id="hub-devotional-heading">God, memorial &amp; temple frames</h2>
             </div>
-            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-              {devotionalCards.map((item) => {
-                const from = devotionalFromPrice(item, pricing);
-                const categoryName = DEVOTIONAL_CATEGORIES.find((cat) => cat.id === item.category_id)?.name;
-                return (
-                  <article
-                    key={item.id}
-                    className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"
-                  >
-                    <div className="relative bg-[#f5efe4] p-4">
-                      <span
-                        className={`bs-slide__badge ${item.is_temple_edition ? "bs-slide__badge--gold" : ""}`}
-                      >
-                        {item.is_temple_edition
-                          ? `₹${from.toLocaleString("en-IN")} · Complete Mandir Edition`
-                          : item.is_memorial
-                            ? `Free Restoration · From ₹${from.toLocaleString("en-IN")}`
-                            : `Starting at ₹${from.toLocaleString("en-IN")}`}
-                      </span>
-                      <img
-                        src={item.image_url}
-                        alt={item.alt_text}
-                        loading="lazy"
-                        decoding="async"
-                        className="mx-auto mt-4 aspect-[4/5] w-full max-w-[260px] rounded-lg object-contain"
-                        draggable={false}
-                      />
-                    </div>
-                    <div className="flex flex-1 flex-col gap-2 p-5">
-                      <p className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[#8b6d3f]">
-                        {categoryName || "Devotional frame"}
-                      </p>
-                      <h3 className="font-display text-xl leading-snug text-[#203e2c]">{item.title}</h3>
-                      <p className="text-xs leading-relaxed text-stone-600">{item.tagline}</p>
-                      <ul className="mt-1 grid gap-1.5 text-[11px] leading-snug text-[#555149]">
-                        {item.is_memorial && (
-                          <li className="flex items-start gap-1.5">
-                            <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#8b6d3f]" aria-hidden />
-                            Free old photo restoration, retouching &amp; name + Tithi plate
-                          </li>
-                        )}
-                        {item.is_temple_edition && (
-                          <li className="flex items-start gap-1.5">
-                            <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#8b6d3f]" aria-hidden />
-                            Dual canopy spotlights + hanging brass ghanti
-                          </li>
-                        )}
-                        {!item.is_memorial && (
-                          <li className="flex items-start gap-1.5">
-                            <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#8b6d3f]" aria-hidden />
-                            {pricing.length} size &amp; finish variants from ₹
-                            {devotionalFromPrice({ ...item, is_temple_edition: false }, pricing).toLocaleString("en-IN")}
-                          </li>
-                        )}
-                      </ul>
-                      <Link
-                        to="/products/$slug"
-                        params={{ slug: item.id }}
-                        className="ed-button mt-auto w-full justify-center"
-                      >
-                        Configure size &amp; finish <ArrowRight size={15} aria-hidden />
-                      </Link>
-                    </div>
-                  </article>
-                );
-              })}
+            <div className="shop-grid">
+              {devotionalCards.map((item) => (
+                <Link key={item.id} to="/products/$slug" params={{ slug: item.id }} className="shop-card">
+                  <span className="shop-card__media">
+                    <img className="shop-photo" src={item.image_url} alt={item.alt_text} loading="lazy" decoding="async" />
+                  </span>
+                  <span className="shop-card__body">
+                    <strong>{item.title}</strong>
+                    <span className="shop-card__note">{item.tagline}</span>
+                    <span className="shop-card__price">
+                      From ₹{devotionalFromPrice(item, pricing).toLocaleString("en-IN")}
+                    </span>
+                  </span>
+                </Link>
+              ))}
             </div>
           </section>
         )}
 
         {showGiftsSection && (
-          <section className="space-y-5" aria-labelledby="hub-gifts-heading">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="ed-kicker">Personalized Photo Gifts · {totalGiftCount} items</p>
-                <h2 id="hub-gifts-heading" className="mt-1 font-display text-2xl text-[#203e2c] sm:text-3xl">
-                  Mugs, keychains, cushions, LED lamps, plaques, collages, clocks &amp; corporate gifts
-                </h2>
-                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[#6d685f]">
-                  Every gift opens on the unified product page where you can choose a variant, upload
-                  your photo (free old-photo restoration included), add custom text in Gujarati, Hindi
-                  or English, and order online or on WhatsApp. Prices marked “Custom quote” are
-                  confirmed by the studio on WhatsApp before printing.
-                </p>
+          <section className="space-y-10" aria-labelledby="hub-gifts-heading">
+            <div>
+              <div className="shop-head">
+                <h2 id="hub-gifts-heading">Personalised photo gifts</h2>
+                <Link to="/gifts" className="ed-text-button text-xs">
+                  Preview your photo on a gift <ArrowRight size={14} aria-hidden />
+                </Link>
               </div>
-              <Link to="/gifts" className="ed-text-button text-xs">
-                Occasion &amp; recipient gift finder <ArrowRight size={14} aria-hidden />
-              </Link>
+              <nav className="shop-chips shop-scroll" aria-label="Gift groups">
+                {giftFamilies.map((family) => (
+                  <a key={family.id} href={`#${family.id}`} className="hub-chip">
+                    {family.title}
+                  </a>
+                ))}
+              </nav>
             </div>
-
-            {giftFamilies.map((family) => (
-              <div key={family.id} id={family.id} className="hub-gift-group">
-                <div className="hub-gift-group__head">
-                  <div>
-                    <h3 className="hub-gift-group__title">{family.title}</h3>
-                    <p className="hub-gift-group__desc">{family.description}</p>
+            {giftFamilies.map((family) => {
+              const expanded = Boolean(normalizedQuery) || open.includes(family.id);
+              const shown = expanded ? family.products : family.products.slice(0, preview);
+              return (
+                <div key={family.id} id={family.id} className="shop-group">
+                  <div className="shop-head">
+                    <h3>{family.title}</h3>
+                    <span className="hub-gift-group__count">{family.products.length}</span>
                   </div>
-                  <span className="hub-gift-group__count">
-                    {family.products.length} {family.products.length === 1 ? "product" : "products"}
-                  </span>
-                </div>
-                <div className="hub-gift-grid">
-                  {family.products.map((product) => {
-                    const minPrice = minimumGiftPrice(product);
-                    const image = giftImage(product);
-                    const pricedCount = product.variants.filter((variant) => giftPrice(product, variant) != null).length;
-                    return (
-                      <Link
-                        key={product.id}
-                        to="/products/$slug"
-                        params={{ slug: product.id }}
-                        className="hub-gift-card"
-                      >
-                        <div className="hub-gift-card__media">
-                          <span
-                            className={`hub-gift-card__badge ${minPrice != null ? "" : "hub-gift-card__badge--quote"}`}
-                          >
-                            {minPrice != null
-                              ? `Starting at ₹${minPrice.toLocaleString("en-IN")}`
-                              : "Custom quote · WhatsApp"}
+                  <div className="shop-grid">
+                    {shown.map((product) => {
+                      const min = minimumGiftPrice(product);
+                      return (
+                        <Link key={product.id} to="/products/$slug" params={{ slug: product.id }} className="shop-card">
+                          <span className="shop-card__media">
+                            <ProductPhoto product={product} />
                           </span>
-                          <img
-                            src={image}
-                            alt={`${product.name} — personalised photo gift by Rajmoti Studio`}
-                            loading="lazy"
-                            decoding="async"
-                            draggable={false}
-                          />
-                        </div>
-                        <div className="hub-gift-card__body">
-                          <p className="hub-gift-card__type">{product.type}</p>
-                          <h4 className="hub-gift-card__name">{product.name}</h4>
-                          <p className="hub-gift-card__meta">
-                            {product.variants.length} {product.variants.length === 1 ? "variant" : "variants"}
-                            {pricedCount > 0 ? ` · ${pricedCount} priced live` : " · photo + custom text"}
-                          </p>
-                          <span className="hub-gift-card__link">
-                            Personalize &amp; order <ArrowRight size={14} aria-hidden />
+                          <span className="shop-card__body">
+                            <strong>{product.name}</strong>
+                            <span className="shop-card__price">
+                              {min != null ? `From ₹${min.toLocaleString("en-IN")}` : "Price on request"}
+                            </span>
                           </span>
-                        </div>
-                      </Link>
-                    );
-                  })}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                  {!normalizedQuery && family.products.length > preview && (
+                    <button
+                      type="button"
+                      className="ed-button outline shop-more"
+                      aria-expanded={expanded}
+                      onClick={() =>
+                        setOpen((list) => expanded ? list.filter((id) => id !== family.id) : [...list, family.id])
+                      }
+                    >
+                      {expanded ? "Show fewer" : `Show all ${family.products.length}`}
+                    </button>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </section>
         )}
 

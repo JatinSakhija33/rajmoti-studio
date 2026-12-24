@@ -113,3 +113,41 @@
 .studio-webp-comparison img { width:100%; aspect-ratio:4/3; object-fit:contain; background:#33312c; }
 .studio-webp-comparison figcaption { padding:.65rem; font-size:.75rem; font-weight:600; overflow-wrap:anywhere; }
 @media(max-width:480px) { .studio-webp-comparison { grid-template-columns:minmax(0,1fr); } }
+
+/* One look for every admin page: unlayered, so it wins over the older square utility classes. */
+.studio-shell { --studio-paper: #f7f3ea; --studio-surface: #fffdf8; --studio-line: #e6dfd0; --studio-accent: #1f3d2f; --color-gold: #7a5c2e; }
+.studio-shell :where(h1, h2).font-display { font-family: "Playfair Display", Georgia, serif; font-weight: 600; letter-spacing: -.02em; }
+.studio-shell .eyebrow { text-transform: none; letter-spacing: .01em; font-size: .8rem; }
+.studio-shell .bg-white.border { border-color: var(--studio-line); border-radius: 1rem; background: var(--studio-surface); }
+.studio-shell .bg-white.divide-y.border { overflow: hidden; }
+.studio-shell :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) { min-height: 2.75rem; border-radius: .65rem; background-color: #fff; }
+.studio-shell :where(button, a).bg-onyx { border-radius: .65rem; background: var(--studio-accent); color: #fff; min-height: 2.75rem; }
+.studio-shell .border-dashed { border-radius: 1rem; }
+
+.studio-label { display: grid; gap: .3rem; font-size: .8rem; font-weight: 650; min-width: 0; }
+.studio-label > span { font-weight: 400; color: #6a6c61; }
+.studio-shell .studio-label .studio-field { width: 100%; font-weight: 400; font-size: 1rem; }
+.studio-empty { padding: 2rem 1rem; border: 1px dashed #d8d0bd; border-radius: 1rem; text-align: center; font-size: .875rem; color: #6a6c61; }
+.studio-notice { margin-bottom: 1rem; padding: .75rem 1rem; border: 1px solid #e4cf9d; border-radius: .75rem; background: #fdf6e3; font-size: .85rem; }
+.studio-savebar { position: sticky; bottom: .75rem; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--studio-line); border-radius: 1rem; background: var(--studio-surface); box-shadow: 0 6px 20px #2625171a; }
+
+.studio-nav-more > summary { cursor: pointer; list-style: none; }
+.studio-nav-more > summary::-webkit-details-marker { display: none; }
+.studio-nav-more > summary svg { transform: rotate(-90deg); }
+.studio-nav-more[open] > summary svg { transform: none; }
+
+.studio-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.studio-tile { display: grid; gap: .2rem; min-width: 0; padding: 1rem; border: 1px solid var(--studio-line); border-radius: 1.15rem; background: var(--studio-surface); }
+.studio-tile:hover { border-color: #9db29f; }
+.studio-tile svg { color: #46604b; }
+.studio-tile strong { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.7rem; line-height: 1.15; overflow-wrap: anywhere; }
+.studio-tile span { font-size: .8rem; color: #6a6c61; }
+.studio-tile:first-child { background: var(--studio-accent); border-color: transparent; color: #fff; }
+.studio-tile:first-child :where(svg, span) { color: #dbe6dc; }
+.studio-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+@media (min-width: 1100px) { .studio-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 767px) {
+  .studio-savebar { bottom: 4.5rem; }
+  .studio-actions > * { flex: 1 1 9rem; }
+}

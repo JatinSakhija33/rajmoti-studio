@@ -34,8 +34,8 @@ export const Route = createFileRoute("/portfolios/$category/$subcategory")({
         { name: "twitter:card", content: "summary_large_image" },
         ...(cover
           ? [
-              { property: "og:image", content: cover },
-              { name: "twitter:image", content: cover },
+              { property: "og:image", content: absUrl(cover) },
+              { name: "twitter:image", content: absUrl(cover) },
             ]
           : []),
       ],
@@ -123,7 +123,7 @@ function SubcategoryPage() {
         whatsappMessage={wa}
       />
 
-      <div className="container-page py-10 md:py-14">
+      <div className="pg-body">
         <SubcategoryNav
           categorySlug={params.category}
           subs={subs}
@@ -131,14 +131,14 @@ function SubcategoryPage() {
           counts={counts.bySubcategory}
         />
 
-        <div className="pt-10 md:pt-14">
+        <div>
           <PortfolioGallery
             categoryId={cat.id}
             subcategoryId={sub.id}
             contextName={sub.name}
             categoryName={cat.name}
             subcategoryName={sub.name}
-            whatsappMessage={wa}
+            total={total}
             onCount={setShown}
           />
         </div>

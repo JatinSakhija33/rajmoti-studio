@@ -1,5 +1,6 @@
 import packages from "../../src/lib/session-packages.json";
 import { EventCatalogue, deliveryError } from "./event-catalogue.js";
+import { mergeSessionCatalogue, SESSION_SETTING_KEY } from "../../shared/session-catalogue.js";
 
 const indiaClock = new Intl.DateTimeFormat("sv-SE", {
   timeZone:"Asia/Kolkata", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit",
@@ -9,8 +10,18 @@ export const sessionsReady = (env) => Boolean(env.TURNSTILE_SITE_KEY && env.TURN
 export const bookingDb = (env) => new EventCatalogue(env);
 export const bookingGrant = (id) => "session-" + id;
 
-export function sessionPrice(id, gown) {
-  const item = packages.find((entry) => entry.id === id);
+// Read with the public key so the server charges exactly what visitors are shown.
+export async function loadSessionCatalogue(env) {
+  const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
+  const apikey = env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !apikey) return packages;
+  const response = await fetch(url + "/rest/v1/settings?select=value&key=eq." + SESSION_SETTING_KEY, { headers: { apikey } });
+  if (!response.ok) throw deliveryError("Package prices are unavailable. Please try again.", 503);
+  return mergeSessionCatalogue(packages, (await response.json())[0]?.value);
+}
+
+export function sessionPrice(id, gown, catalogue = packages) {
+  const item = catalogue.find((entry) => entry.id === id);
   if (!item || (gown && !item.gownPrice)) throw deliveryError("Choose a valid package and add-on.");
   return {item,total:item.price + (gown ? item.gownPrice : 0)};
 }

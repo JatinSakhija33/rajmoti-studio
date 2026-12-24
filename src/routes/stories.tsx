@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
+import "@/features/editorial/portfolio-refresh.css";
 import { SaveStyle } from "@/features/editorial/shortlist";
 import { Lightbox } from "@/components/lightbox";
 export const Route = createFileRoute("/stories")({
@@ -15,7 +16,7 @@ function Stories() {
   const [lightbox, setLightbox] = useState<number | null>(null);
   const { data: galleries = [] } = useQuery(categoriesQuery);
   const images = galleries.flatMap((gallery) =>
-    gallery.cover_image_url
+    gallery.cover_image_url && !gallery.cover_image_url.startsWith("/demo/")
       ? [
           {
             src: gallery.cover_image_url,
@@ -29,13 +30,12 @@ function Stories() {
   return (
     <div className="editorial">
       <SiteNav />
-      <main>
-        <section className="ed-wrap story-header">
+      <main className="ed-wrap pg-page">
+        <header className="pg-intro">
+          <div>
           <p className="ed-kicker">The stories we keep</p>
           <h1>
-            One session.
-            <br />
-            <em>So many ways to remember.</em>
+            One session. <em>So many ways to remember.</em>
           </h1>
           <p className="ed-copy">
             A complete story makes space for individuals, relationships and the whole family. Browse
@@ -46,31 +46,21 @@ function Stories() {
               Explore the photography portfolio <ArrowRight size={16} />
             </Link>
           )}
-        </section>
-        <section className="ed-wrap story-sequence">
+          </div>
+        </header>
+        <section className="pg-story-grid photo-package-section" aria-label="Studio stories">
           {images.map((im, i) => (
-            <article key={im.title}>
-              <button aria-label={`Open story photograph ${i + 1}`} onClick={() => setLightbox(i)}>
-                <img
-                  src={im.src}
-                  alt={im.caption}
-                  width="1200"
-                  height="1500"
-                  loading={i ? "lazy" : "eager"}
-                />
+            <article key={im.id} className="pg-card">
+              <button type="button" aria-label={`Open ${im.title} photograph`} onClick={() => setLightbox(i)}>
+                <img src={im.src} alt={im.caption} loading={i ? "lazy" : "eager"} decoding="async" />
               </button>
-              <div>
-                <p className="ed-kicker">Chapter 0{i + 1}</p>
-                <h2>{im.title}</h2>
-                <p>{im.caption}</p>
-                <SaveStyle
-                  style={{ id: `studio-story-${im.id}`, title: im.title, image: im.src }}
-                />
-              </div>
+              <h2>{im.title}</h2>
+              {im.caption !== `${im.title} photography` && <p>{im.caption}</p>}
+              <SaveStyle style={{ id: `studio-story-${im.id}`, title: im.title, image: im.src }} />
             </article>
           ))}
         </section>
-        <section className="ed-wrap care-section">
+        <section className="care-section photo-package-section">
           <div>
             <p className="ed-kicker">The care behind the image</p>
             <h2>
@@ -103,11 +93,11 @@ function Stories() {
             </article>
           </div>
         </section>
-        <section className="ed-wrap closing-invite">
+        <section className="pg-band photo-package-section">
           <h2>
             Make room for <em>your story.</em>
           </h2>
-          <Link to="/contact" search={{ session: "Family" }} className="ed-button">
+          <Link to="/contact" search={{ session: "Family" }} className="ed-button outline">
             Enquire about a family session <ArrowRight size={16} />
           </Link>
         </section>
