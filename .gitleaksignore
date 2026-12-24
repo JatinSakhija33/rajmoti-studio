@@ -8,3 +8,6 @@
 77e8159ecab254db25c77594dd02aa40cc231181:src/lib/rajmoti-firebase-browser.mjs:gcp-api-key:29
 51876df4cec0824227730cf0e996fdbc411a32de:tests/zero-cost-api.test.mjs:generic-api-key:19
 f724a44d068314620afd505510cda9bab52c6864:tests/zero-cost-api.test.mjs:generic-api-key:5
+
+# Reviewed historical product-description prose (no credential): the line describes gift keychains and cushions.
+81a3ac80e8e1ba0250281d53889f3f059e063d61:docs/upgrade/2026-12-15-UPGRADE-RESEARCH-AND-IMPLEMENTATION.md:generic-api-key:137
