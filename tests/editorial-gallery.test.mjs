@@ -19,16 +19,21 @@ test("the exact chosen maternity and family covers exist on Cloudflare", () => {
   for (const category of categories) assert.ok(available.has(category.cover), category.slug);
 });
 
-test("the eight hero photos are unique and sourced from the published manifest", () => {
-  const urls = [...config.matchAll(/src:\s*"([^"]+\.webp)"/g)].map((hit) => hit[1]);
-  const ids = [...config.matchAll(/id:\s*"([a-f0-9]{20})"/g)].map((hit) => hit[1]);
-  assert.equal(urls.length, 8);
-  assert.equal(new Set(urls).size, 8);
-  assert.equal(new Set(ids).size, 8);
-  for (const url of urls) assert.ok(available.has(url), url);
-  for (const id of ["9ea4868277a6b703a682", "8078c206caa42114f4da",
-    "d3a075faa9a40668261a", "afa9cf7f87386eeedd29"]) {
-    assert.ok(ids.includes(id), id);
+test("the five selected hero photos use distinct, matching published variants", () => {
+  const slides = [...config.matchAll(/id:\s*"([a-f0-9]{20})"[\s\S]*?src:\s*"([^"]+\.webp)"[\s\S]*?medium:\s*"([^"]+\.webp)"/g)];
+  const expected = [
+    "07867779b77190df8104", "9fe70fc2384d5b306ce4", "342288076602f2296ab3",
+    "dac390d7fe8c318b8b42", "f539e908d6b8d45de2e1",
+  ];
+  assert.deepEqual(slides.map((slide) => slide[1]), expected);
+  assert.equal(new Set(slides.map((slide) => slide[2])).size, expected.length);
+  for (const [, id, large, medium] of slides) {
+    const photo = photos.find((item) => item.id === id);
+    assert.ok(photo, id);
+    assert.equal(large, photo.variants.large.url);
+    assert.equal(medium, photo.variants.medium.url);
+    assert.ok(available.has(large));
+    assert.ok(available.has(medium));
   }
 });
 

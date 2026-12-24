@@ -184,6 +184,21 @@ export const featuredImagesQuery = queryOptions({
   },
 });
 
+/** Recently approved gallery uploads only; keep the bundled archives independent. */
+export const recentPortfolioUploadsQuery = queryOptions({
+  queryKey: ["images", "recent-public"],
+  queryFn: async () => {
+    if (!studioConnected) return [];
+    const { data, error } = await supabase.from("images")
+      .select("id,short_id,title,alt_text,image_url,thumbnail_url,variants,width,height,dominant_color,categories!inner(hidden,archived_at)")
+      .eq("hidden", false).eq("categories.hidden", false).is("categories.archived_at", null)
+      .not("image_url", "like", "%/portfolio/%")
+      .order("created_at", { ascending: false }).limit(8);
+    if (error) return [];
+    return data ?? [];
+  },
+});
+
 export const packagesQuery = queryOptions({
   queryKey: ["packages"],
   queryFn: async () => {

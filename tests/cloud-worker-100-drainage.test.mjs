@@ -312,7 +312,7 @@ test("autonomous real Python HTTP worker drainage", { timeout: 180000 }, async (
       const result = await processEvent(id);
       const summary = await result.json();
       assert.equal(result.status, 200);
-      assert.deepEqual(await counts(id), { done: count });
+      assert.deepEqual(await counts(id), { done: count }, "Worker summary: " + JSON.stringify(summary));
       assert.equal(summary.processed, count);
       assert.equal(summary.failed, 0);
       assert.equal(summary.biometrics, false);

@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Shield,
   Sparkles,
+  Search,
   X,
 } from "lucide-react";
 import {
@@ -102,6 +103,7 @@ function ShowcaseLightbox({
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const touchStart = useRef<number | null>(null);
   const photo = photos[index];
 
   useEffect(() => {
@@ -165,7 +167,9 @@ function ShowcaseLightbox({
       onClick={onClose}
     >
       <div className="ps-lightbox__panel" onClick={(event) => event.stopPropagation()}>
-        <div className="ps-lightbox__stage" onContextMenu={(event) => event.preventDefault()}>
+        <div className="ps-lightbox__stage" onContextMenu={(event) => event.preventDefault()}
+          onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null; }}
+          onTouchEnd={(event) => { const start = touchStart.current; touchStart.current = null; const end = event.changedTouches[0]?.clientX; if (start !== null && end !== undefined && Math.abs(end - start) > 55) move(end < start ? 1 : -1); }}>
           <img
             key={photo.id}
             src={photo.src}
@@ -234,8 +238,10 @@ function StoryGallery({
   tabLabel: string;
   onOpen: (photos: ShowcasePhoto[], index: number) => void;
 }) {
+  const [expanded,setExpanded] = useState(false);
+  const shown = expanded ? story.photos : story.photos.slice(0, 8);
   return (
-    <article className="ps-story" aria-labelledby={`story-${story.id}`}>
+    <article id={story.id} className="ps-story" aria-labelledby={`story-${story.id}`}>
       <header className="ps-story__head">
         <div>
           <p className="ps-story__kicker">{story.kicker}</p>
@@ -261,7 +267,7 @@ function StoryGallery({
         </div>
       </header>
       <div className="ps-grid">
-        {story.photos.map((photo, index) => {
+        {shown.map((photo, index) => {
           const tall = index % 7 === 0 || index % 7 === 4;
           const wide = !tall && index % 7 === 3;
           return (
@@ -288,6 +294,7 @@ function StoryGallery({
           );
         })}
       </div>
+      {story.photos.length > 8 && <button type="button" className="portfolio-show-more" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>{expanded ? "Show fewer photographs" : `Show all ${story.photos.length} photographs`} <ArrowRight size={16} aria-hidden="true" /></button>}
     </article>
   );
 }
@@ -415,10 +422,13 @@ function RestorationSlider() {
 
 export function PortfolioShowcase() {
   const [activeTab, setActiveTab] = useState<ShowcaseTab>("maternity-baby");
+  const [search, setSearch] = useState("");
   const [lightbox, setLightbox] = useState<{ photos: ShowcasePhoto[]; index: number } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const counts = showcaseCounts();
-  const stories = storiesForTab(activeTab);
+  const allStories = storiesForTab(activeTab);
+  const term = search.trim().toLowerCase();
+  const stories = allStories.filter(story => !term || [story.title, story.description, ...story.photos.map(photo => `${photo.title} ${photo.alt}`)].join(" ").toLowerCase().includes(term));
   const activeTabMeta = TABS.find((tab) => tab.id === activeTab)!;
 
   function onTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
@@ -431,6 +441,7 @@ export function PortfolioShowcase() {
       event.preventDefault();
       const tab = TABS[next];
       setActiveTab(tab.id);
+      setSearch("");
       tabRefs.current[tab.id]?.focus();
     }
   }
@@ -440,7 +451,7 @@ export function PortfolioShowcase() {
   }
 
   return (
-    <section className="container-page pb-12" aria-label="Portfolio stories and categories">
+    <section className="container-page pb-12 portfolio-stories" aria-label="Portfolio stories and categories">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-onyx/10 pb-4">
         <div role="tablist" aria-label="Photography categories" className="ps-tabs">
           {TABS.map((tab, index) => (
@@ -455,7 +466,7 @@ export function PortfolioShowcase() {
               aria-selected={activeTab === tab.id}
               aria-controls="ps-panel"
               tabIndex={activeTab === tab.id ? 0 : -1}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => { setActiveTab(tab.id); setSearch(""); }}
               onKeyDown={(event) => onTabKeyDown(event, index)}
               className="ps-tab"
             >
@@ -472,6 +483,7 @@ export function PortfolioShowcase() {
         </p>
       </div>
 
+      {allStories.length > 0 && <div className="portfolio-story-controls"><label className="portfolio-search"><Search size={17} aria-hidden="true" /><input aria-label="Search portfolio stories" placeholder="Search themes, occasions or styles" value={search} onChange={event => setSearch(event.target.value)} />{search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={16} /></button>}</label><p aria-live="polite">{stories.length} {stories.length === 1 ? "story" : "stories"}</p></div>}
       <div
         id="ps-panel"
         role="tabpanel"
@@ -497,6 +509,7 @@ export function PortfolioShowcase() {
                 viewer — use ← → keys to move through the story, or book a similar shoot on WhatsApp.
               </p>
             </div>
+            <nav className="portfolio-story-links" aria-label="Jump to a story">{stories.map(story => <a key={story.id} href={`#${story.id}`}>{story.title}</a>)}</nav>
             {stories.map((story) => (
               <StoryGallery
                 key={story.id}
@@ -522,6 +535,8 @@ export function PortfolioShowcase() {
               </a>
             </div>
           </div>
+        ) : allStories.length ? (
+          <div className="portfolio-no-results"><h3>No matching stories</h3><p>Try a different theme or clear the search.</p><button type="button" className="ed-button outline" onClick={() => setSearch("")}>Clear search</button></div>
         ) : (
           <EmptyTabState tab={activeTab as "weddings" | "modelling"} />
         )}

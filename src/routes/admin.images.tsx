@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { adminCategoriesQuery, allImagesQuery } from "@/lib/queries";
 import { variantUrl } from "@/lib/images";
 import { PhotoUploadPanel } from "@/components/admin/photo-upload-queue";
+import { WebpOptimizer } from "@/components/admin/webp-optimizer";
 import { publishedPhotoLibraryQuery } from "@/lib/published-portfolio";
 
 export const Route = createFileRoute("/admin/images")({
@@ -144,11 +145,19 @@ function AdminImages() {
 
   return (
     <div data-owner-uploads="enabled">
-      <header className="mb-6">
-        <h1 className="font-display text-4xl">Media Library</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Website photos and gallery drafts. Find customer originals under Jobs.</p>
+      <header className="studio-media-header mb-6">
+        <div><h1 className="font-display text-4xl">Media Library</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Manage public website photos and private gallery drafts. Customer originals stay under Jobs.</p></div>
+        <a href="/portfolios" target="_blank" rel="noreferrer" className="studio-secondary">View public portfolio</a>
       </header>
+      <div className="studio-upload-stats mb-6" aria-label="Loaded photograph counts">
+        <div><strong>{bundled.data?.length ?? "—"}</strong><span>Website archive</span></div>
+        <div><strong>{managed.data?.length ?? "—"}</strong><span>Loaded managed photos</span></div>
+        <div><strong>{managed.data?.filter(photo => !photo.hidden).length ?? "—"}</strong><span>Published managed</span></div>
+        <div><strong>{managed.data?.filter(photo => photo.hidden).length ?? "—"}</strong><span>Managed drafts</span></div>
+      </div>
       <PhotoUploadPanel />
+      <WebpOptimizer />
 
       <div className="mb-4 flex flex-wrap gap-2" aria-label="Photo source">
         {([["all", "All photos"], ["managed", "Managed uploads"], ["bundled", "Website archive"]] as const).map(([id, label]) => (

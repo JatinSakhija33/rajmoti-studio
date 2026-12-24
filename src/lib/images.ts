@@ -27,10 +27,10 @@ export const VARIANT_WIDTHS: Record<VariantKey, number> = {
 export const VARIANT_ORDER: VariantKey[] = ["thumbnail", "medium", "large", "original"];
 
 export const WEBP_QUALITY: Record<VariantKey, number> = {
-  thumbnail: 0.72,
-  medium: 0.78,
-  large: 0.82,
-  original: 0.82,
+  thumbnail: 0.80,
+  medium: 0.84,
+  large: 0.90,
+  original: 0.92,
 };
 
 const GALLERY_BYTE_LIMITS: Partial<Record<VariantKey, number>> = {
@@ -110,7 +110,11 @@ export function parseVariants(raw: unknown): ImageVariants {
 
 async function decode(source: Blob): Promise<ImageBitmap> {
   // `from-image` applies the EXIF orientation; re-encoding then drops all EXIF.
-  return createImageBitmap(source, { imageOrientation: "from-image" });
+  try {
+    return await createImageBitmap(source, { imageOrientation: "from-image" });
+  } catch {
+    throw new Error("Could not decode this photo. Export a valid JPG, PNG or WebP copy and try again.");
+  }
 }
 
 function scaledSize(w: number, h: number, maxEdge: number): { width: number; height: number } {
@@ -141,7 +145,10 @@ async function encodeVariant(
   key: VariantKey,
 ): Promise<EncodedVariant> {
   const limit = GALLERY_BYTE_LIMITS[key];
-  const quality = limit ? [WEBP_QUALITY[key], 0.65, 0.55, 0.45] : [WEBP_QUALITY[key]];
+  // Keep detail-rich large and full-screen copies at high quality. For the
+  // two small browsing copies, reduce dimensions before using very low WebP
+  // quality (which can introduce visible facial artifacts).
+  const quality = limit ? [WEBP_QUALITY[key], 0.76, 0.68, 0.60] : [WEBP_QUALITY[key]];
   let edge = Math.min(Math.max(base.width, base.height), VARIANT_WIDTHS[key]);
   const canvas = makeCanvas(1, 1);
   try {

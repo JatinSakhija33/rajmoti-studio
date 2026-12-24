@@ -207,6 +207,25 @@ test("expired leases stale reports archived events and removed administrator rol
   }
 });
 
+test("worker result preserves the approved Pillow security-fix version and rejects other prereleases", () => {
+  const job = {
+    eventId: crypto.randomUUID(),
+    assetId: crypto.randomUUID(),
+    sha256: "a".repeat(64),
+  };
+  const payload = result(job);
+  for (const decoder of ["Pillow-13.0.0", "Pillow-13.1.0.dev0"]) {
+    assert.equal(safeMediaResult({
+      ...payload, modelVersions: { ...payload.modelVersions, decoder },
+    }).modelVersions.decoder, decoder);
+  }
+  for (const decoder of ["Pillow-13.1.0.dev1", "Pillow-13.1.0.dev0-extra", ["Pillow-13.0.0"], "unknown"]) {
+    assert.throws(() => safeMediaResult({
+      ...payload, modelVersions: { ...payload.modelVersions, decoder },
+    }), /Only the permitted quality recipe/);
+  }
+});
+
 test("result schema rejects nested biometric GPS model and local path fields", () => {
   const job = {
     eventId: crypto.randomUUID(),

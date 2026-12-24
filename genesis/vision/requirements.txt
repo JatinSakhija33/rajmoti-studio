@@ -1,3 +1,5 @@
-Pillow==13.0.0
+# Temporarily pin the official security-fix source for GHSA-rr9w-vmjp-9cg9.
+# This commit reports Pillow 13.1.0.dev0; replace with a verified fixed stable release when available.
+Pillow @ git+https://github.com/python-pillow/Pillow.git@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08
 numpy==2.3.5
 pyvips[binary]==3.2.0

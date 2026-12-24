@@ -24,7 +24,26 @@ async function visit(path){console.log('Browser check',path);await page.goto(bas
 async function shot(name){await page.screenshot({path:resolve(out,name+'.png'),fullPage:false});}
 try{
  await visit('/');assert.match(await page.title(),/Photo Studio in Jetpur \| Rajmoti Studio/);report.push('Original photography homepage renders');
- await visit('/portfolios');assert.match(await page.title(),/Photography Portfolios/);await page.getByRole('heading',{name:'A studied body of work.'}).waitFor();report.push('Original photography portfolio renders');
+ await visit('/portfolios');assert.match(await page.title(),/Photography Portfolios/);
+ await page.getByRole('heading',{name:'Stories photographed without hurry.',level:1}).waitFor();
+ await page.getByRole('tablist',{name:'Photography categories'}).waitFor();
+ const storySearch=page.getByRole('textbox',{name:'Search portfolio stories'});
+ await storySearch.fill('no-such-synthetic-story-qa');await page.getByRole('heading',{name:'No matching stories'}).waitFor();
+ await page.getByRole('button',{name:'Clear search',exact:true}).last().click();
+ await page.getByRole('heading',{name:'Real sessions, told frame by frame.'}).waitFor();
+ await page.getByRole('button',{name:/Open photograph 1 of/}).first().click();
+ await page.getByRole('button',{name:'Close photo viewer'}).waitFor();await page.getByRole('button',{name:'Close photo viewer'}).click();
+ report.push('Photography portfolio renders, filters stories, clears search and opens/closes a photograph');
+ await visit('/packages');
+ const maternity=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Maternity · Studio',exact:true})});
+ await maternity.getByText('Gown charges extra',{exact:true}).waitFor();
+ await maternity.getByText('₹4,000',{exact:true}).first().waitFor();
+ await maternity.getByRole('checkbox',{name:/Add designer gown rental/}).check();
+ await maternity.getByText('₹4,500',{exact:true}).waitFor();
+ await maternity.getByRole('checkbox',{name:/Add designer gown rental/}).uncheck();
+ await page.getByRole('button',{name:/Compare packages at a glance/}).click();
+ await page.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Maternity · Studio',exact:true})}).getByText('₹4,000',{exact:true}).waitFor();
+ report.push('Maternity package base price, extra gown charge, live total and comparison are visible');
  await visit('/admin');await page.waitForURL('**/auth');assert.equal(await page.getByRole('link',{name:'Studio Workflow',exact:true}).count(),0);report.push('Anonymous admin navigation redirects to authentication');
  await visit('/gifts?product=MUG-002');const dialog=page.getByRole('dialog');await dialog.locator('canvas').waitFor();await dialog.locator('input[type=file]').setInputFiles(photo);await dialog.getByRole('slider',{name:'Mug photo zoom'}).fill('1.5');await page.waitForTimeout(700);await shot('mug-uploaded');
  await dialog.getByRole('button',{name:'Cold',exact:true}).click();await shot('mug-cold');await dialog.getByRole('button',{name:'Hot',exact:true}).click();
