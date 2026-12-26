@@ -27,6 +27,10 @@ const STATIC: Entry[] = [
   { path: "/about", changefreq: "yearly", priority: "0.6" },
   { path: "/contact", changefreq: "yearly", priority: "0.7" },
   { path: "/book", changefreq: "monthly", priority: "0.7" },
+  { path: "/portfolios/birthday-photoshoot", changefreq: "monthly", priority: "0.8" },
+  { path: "/portfolios/pre-wedding", changefreq: "monthly", priority: "0.8" },
+  { path: "/portfolios/baby-shower", changefreq: "monthly", priority: "0.8" },
+  { path: "/studio-services/wedding-albums-editing", changefreq: "monthly", priority: "0.8" },
 ];
 
 export const Route = createFileRoute("/sitemap.xml")({

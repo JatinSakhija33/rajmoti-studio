@@ -47,6 +47,9 @@ import { Route as AdminWorkflowRouteImport } from './routes/admin.workflow'
 import { Route as GiftsProductSlugRouteImport } from './routes/gifts_.$productSlug'
 import { Route as PhotoShortIdRouteImport } from './routes/photo.$shortId'
 import { Route as PortfoliosIndexRouteImport } from './routes/portfolios.index'
+import { Route as PortfoliosBabyShowerRouteImport } from './routes/portfolios.baby-shower'
+import { Route as PortfoliosBirthdayPhotoshootRouteImport } from './routes/portfolios.birthday-photoshoot'
+import { Route as PortfoliosPreWeddingRouteImport } from './routes/portfolios.pre-wedding'
 import { Route as ProductsIndexRouteImport } from './routes/products.index'
 import { Route as ProductsSlugRouteImport } from './routes/products.$slug'
 import { Route as ReelShortIdRouteImport } from './routes/reel.$shortId'
@@ -245,6 +248,22 @@ const PortfoliosIndexRoute = PortfoliosIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PortfoliosRoute,
 } as any)
+const PortfoliosBabyShowerRoute = PortfoliosBabyShowerRouteImport.update({
+  id: '/baby-shower',
+  path: '/baby-shower',
+  getParentRoute: () => PortfoliosRoute,
+} as any)
+const PortfoliosBirthdayPhotoshootRoute =
+  PortfoliosBirthdayPhotoshootRouteImport.update({
+    id: '/birthday-photoshoot',
+    path: '/birthday-photoshoot',
+    getParentRoute: () => PortfoliosRoute,
+  } as any)
+const PortfoliosPreWeddingRoute = PortfoliosPreWeddingRouteImport.update({
+  id: '/pre-wedding',
+  path: '/pre-wedding',
+  getParentRoute: () => PortfoliosRoute,
+} as any)
 const ProductsIndexRoute = ProductsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -319,6 +338,9 @@ export interface FileRoutesByFullPath {
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts/$productSlug': typeof GiftsProductSlugRoute
   '/photo/$shortId': typeof PhotoShortIdRoute
+  '/portfolios/baby-shower': typeof PortfoliosBabyShowerRoute
+  '/portfolios/birthday-photoshoot': typeof PortfoliosBirthdayPhotoshootRoute
+  '/portfolios/pre-wedding': typeof PortfoliosPreWeddingRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/reel/$shortId': typeof ReelShortIdRoute
   '/studio-services/$service': typeof StudioServicesServiceRoute
@@ -363,6 +385,9 @@ export interface FileRoutesByTo {
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts/$productSlug': typeof GiftsProductSlugRoute
   '/photo/$shortId': typeof PhotoShortIdRoute
+  '/portfolios/baby-shower': typeof PortfoliosBabyShowerRoute
+  '/portfolios/birthday-photoshoot': typeof PortfoliosBirthdayPhotoshootRoute
+  '/portfolios/pre-wedding': typeof PortfoliosPreWeddingRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/reel/$shortId': typeof ReelShortIdRoute
   '/studio-services/$service': typeof StudioServicesServiceRoute
@@ -411,6 +436,9 @@ export interface FileRoutesById {
   '/admin/workflow': typeof AdminWorkflowRoute
   '/gifts_/$productSlug': typeof GiftsProductSlugRoute
   '/photo/$shortId': typeof PhotoShortIdRoute
+  '/portfolios/baby-shower': typeof PortfoliosBabyShowerRoute
+  '/portfolios/birthday-photoshoot': typeof PortfoliosBirthdayPhotoshootRoute
+  '/portfolios/pre-wedding': typeof PortfoliosPreWeddingRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/reel/$shortId': typeof ReelShortIdRoute
   '/studio-services/$service': typeof StudioServicesServiceRoute
@@ -460,6 +488,9 @@ export interface FileRouteTypes {
     | '/admin/workflow'
     | '/gifts/$productSlug'
     | '/photo/$shortId'
+    | '/portfolios/baby-shower'
+    | '/portfolios/birthday-photoshoot'
+    | '/portfolios/pre-wedding'
     | '/products/$slug'
     | '/reel/$shortId'
     | '/studio-services/$service'
@@ -504,6 +535,9 @@ export interface FileRouteTypes {
     | '/admin/workflow'
     | '/gifts/$productSlug'
     | '/photo/$shortId'
+    | '/portfolios/baby-shower'
+    | '/portfolios/birthday-photoshoot'
+    | '/portfolios/pre-wedding'
     | '/products/$slug'
     | '/reel/$shortId'
     | '/studio-services/$service'
@@ -551,6 +585,9 @@ export interface FileRouteTypes {
     | '/admin/workflow'
     | '/gifts_/$productSlug'
     | '/photo/$shortId'
+    | '/portfolios/baby-shower'
+    | '/portfolios/birthday-photoshoot'
+    | '/portfolios/pre-wedding'
     | '/products/$slug'
     | '/reel/$shortId'
     | '/studio-services/$service'
@@ -853,6 +890,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortfoliosIndexRouteImport
       parentRoute: typeof PortfoliosRoute
     }
+    '/portfolios/baby-shower': {
+      id: '/portfolios/baby-shower'
+      path: '/baby-shower'
+      fullPath: '/portfolios/baby-shower'
+      preLoaderRoute: typeof PortfoliosBabyShowerRouteImport
+      parentRoute: typeof PortfoliosRoute
+    }
+    '/portfolios/birthday-photoshoot': {
+      id: '/portfolios/birthday-photoshoot'
+      path: '/birthday-photoshoot'
+      fullPath: '/portfolios/birthday-photoshoot'
+      preLoaderRoute: typeof PortfoliosBirthdayPhotoshootRouteImport
+      parentRoute: typeof PortfoliosRoute
+    }
+    '/portfolios/pre-wedding': {
+      id: '/portfolios/pre-wedding'
+      path: '/pre-wedding'
+      fullPath: '/portfolios/pre-wedding'
+      preLoaderRoute: typeof PortfoliosPreWeddingRouteImport
+      parentRoute: typeof PortfoliosRoute
+    }
     '/products/': {
       id: '/products/'
       path: '/'
@@ -954,12 +1012,18 @@ const AdminRouteChildren: AdminRouteChildren = {
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface PortfoliosRouteChildren {
+  PortfoliosBabyShowerRoute: typeof PortfoliosBabyShowerRoute
+  PortfoliosBirthdayPhotoshootRoute: typeof PortfoliosBirthdayPhotoshootRoute
+  PortfoliosPreWeddingRoute: typeof PortfoliosPreWeddingRoute
   PortfoliosIndexRoute: typeof PortfoliosIndexRoute
   PortfoliosCategorySubcategoryRoute: typeof PortfoliosCategorySubcategoryRoute
   PortfoliosCategoryIndexRoute: typeof PortfoliosCategoryIndexRoute
 }
 
 const PortfoliosRouteChildren: PortfoliosRouteChildren = {
+  PortfoliosBabyShowerRoute: PortfoliosBabyShowerRoute,
+  PortfoliosBirthdayPhotoshootRoute: PortfoliosBirthdayPhotoshootRoute,
+  PortfoliosPreWeddingRoute: PortfoliosPreWeddingRoute,
   PortfoliosIndexRoute: PortfoliosIndexRoute,
   PortfoliosCategorySubcategoryRoute: PortfoliosCategorySubcategoryRoute,
   PortfoliosCategoryIndexRoute: PortfoliosCategoryIndexRoute,

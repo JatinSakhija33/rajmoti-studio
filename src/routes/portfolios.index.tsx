@@ -5,6 +5,7 @@ import { useState } from "react";
 import { categoriesQuery, recentPortfolioUploadsQuery } from "@/lib/queries";
 import { publicImageTitle, variantUrl, variantSrcSet } from "@/lib/images";
 import "@/features/editorial/portfolio-refresh.css";
+import { SessionLinks } from "@/components/landing-page";
 import { PortfolioShowcase } from "@/components/portfolio-showcase";
 import { absUrl, breadcrumbJsonLd } from "@/lib/seo";
 
@@ -76,6 +77,8 @@ function PortfoliosIndex() {
           {categories.map((category) => <Cover key={category.slug} category={category} />)}
         </div>
       </header>
+
+      <SessionLinks />
 
       {recent.length > 0 && <section className="photo-package-section" aria-labelledby="recent-portfolio-title">
         <div className="packages-section-heading"><div><p className="ed-kicker">From the studio</p><h2 id="recent-portfolio-title">Recently added</h2></div></div>

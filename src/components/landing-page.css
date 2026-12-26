@@ -1,0 +1,13 @@
+.landing section { margin: 3rem 0; }
+.landing h2 { margin-bottom: 1rem; }
+.landing a.ed-button.landing-whatsapp { background: #15803d; border-color: #15803d; color: #fff; }
+.landing-covers { margin-top: 1.5rem; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.landing-covers li { border-left: 2px solid #b8860b; padding: 0.25rem 0 0.25rem 0.75rem; }
+.landing-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.landing-grid img { width: 100%; height: auto; border-radius: 0.75rem; }
+.landing-grid.is-video iframe, .landing-grid.is-video video { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 0.75rem; background: #1c1917; }
+.landing-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; min-height: 12rem; padding: 1rem; border: 1px dashed #b8a98a; border-radius: 0.75rem; background: #f2ece1; text-align: center; }
+.landing-steps { display: grid; gap: 0.5rem; list-style: decimal; padding-left: 1.25rem; }
+.landing-faq { margin-bottom: 1.25rem; max-width: 48rem; }
+.landing-faq h3 { font-weight: 600; margin-bottom: 0.25rem; }
+.session-links { display: flex; flex-wrap: wrap; gap: 1rem; margin: 2rem 0; }

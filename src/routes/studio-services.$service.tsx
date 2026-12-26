@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/site-footer";
 import pages from "@/lib/search-pages.json";
 import { searchPageHead } from "@/lib/seo";
 import { directionsLink } from "@/lib/site";
+import { hasLanding, LandingPage, landingHead } from "@/components/landing-page";
 
 import "@/features/editorial/portfolio-refresh.css";
 
@@ -14,12 +15,23 @@ export const Route = createFileRoute("/studio-services/$service")({
     if (!service) throw notFound();
     return service;
   },
-  head: ({ loaderData }) => loaderData ? searchPageHead(loaderData) : {},
+  head: ({ loaderData }) =>
+    !loaderData ? {} : hasLanding(loaderData.path) ? landingHead(loaderData.path) : searchPageHead(loaderData),
   component: StudioServicePage,
 });
 
 function StudioServicePage() {
   const service = Route.useLoaderData();
+  if (hasLanding(service.path))
+    return (
+      <div className="editorial">
+        <SiteNav />
+        <main className="ed-wrap pg-page">
+          <LandingPage path={service.path} />
+        </main>
+        <SiteFooter />
+      </div>
+    );
   return <div className="editorial">
     <SiteNav />
     <main className="ed-wrap pg-page">

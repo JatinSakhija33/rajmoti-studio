@@ -13,66 +13,334 @@
       "heading": "Returns & refunds",
       "description": "How to request a return, refund or replacement for a product ordered from Rajmoti Studio.",
       "sections": [
-        {"heading": "Change-of-mind returns", "body": "We do not accept returns or exchanges for a change of mind. This applies to personalised and non-personalised products."},
-        {"heading": "If your item arrives damaged or broken", "body": "We inspect every item before dispatch. If your order arrives damaged or broken, contact us as soon as you notice it. Include your order reference and a description of the issue, with photos of the item and packaging if available."},
-        {"heading": "Return instructions and resolution", "body": "Please contact the studio before sending an item back. We will review the issue and confirm the return method, any shipping costs, and the timing of your replacement or refund, as appropriate. Your rights under applicable consumer law still apply, including if an item arrives defective or differs from what you ordered."}
+        {
+          "heading": "Change-of-mind returns",
+          "body": "We do not accept returns or exchanges for a change of mind. This applies to personalised and non-personalised products."
+        },
+        {
+          "heading": "If your item arrives damaged or broken",
+          "body": "We inspect every item before dispatch. If your order arrives damaged or broken, contact us as soon as you notice it. Include your order reference and a description of the issue, with photos of the item and packaging if available."
+        },
+        {
+          "heading": "Return instructions and resolution",
+          "body": "Please contact the studio before sending an item back. We will review the issue and confirm the return method, any shipping costs, and the timing of your replacement or refund, as appropriate. Your rights under applicable consumer law still apply, including if an item arrives defective or differs from what you ordered."
+        }
       ]
     },
-    {"path":"/portfolios","title":"Photography Portfolios in Jetpur | Rajmoti Studio","heading":"Photography portfolios","description":"Browse baby, maternity, family and wedding photography from Rajmoti Studio in Jetpur, Gujarat."},
-    {"path":"/portfolios/baby","title":"Baby & Newborn Photography in Jetpur | Rajmoti Studio","heading":"Baby photography in Jetpur","description":"See newborn portraits, baby milestone photos and first-birthday cake smash ideas at Rajmoti Studio in Jetpur."},
-    {"path":"/portfolios/maternity","title":"Maternity Photoshoots in Jetpur | Rajmoti Studio","heading":"Maternity photography in Jetpur","description":"Explore maternity portraits and couple photoshoots at Rajmoti Studio in Jetpur. Ask about studio and outdoor sessions."},
-    {"path":"/portfolios/family","title":"Family Photography in Jetpur | Rajmoti Studio","heading":"Family photography in Jetpur","description":"Explore family portraits with children, parents and grandparents at Rajmoti Studio in Jetpur, Gujarat."},
-    {"path":"/portfolios/wedding","title":"Wedding Photography in Jetpur | Rajmoti Studio","heading":"Wedding photography in Jetpur","description":"Ask Rajmoti Studio about candid and traditional wedding photography, couple portraits and pre-wedding sessions in and around Jetpur."},
-    {"path":"/cinematic-reels","title":"Cinematic Reels & Video in Jetpur | Rajmoti Studio","heading":"Cinematic reels","description":"Explore cinematic reel shoots for couples, families and celebrations with Rajmoti Studio in Jetpur."},
-    {"path":"/packages","title":"Photography Packages in Jetpur | Rajmoti Studio","heading":"Photography packages","description":"Explore photography collections and ask Rajmoti Studio in Jetpur to confirm session options, inclusions and pricing."},
-    {"path":"/about","title":"About Rajmoti Studio | Modern Photo Studio in Jetpur","heading":"About Rajmoti Studio","description":"Meet Rajmoti Studio, a photography and photo-printing studio in Jetpur, Gujarat."},
-    {"path":"/contact","title":"Contact & Directions | Rajmoti Studio, Jetpur","heading":"Contact Rajmoti Studio in Jetpur","description":"Get directions to Rajmoti Studio in Jetpur, Gujarat, or contact us for photography, passport photos, prints and personalised gifts."},
-    {"path":"/gifts","title":"Personalised Photo Gifts in Jetpur | Rajmoti Studio","heading":"Personalised photo gifts in Jetpur","description":"Explore custom photo mugs, wooden frames, acrylic prints and photo keychains. Request a quote from Rajmoti Studio in Jetpur."},
-    {"path":"/products","title":"Devotional Frames, Memorial Frames & Personalized Photo Gifts | Rajmoti Studio","heading":"Devotional frames, memorial tributes & personalized photo gifts","description":"Shop custom God photo frames in 17+ deities, Swargiya memorial frames with free photo restoration, 18x24 carved temple frames with canopy spotlights & brass ghanti, and personalized photo gifts. Starting at ₹399 with Pan-India shipping.","image":"/products/temple-frames/dwarkadhish-18x24-temple-frame.jpg"}
+    {
+      "path": "/portfolios",
+      "title": "Photography Portfolios in Jetpur | Rajmoti Studio",
+      "heading": "Photography portfolios",
+      "description": "Browse baby, maternity, family and wedding photography from Rajmoti Studio in Jetpur, Gujarat."
+    },
+    {
+      "path": "/portfolios/baby",
+      "title": "Baby & Newborn Photography in Jetpur | Rajmoti Studio",
+      "heading": "Baby photography in Jetpur",
+      "description": "See newborn portraits, baby milestone photos and first-birthday cake smash ideas at Rajmoti Studio in Jetpur."
+    },
+    {
+      "path": "/portfolios/maternity",
+      "title": "Maternity Photoshoots in Jetpur | Rajmoti Studio",
+      "heading": "Maternity photography in Jetpur",
+      "description": "Explore maternity portraits and couple photoshoots at Rajmoti Studio in Jetpur. Ask about studio and outdoor sessions."
+    },
+    {
+      "path": "/portfolios/family",
+      "title": "Family Photography in Jetpur | Rajmoti Studio",
+      "heading": "Family photography in Jetpur",
+      "description": "Explore family portraits with children, parents and grandparents at Rajmoti Studio in Jetpur, Gujarat."
+    },
+    {
+      "path": "/portfolios/wedding",
+      "title": "Wedding Photography in Jetpur | Rajmoti Studio",
+      "heading": "Wedding photography in Jetpur",
+      "description": "Ask Rajmoti Studio about candid and traditional wedding photography, couple portraits and pre-wedding sessions in and around Jetpur."
+    },
+    {
+      "path": "/cinematic-reels",
+      "title": "Cinematic Reels & Video in Jetpur | Rajmoti Studio",
+      "heading": "Cinematic reels",
+      "description": "Explore cinematic reel shoots for couples, families and celebrations with Rajmoti Studio in Jetpur."
+    },
+    {
+      "path": "/packages",
+      "title": "Photography Packages in Jetpur | Rajmoti Studio",
+      "heading": "Photography packages",
+      "description": "Explore photography collections and ask Rajmoti Studio in Jetpur to confirm session options, inclusions and pricing."
+    },
+    {
+      "path": "/about",
+      "title": "About Rajmoti Studio | Modern Photo Studio in Jetpur",
+      "heading": "About Rajmoti Studio",
+      "description": "Meet Rajmoti Studio, a photography and photo-printing studio in Jetpur, Gujarat."
+    },
+    {
+      "path": "/contact",
+      "title": "Contact & Directions | Rajmoti Studio, Jetpur",
+      "heading": "Contact Rajmoti Studio in Jetpur",
+      "description": "Get directions to Rajmoti Studio in Jetpur, Gujarat, or contact us for photography, passport photos, prints and personalised gifts."
+    },
+    {
+      "path": "/gifts",
+      "title": "Personalised Photo Gifts in Jetpur | Rajmoti Studio",
+      "heading": "Personalised photo gifts in Jetpur",
+      "description": "Explore custom photo mugs, wooden frames, acrylic prints and photo keychains. Request a quote from Rajmoti Studio in Jetpur."
+    },
+    {
+      "path": "/products",
+      "title": "Devotional Frames, Memorial Frames & Personalized Photo Gifts | Rajmoti Studio",
+      "heading": "Devotional frames, memorial tributes & personalized photo gifts",
+      "description": "Shop custom God photo frames in 17+ deities, Swargiya memorial frames with free photo restoration, 18x24 carved temple frames with canopy spotlights & brass ghanti, and personalized photo gifts. Starting at ₹399 with Pan-India shipping.",
+      "image": "/products/temple-frames/dwarkadhish-18x24-temple-frame.jpg"
+    },
+    {
+      "path": "/portfolios/birthday-photoshoot",
+      "title": "Kids & Baby Girl Birthday Photoshoot in Jetpur | Rajmoti Studio",
+      "heading": "Birthday photoshoot in Jetpur",
+      "description": "Birthday photo shoots for baby girls, baby boys and children at Rajmoti Studio, Jetpur, Gujarat, with themed sets and cake smash ideas.",
+      "question": "How do I plan a birthday photoshoot in Jetpur?",
+      "answer": "Send Rajmoti Studio a WhatsApp message with your child's age, the preferred date and a theme you like. The studio in Jetpur replies with available slots, set ideas and the price. Bring one or two outfits, a favourite toy, and plan around your child's nap and feeding times."
+    },
+    {
+      "path": "/portfolios/pre-wedding",
+      "title": "Pre-Wedding & Engagement Photoshoot in Jetpur & Rajkot | Rajmoti Studio",
+      "heading": "Pre-wedding and engagement photoshoot",
+      "description": "Pre-wedding, engagement and couple photography by Rajmoti Studio, Jetpur, for couples across the Rajkot district and nearby Saurashtra.",
+      "question": "When should we book a pre-wedding shoot?",
+      "answer": "Book as soon as your wedding dates are fixed, leaving time to use the photos on invitations or at the reception. Send Rajmoti Studio your date, preferred places and the look you want on WhatsApp. The team confirms availability and quotes for your plan."
+    },
+    {
+      "path": "/portfolios/baby-shower",
+      "title": "Baby Shower (Simant) Photoshoot in Jetpur | Rajmoti Studio",
+      "heading": "Baby shower (Simant) photography",
+      "description": "Simant and baby shower photography in Jetpur, Gujarat by Rajmoti Studio, covering the ritual, family portraits and the mother-to-be.",
+      "question": "Can you photograph a Simant ceremony at our home?",
+      "answer": "Rajmoti Studio photographs family events in Jetpur and nearby Saurashtra. Send the ceremony date, venue and timings on WhatsApp. The studio confirms availability and quotes according to the hours and the photos or films you want. A studio maternity session can be planned separately."
+    }
   ],
   "services": [
     {
-      "slug":"passport-photos","path":"/studio-services/passport-photos","title":"Passport Photos in Jetpur | Rajmoti Studio","heading":"Passport photos in Jetpur",
-      "description":"Visit Rajmoti Studio in Jetpur for passport, visa and other ID photos. Tell us which application your photo is for so we can check the requested size and background.",
-      "question":"What should I bring for a passport photo?",
-      "answer":"Bring the photo instructions from the authority accepting your application, especially for visas or online forms. Tell us if you need printed photos, a digital file, or both.",
-      "button":"Ask about passport photos","enquiry":"Passport photos"
+      "slug": "passport-photos",
+      "path": "/studio-services/passport-photos",
+      "title": "Passport Photos in Jetpur | Rajmoti Studio",
+      "heading": "Passport photos in Jetpur",
+      "description": "Visit Rajmoti Studio in Jetpur for passport, visa and other ID photos. Tell us which application your photo is for so we can check the requested size and background.",
+      "question": "What should I bring for a passport photo?",
+      "answer": "Bring the photo instructions from the authority accepting your application, especially for visas or online forms. Tell us if you need printed photos, a digital file, or both.",
+      "button": "Ask about passport photos",
+      "enquiry": "Passport photos"
     },
     {
-      "slug":"photo-restoration","path":"/studio-services/photo-restoration","title":"Old Photo Restoration in Jetpur | Rajmoti Studio","heading":"Old photo restoration in Jetpur",
-      "description":"Bring an old, faded, scratched or damaged photograph to Rajmoti Studio in Jetpur. We assess the original and discuss how it can be restored and printed.",
-      "question":"Can a blurry or damaged old photo be restored?",
-      "answer":"It depends on the surviving detail. Bring the original or your clearest scan. We can assess fading, scratches and blur and explain what can be recovered while keeping the person’s likeness.",
-      "button":"Ask for a restoration quote","enquiry":"Photo restoration"
+      "slug": "photo-restoration",
+      "path": "/studio-services/photo-restoration",
+      "title": "Old Photo Restoration in Jetpur | Rajmoti Studio",
+      "heading": "Old photo restoration in Jetpur",
+      "description": "Bring an old, faded, scratched or damaged photograph to Rajmoti Studio in Jetpur. We assess the original and discuss how it can be restored and printed.",
+      "question": "Can a blurry or damaged old photo be restored?",
+      "answer": "It depends on the surviving detail. Bring the original or your clearest scan. We can assess fading, scratches and blur and explain what can be recovered while keeping the person’s likeness.",
+      "button": "Ask for a restoration quote",
+      "enquiry": "Photo restoration"
     },
     {
-      "slug":"gujarati-memorial-portraits","path":"/studio-services/gujarati-memorial-portraits","title":"Gujarati Memorial Photo Frames in Jetpur | Rajmoti Studio","heading":"Gujarati memorial photo frames in Jetpur",
-      "description":"Rajmoti Studio in Jetpur prepares Gujarati memorial portraits and framed prints. Bring the photograph and confirm the exact name, date and tithi you want printed.",
-      "question":"What do you need for a Gujarati memorial portrait?",
-      "answer":"Bring the clearest photo you have, the person’s name in Gujarati, and any date or tithi you want included. Tell us your preferred frame size and verify the Gujarati text before printing.",
-      "button":"Ask about a memorial portrait","enquiry":"Memorial photos"
+      "slug": "gujarati-memorial-portraits",
+      "path": "/studio-services/gujarati-memorial-portraits",
+      "title": "Gujarati Memorial Photo Frames in Jetpur | Rajmoti Studio",
+      "heading": "Gujarati memorial photo frames in Jetpur",
+      "description": "Rajmoti Studio in Jetpur prepares Gujarati memorial portraits and framed prints. Bring the photograph and confirm the exact name, date and tithi you want printed.",
+      "question": "What do you need for a Gujarati memorial portrait?",
+      "answer": "Bring the clearest photo you have, the person’s name in Gujarati, and any date or tithi you want included. Tell us your preferred frame size and verify the Gujarati text before printing.",
+      "button": "Ask about a memorial portrait",
+      "enquiry": "Memorial photos"
+    },
+    {
+      "slug": "wedding-albums-editing",
+      "path": "/studio-services/wedding-albums-editing",
+      "title": "Custom Wedding Photo Albums, Photobooks & Editing | Rajmoti Studio",
+      "heading": "Wedding albums, photobooks and editing in Jetpur",
+      "description": "Wedding photo albums, printed photobooks, photo editing and wedding video editing by Rajmoti Studio in Jetpur, Gujarat.",
+      "question": "Can you make an album from photos we already have?",
+      "answer": "Send Rajmoti Studio a WhatsApp message saying how many photos you have, who took them and the album size you want. The studio confirms what it can print, edit or design from your files, then gives a price and timeline. Keep your original files safe.",
+      "button": "Ask about albums",
+      "enquiry": "Wedding album and editing"
     }
   ],
   "products": [
-    {"slug":"ceramic-photo-mug","path":"/gifts/ceramic-photo-mug","sku":"MUG-001","title":"Personalised Ceramic Photo Mug in Jetpur | Rajmoti Studio","heading":"Personalised ceramic photo mug","description":"Put your own photo on a ceramic mug for a birthday, anniversary or family gift. Ask Rajmoti Studio in Jetpur for a quote and artwork options.","image":"/products/mug-sample-couple.jpg","alt":"Example of a ceramic mug personalised with a couple’s photograph"},
-    {"slug":"wooden-photo-frame","path":"/gifts/wooden-photo-frame","sku":"FRM-001","title":"Custom Wooden Photo Frame in Jetpur | Rajmoti Studio","heading":"Custom wooden photo frame","description":"Frame a family, wedding or baby photograph in a wooden photo frame. Ask Rajmoti Studio in Jetpur about print sizes and finishes.","image":"/products/frame-sample-family.jpg","alt":"Example of a framed family photograph"},
-    {"slug":"acrylic-photo-print","path":"/gifts/acrylic-photo-print","sku":"ACR-001","title":"Custom Acrylic Photo Print in Jetpur | Rajmoti Studio","heading":"Custom acrylic photo print","description":"Turn your photograph into a clear acrylic print for home display or a personalised gift. Ask Rajmoti Studio in Jetpur about sizes and artwork preparation."},
-    {"slug":"acrylic-photo-keychain","path":"/gifts/acrylic-photo-keychain","sku":"KEY-001","title":"Personalised Acrylic Photo Keychain in Jetpur | Rajmoti Studio","heading":"Personalised acrylic photo keychain","description":"Make a small keepsake with your photograph. Ask Rajmoti Studio in Jetpur about acrylic photo keychain shapes, crop options and quotes."}
+    {
+      "slug": "ceramic-photo-mug",
+      "path": "/gifts/ceramic-photo-mug",
+      "sku": "MUG-001",
+      "title": "Personalised Ceramic Photo Mug in Jetpur | Rajmoti Studio",
+      "heading": "Personalised ceramic photo mug",
+      "description": "Put your own photo on a ceramic mug for a birthday, anniversary or family gift. Ask Rajmoti Studio in Jetpur for a quote and artwork options.",
+      "image": "/products/mug-sample-couple.jpg",
+      "alt": "Example of a ceramic mug personalised with a couple’s photograph"
+    },
+    {
+      "slug": "wooden-photo-frame",
+      "path": "/gifts/wooden-photo-frame",
+      "sku": "FRM-001",
+      "title": "Custom Wooden Photo Frame in Jetpur | Rajmoti Studio",
+      "heading": "Custom wooden photo frame",
+      "description": "Frame a family, wedding or baby photograph in a wooden photo frame. Ask Rajmoti Studio in Jetpur about print sizes and finishes.",
+      "image": "/products/frame-sample-family.jpg",
+      "alt": "Example of a framed family photograph"
+    },
+    {
+      "slug": "acrylic-photo-print",
+      "path": "/gifts/acrylic-photo-print",
+      "sku": "ACR-001",
+      "title": "Custom Acrylic Photo Print in Jetpur | Rajmoti Studio",
+      "heading": "Custom acrylic photo print",
+      "description": "Turn your photograph into a clear acrylic print for home display or a personalised gift. Ask Rajmoti Studio in Jetpur about sizes and artwork preparation."
+    },
+    {
+      "slug": "acrylic-photo-keychain",
+      "path": "/gifts/acrylic-photo-keychain",
+      "sku": "KEY-001",
+      "title": "Personalised Acrylic Photo Keychain in Jetpur | Rajmoti Studio",
+      "heading": "Personalised acrylic photo keychain",
+      "description": "Make a small keepsake with your photograph. Ask Rajmoti Studio in Jetpur about acrylic photo keychain shapes, crop options and quotes."
+    }
   ],
   "devotionalProducts": [
-    {"slug":"devotional-god-frame","path":"/products/devotional-god-frame","sku":"RM-DF-GOD-FRAME","category":"devotional-god-sant","title":"Custom Devotional God & Sant Photo Frame | Rajmoti Studio","heading":"Custom devotional God & Sant photo frame","description":"Choose from 17+ deities — Dwarkadhish, Shrinathji, Khodiyar Maa, Jalaram Bapa & more — in 8x12 to 18x24 Simple, Glassless Acrylic or Carved Temple finishes. Starting at ₹399.","image":"/products/temple-frames/dwarkadhish-18x24-temple-frame.jpg","alt":"Custom devotional God and Sant photo frame with deity portrait and nameplate","priceLow":399,"priceHigh":5799,"offerCount":8},
-    {"slug":"dwarkadhish-temple-frame","path":"/products/dwarkadhish-temple-frame","sku":"RM-MANDIR-DWARKA-1824","category":"carved-temple-18x24","title":"Rajadhiraj Dwarkadhish 18x24 Temple Frame with Canopy Lights & Brass Ghanti | Rajmoti Studio","heading":"Rajadhiraj Dwarkadhish 18x24 temple frame","description":"Grand carved gold mandir frame with dual warm overhead canopy spotlights, hanging brass ghanti and a custom nameplate. Available in 8x12 to 18x24 sizes from ₹399; Mandir Edition ₹5,799.","image":"/products/temple-frames/dwarkadhish-18x24-temple-frame.jpg","alt":"Rajadhiraj Dwarkadhish 18x24 carved gold mandir temple frame with canopy spotlights and brass ghanti","priceLow":399,"priceHigh":5799,"offerCount":8},
-    {"slug":"jalaram-bapa-temple-frame","path":"/products/jalaram-bapa-temple-frame","sku":"RM-MANDIR-JALARAM-1824","category":"devotional-god-sant","title":"Shree Jalaram Bapa 18x24 Temple Frame with Canopy Lights & Brass Ghanti | Rajmoti Studio","heading":"Shree Jalaram Bapa temple photo frame","description":"Virpur Jalaram Bapa mandir photo frame with carved gold border, canopy spotlights, hanging brass bells and custom Gujarati nameplate. From ₹399; 18x24 Mandir Edition ₹5,799.","image":"/products/temple-frames/jalaram-bapa-18x24-temple-frame.jpg","alt":"Shree Jalaram Bapa 18x24 carved gold mandir temple photo frame with canopy spotlights and brass bells","priceLow":399,"priceHigh":5799,"offerCount":8},
-    {"slug":"memorial-tribute-temple-frame","path":"/products/memorial-tribute-temple-frame","sku":"RM-MANDIR-MEMORIAL-1824","category":"memorial-tribute","title":"Custom Memorial & Pitru Tribute Temple Frame (Swargiya) | Rajmoti Studio","heading":"Custom memorial & Pitru tribute frame","description":"Swargiya memorial photo frame with free old photo restoration, background retouching and a custom Gujarati, Hindi or English name, date and Tithi plate. From ₹399; 18x24 Mandir Edition ₹5,799.","image":"/products/temple-frames/memorial-tribute-18x24-temple-frame.jpg","alt":"Custom Memorial Swargiya Pitru tribute frame with Gujarati name and Tithi plate, canopy spotlights and brass ghanti","priceLow":399,"priceHigh":5799,"offerCount":8}
+    {
+      "slug": "devotional-god-frame",
+      "path": "/products/devotional-god-frame",
+      "sku": "RM-DF-GOD-FRAME",
+      "category": "devotional-god-sant",
+      "title": "Custom Devotional God & Sant Photo Frame | Rajmoti Studio",
+      "heading": "Custom devotional God & Sant photo frame",
+      "description": "Choose from 17+ deities — Dwarkadhish, Shrinathji, Khodiyar Maa, Jalaram Bapa & more — in 8x12 to 18x24 Simple, Glassless Acrylic or Carved Temple finishes. Starting at ₹399.",
+      "image": "/products/temple-frames/dwarkadhish-18x24-temple-frame.jpg",
+      "alt": "Custom devotional God and Sant photo frame with deity portrait and nameplate",
+      "priceLow": 399,
+      "priceHigh": 5799,
+      "offerCount": 8
+    },
+    {
+      "slug": "dwarkadhish-temple-frame",
+      "path": "/products/dwarkadhish-temple-frame",
+      "sku": "RM-MANDIR-DWARKA-1824",
+      "category": "carved-temple-18x24",
+      "title": "Rajadhiraj Dwarkadhish 18x24 Temple Frame with Canopy Lights & Brass Ghanti | Rajmoti Studio",
+      "heading": "Rajadhiraj Dwarkadhish 18x24 temple frame",
+      "description": "Grand carved gold mandir frame with dual warm overhead canopy spotlights, hanging brass ghanti and a custom nameplate. Available in 8x12 to 18x24 sizes from ₹399; Mandir Edition ₹5,799.",
+      "image": "/products/temple-frames/dwarkadhish-18x24-temple-frame.jpg",
+      "alt": "Rajadhiraj Dwarkadhish 18x24 carved gold mandir temple frame with canopy spotlights and brass ghanti",
+      "priceLow": 399,
+      "priceHigh": 5799,
+      "offerCount": 8
+    },
+    {
+      "slug": "jalaram-bapa-temple-frame",
+      "path": "/products/jalaram-bapa-temple-frame",
+      "sku": "RM-MANDIR-JALARAM-1824",
+      "category": "devotional-god-sant",
+      "title": "Shree Jalaram Bapa 18x24 Temple Frame with Canopy Lights & Brass Ghanti | Rajmoti Studio",
+      "heading": "Shree Jalaram Bapa temple photo frame",
+      "description": "Virpur Jalaram Bapa mandir photo frame with carved gold border, canopy spotlights, hanging brass bells and custom Gujarati nameplate. From ₹399; 18x24 Mandir Edition ₹5,799.",
+      "image": "/products/temple-frames/jalaram-bapa-18x24-temple-frame.jpg",
+      "alt": "Shree Jalaram Bapa 18x24 carved gold mandir temple photo frame with canopy spotlights and brass bells",
+      "priceLow": 399,
+      "priceHigh": 5799,
+      "offerCount": 8
+    },
+    {
+      "slug": "memorial-tribute-temple-frame",
+      "path": "/products/memorial-tribute-temple-frame",
+      "sku": "RM-MANDIR-MEMORIAL-1824",
+      "category": "memorial-tribute",
+      "title": "Custom Memorial & Pitru Tribute Temple Frame (Swargiya) | Rajmoti Studio",
+      "heading": "Custom memorial & Pitru tribute frame",
+      "description": "Swargiya memorial photo frame with free old photo restoration, background retouching and a custom Gujarati, Hindi or English name, date and Tithi plate. From ₹399; 18x24 Mandir Edition ₹5,799.",
+      "image": "/products/temple-frames/memorial-tribute-18x24-temple-frame.jpg",
+      "alt": "Custom Memorial Swargiya Pitru tribute frame with Gujarati name and Tithi plate, canopy spotlights and brass ghanti",
+      "priceLow": 399,
+      "priceHigh": 5799,
+      "offerCount": 8
+    }
   ],
   "featuredGiftProducts": [
-    {"slug":"MUG-001","path":"/products/MUG-001","sku":"MUG-001","title":"Personalised Ceramic Photo Mug | Rajmoti Studio","heading":"Personalised ceramic photo mug","description":"Put your favourite photo, name or message on a glossy ceramic mug. Upload a photo, preview and order online or on WhatsApp.","image":"/products/mug-sample-couple.jpg","alt":"Ceramic photo mug personalised with a couple's photograph"},
-    {"slug":"MUG-008","path":"/products/MUG-008","sku":"MUG-008","title":"Inner-Colour Photo Mug | Rajmoti Studio","heading":"Inner-colour photo mug","description":"Ceramic photo mug with a bright coloured glaze inside in red, blue or yellow — personalised with your photograph and name.","image":"/products/mug-sample-couple.jpg","alt":"Inner-colour ceramic photo mug personalised with a photo"},
-    {"slug":"KEY-012","path":"/products/KEY-012","sku":"KEY-012","title":"Spotify / QR Code Photo Keychain | Rajmoti Studio","heading":"Spotify / QR code keychain","description":"Scannable Spotify song or QR-code keychain in acrylic or wood — single or double-sided with a photo, name or message.","image":"/products/frame-sample-anniversary.jpg","alt":"Personalised Spotify and QR code keychain gift"},
-    {"slug":"TEX-003","path":"/products/TEX-003","sku":"TEX-003","title":"Sequin Magic Photo Cushion | Rajmoti Studio","heading":"Sequin magic photo cushion","description":"Flip the sequins to reveal your photograph on a magical sequin cushion — a favourite personalised gift for birthdays and anniversaries.","image":"/products/collections/mugs-cushions.webp","alt":"Sequin magic personalised photo cushion"},
-    {"slug":"TEX-008","path":"/products/TEX-008","sku":"TEX-008","title":"Couple Photo Cushion | Rajmoti Studio","heading":"Couple photo cushion","description":"Soft couple-photo cushion printed with two photos, names or a wedding date — square, heart or double-sided.","image":"/products/collections/mugs-cushions.webp","alt":"Couple photo cushion personalised with two photographs"},
-    {"slug":"LED-002","path":"/products/LED-002","sku":"LED-002","title":"Personalised LED Photo Lamp | Rajmoti Studio","heading":"Personalised LED photo lamp","description":"Engraved acrylic LED photo lamp that glows with your favourite photograph — a warm bedside or anniversary gift.","image":"/products/translight-sample.jpg","alt":"Personalised LED photo lamp glowing with an engraved photograph"},
-    {"slug":"WOD-001","path":"/products/WOD-001","sku":"WOD-001","title":"Engraved Wooden Photo Plaque | Rajmoti Studio","heading":"Engraved wooden photo plaque","description":"Laser-engraved wooden plaque with your photograph, names and a message — a lasting desk or wall keepsake.","image":"/products/frame-sample-family.jpg","alt":"Engraved wooden photo plaque with a family photograph"},
-    {"slug":"FRM-006","path":"/products/FRM-006","sku":"FRM-006","title":"Multi-Photo Collage Frame | Rajmoti Studio","heading":"Multi-photo collage frame","description":"A collage frame that tells the whole story — multiple photographs printed together in one wall-ready frame.","image":"/products/frame-sample-wedding.jpg","alt":"Multi-photo collage frame with family photographs"}
+    {
+      "slug": "MUG-001",
+      "path": "/products/MUG-001",
+      "sku": "MUG-001",
+      "title": "Personalised Ceramic Photo Mug | Rajmoti Studio",
+      "heading": "Personalised ceramic photo mug",
+      "description": "Put your favourite photo, name or message on a glossy ceramic mug. Upload a photo, preview and order online or on WhatsApp.",
+      "image": "/products/mug-sample-couple.jpg",
+      "alt": "Ceramic photo mug personalised with a couple's photograph"
+    },
+    {
+      "slug": "MUG-008",
+      "path": "/products/MUG-008",
+      "sku": "MUG-008",
+      "title": "Inner-Colour Photo Mug | Rajmoti Studio",
+      "heading": "Inner-colour photo mug",
+      "description": "Ceramic photo mug with a bright coloured glaze inside in red, blue or yellow — personalised with your photograph and name.",
+      "image": "/products/mug-sample-couple.jpg",
+      "alt": "Inner-colour ceramic photo mug personalised with a photo"
+    },
+    {
+      "slug": "KEY-012",
+      "path": "/products/KEY-012",
+      "sku": "KEY-012",
+      "title": "Spotify / QR Code Photo Keychain | Rajmoti Studio",
+      "heading": "Spotify / QR code keychain",
+      "description": "Scannable Spotify song or QR-code keychain in acrylic or wood — single or double-sided with a photo, name or message.",
+      "image": "/products/frame-sample-anniversary.jpg",
+      "alt": "Personalised Spotify and QR code keychain gift"
+    },
+    {
+      "slug": "TEX-003",
+      "path": "/products/TEX-003",
+      "sku": "TEX-003",
+      "title": "Sequin Magic Photo Cushion | Rajmoti Studio",
+      "heading": "Sequin magic photo cushion",
+      "description": "Flip the sequins to reveal your photograph on a magical sequin cushion — a favourite personalised gift for birthdays and anniversaries.",
+      "image": "/products/collections/mugs-cushions.webp",
+      "alt": "Sequin magic personalised photo cushion"
+    },
+    {
+      "slug": "TEX-008",
+      "path": "/products/TEX-008",
+      "sku": "TEX-008",
+      "title": "Couple Photo Cushion | Rajmoti Studio",
+      "heading": "Couple photo cushion",
+      "description": "Soft couple-photo cushion printed with two photos, names or a wedding date — square, heart or double-sided.",
+      "image": "/products/collections/mugs-cushions.webp",
+      "alt": "Couple photo cushion personalised with two photographs"
+    },
+    {
+      "slug": "LED-002",
+      "path": "/products/LED-002",
+      "sku": "LED-002",
+      "title": "Personalised LED Photo Lamp | Rajmoti Studio",
+      "heading": "Personalised LED photo lamp",
+      "description": "Engraved acrylic LED photo lamp that glows with your favourite photograph — a warm bedside or anniversary gift.",
+      "image": "/products/translight-sample.jpg",
+      "alt": "Personalised LED photo lamp glowing with an engraved photograph"
+    },
+    {
+      "slug": "WOD-001",
+      "path": "/products/WOD-001",
+      "sku": "WOD-001",
+      "title": "Engraved Wooden Photo Plaque | Rajmoti Studio",
+      "heading": "Engraved wooden photo plaque",
+      "description": "Laser-engraved wooden plaque with your photograph, names and a message — a lasting desk or wall keepsake.",
+      "image": "/products/frame-sample-family.jpg",
+      "alt": "Engraved wooden photo plaque with a family photograph"
+    },
+    {
+      "slug": "FRM-006",
+      "path": "/products/FRM-006",
+      "sku": "FRM-006",
+      "title": "Multi-Photo Collage Frame | Rajmoti Studio",
+      "heading": "Multi-photo collage frame",
+      "description": "A collage frame that tells the whole story — multiple photographs printed together in one wall-ready frame.",
+      "image": "/products/frame-sample-wedding.jpg",
+      "alt": "Multi-photo collage frame with family photographs"
+    }
   ]
 }
